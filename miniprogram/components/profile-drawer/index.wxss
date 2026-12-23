@@ -15,6 +15,7 @@
 .mini-jersey { width: 56rpx; height: 56rpx; font-size: 30rpx; }
 .title { font-size: var(--fs-title); font-weight: 800; color: var(--ink); }
 .avatar-btn { margin: var(--s4) 0 0 0; padding: 0; background: none; border: none; line-height: normal; }
+.avatar-btn::after { border: none; }
 .avatar { width: 144rpx; height: 144rpx; border-radius: 50%; display: block; background: var(--paper); }
 .placeholder { background: var(--paper-soft);
                color: var(--ink-2); font-size: var(--fs-sm); display: grid; place-items: center; }

@@ -10,7 +10,7 @@ Page({
     notSignedView: [], playerMap: {}, me: '', isCreator: false, myCaptainTeam: '',
     nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: '',
     formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
-    standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '',
+    standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '', loading: true,
     snakeView: []
   },
 
@@ -20,7 +20,11 @@ Page({
   },
 
   onShow() {
-    if (this.data.sessionId) realtime.start(this, () => this.refresh(), 1500);
+    if (this.data.sessionId) {
+      realtime.start(this, () => this.refresh(), {
+        watch: { collection: 'sessions', docId: this.data.sessionId }
+      });
+    }
   },
 
   onHide() { realtime.stop(this); },
@@ -30,7 +34,7 @@ Page({
     this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
-  onRefresh() { this.refresh(); },
+  onRefresh() { realtime.markActivity(this); this.refresh(); },
   onRetry() { this.setData({ error: '' }, () => this.refresh()); },
 
   ensureMe() {
@@ -54,6 +58,7 @@ Page({
         this.renderSession(r, s, pm, me);
       });
     }).catch(e => this.setData({
+      loading: false,
       error: /does not exist/.test(e.message || '') ? '该球局不存在或已被删除，请返回首页' : e.message
     }));
   },
@@ -167,21 +172,26 @@ Page({
         (s.knockoutRound ? (koDone && !r.champion) : groupDone);
       const maxAdvance = Math.max(1, Math.floor(keys.length / 2));
 
-      this.setData({
+      const payload = {
         session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
         snakeView,
         isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
-        canGenerate: isCreator && keys.length >= 2,
+        canGenerate: isCreator && keys.length >= 2 && !(r.matches || []).some(m => m.ended),
+        scheduleLocked: (r.matches || []).some(m => m.ended),
         format: s.format || 'round_robin', advanceCount: s.advanceCount || 2,
         advanceOptions: Array.from({ length: maxAdvance }, (_, i) => i + 1),
         standingsView, championText: r.champion ? r.champion + ' 队冠军' : '',
         canKnockout, knockoutButtonText: s.knockoutRound ? '生成下一轮' : '生成淘汰赛',
-        error: ''
-      });
+        error: '', loading: false
+      };
+      const sig = JSON.stringify(payload);
+      if (sig !== this._lastSig) { this._lastSig = sig; this.setData(payload); }
+      else if (this.data.error) this.setData({ error: '' });
   },
 
   run(action, data) {
+    realtime.markActivity(this);
     wx.showLoading({ title: '处理中' });
     return api.call(action, Object.assign({ sessionId: this.data.sessionId }, data || {}))
       .then(() => { wx.hideLoading(); return this.refresh(); })
@@ -190,7 +200,6 @@ Page({
 
   onJoinSession() { this.run('joinSession'); },
   onJoinTeam(e) { this.run('joinTeam', { team: e.currentTarget.dataset.team }); },
-  onLeaveTeam(e) { this.run('leaveTeam', { team: e.currentTarget.dataset.team }); },
   onAppoint(e) { this.run('appointCaptain', { playerId: e.currentTarget.dataset.id }); },
   onCreateTeamsByCount() { this.run('createTeamsByCount'); },
   onCreateTeam() { this.run('createTeam'); },
@@ -205,7 +214,6 @@ Page({
     else if (d.act === 'captainRemove') this.run('captainRemove', { playerId: d.id });
   },
   onCaptainPick(e) { this.run('captainPick', { playerId: e.currentTarget.dataset.id }); },
-  onCaptainRemove(e) { this.run('captainRemove', { playerId: e.currentTarget.dataset.id }); },
   onOpenFormat() { this.setData({ formatModal: true }); },
   onCloseFormat() { this.setData({ formatModal: false }); },
   onFormat(e) { this.setData({ format: e.currentTarget.dataset.format }); },

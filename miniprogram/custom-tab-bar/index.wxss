@@ -1,0 +1,38 @@
+.tab-bar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: 108rpx;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #e66c1f;
+  box-shadow: 0 -6rpx 20rpx rgba(31, 42, 51, .08);
+  display: flex;
+  align-items: center;
+  z-index: 80;
+}
+.tab {
+  flex: 1;
+  height: 108rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  color: #ffffff;
+}
+.tab.on { color: #ffffff; }
+.label { font-size: 22rpx; font-weight: 700; }
+.tab.on .label { font-weight: 800; }
+
+/* 战绩柱形图标：纯几何，无描边 */
+.icon-stats { width: 40rpx; height: 40rpx; display: flex; align-items: flex-end; justify-content: center; gap: 5rpx; }
+.col { width: 8rpx; border-radius: 3rpx; background: rgba(255, 255, 255, .8); }
+.c1 { height: 20rpx; } .c2 { height: 34rpx; } .c3 { height: 26rpx; }
+.tab.on .col { background: #ffe14d; }
+.tab.on .c2 { background: #ffffff; }
+
+/* 星级图标：几何多边形 */
+.icon-star {
+  width: 40rpx; height: 40rpx; background: rgba(255, 255, 255, .8);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.tab.on .icon-star { background: #ffe14d; }

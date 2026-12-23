@@ -2,6 +2,7 @@ const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const db = cloud.database();
+const _ = db.command;
 const sessions = db.collection('sessions');
 const matches = db.collection('matches');
 const players = db.collection('players');
@@ -47,7 +48,10 @@ async function summarizePlayer(playerId) {
 async function playerProfile(targetId, meId) {
   const rs = (await ratings.where({ toPlayerId: targetId }).get()).data;
   const ts = (await tags.where({ toPlayerId: targetId }).get()).data;
-  const all = (await players.get()).data;
+  const nameIds = Array.from(new Set(rs.map(r => r.fromPlayerId).concat(ts.reduce((a, t) => a.concat(t.voters || []), []))));
+  const all = nameIds.length
+    ? (await players.where({ _id: _.in(nameIds) }).field({ _id: true, nickName: true }).limit(1000).get()).data
+    : [];
   const pmap = {};
   all.forEach(p => { pmap[p._id] = p.nickName || '微信用户'; });
   const nameOf = id => pmap[id] || '微信用户';
@@ -283,11 +287,25 @@ async function handle(action, data, openid) {
 
   if (action === 'listPlayers') {
     const me = await requirePlayer(openid);
-    const all = (await players.get()).data;
+    const all = (await players.limit(1000).get()).data;
+    const ids = all.map(p => p._id);
+    const [rs, ts] = ids.length ? await Promise.all([
+      ratings.where({ toPlayerId: _.in(ids) }).limit(1000).get(),
+      tags.where({ toPlayerId: _.in(ids) }).limit(1000).get()
+    ]) : [{ data: [] }, { data: [] }];
+    const byRatings = {}, byTags = {};
+    rs.data.forEach(r => { (byRatings[r.toPlayerId] = byRatings[r.toPlayerId] || []).push(r); });
+    ts.data.forEach(t => { (byTags[t.toPlayerId] = byTags[t.toPlayerId] || []).push(t); });
     const out = [];
     for (const p of all) {
-      const s = await summarizePlayer(p._id);
-      out.push(Object.assign({ _id: p._id, nickName: p.nickName || '微信用户', avatarUrl: p.avatarUrl || '' }, s));
+      const rs1 = byRatings[p._id] || [], ts1 = byTags[p._id] || [];
+      const avgRating = rs1.length
+        ? Math.round((rs1.reduce((s, r) => s + r.score, 0) / rs1.length) * 10) / 10 : 0;
+      out.push(Object.assign({ _id: p._id, nickName: p.nickName || '微信用户', avatarUrl: p.avatarUrl || '' }, {
+        avgRating, ratingCount: rs1.length,
+        tags: ts1.map(t => ({ _id: t._id, text: t.text, count: (t.voters || []).length }))
+          .sort((x, y) => y.count - x.count)
+      }));
     }
     out.sort((a, b) => b.avgRating - a.avgRating || b.ratingCount - a.ratingCount);
     return { players: out, meId: me._id };
@@ -482,8 +500,9 @@ async function handle(action, data, openid) {
       const unfinished = old.filter(m => !m.ended).map(m => m._id);
       if (unfinished.length) await matches.where({ _id: db.command.in(unfinished) }).remove();
     }
+    if (finishedIds.length) fail('SCHEDULE_LOCKED');
     const format = data.format === 'groups_knockout' ? 'groups_knockout' : 'round_robin';
-    const update = { format, knockoutRound: 0, knockoutBye: null };
+    const update = { format, knockoutRound: 0, knockoutBye: db.command.remove() };
     if (format === 'groups_knockout') {
       if (keys.length < 4) fail('TOO_FEW_TEAMS');
       const n = Math.min(Math.floor(keys.length / 2), Math.max(1, Number(data.advanceCount) || 2));
@@ -504,8 +523,8 @@ async function handle(action, data, openid) {
         created.push((await matches.add({ data: m }))._id);
       }
     } else {
-      update.groups = null;
-      update.advanceCount = null;
+      update.groups = db.command.remove();
+      update.advanceCount = db.command.remove();
       for (let i = 0; i < keys.length; i++) {
         for (let j = i + 1; j < keys.length; j++) {
           const m = makeMatch(session, keys[i], keys[j]);
@@ -556,9 +575,10 @@ async function handle(action, data, openid) {
       if (winners.length % 2 === 1) bye = winners[winners.length - 1];
       nextRound = cur + 1;
     }
-    await sessions.doc(session._id).update({
-      data: { knockoutRound: nextRound, knockoutBye: bye, matchIds: (session.matchIds || []).concat(created) }
-    });
+    const nextUpdate = { knockoutRound: nextRound, matchIds: (session.matchIds || []).concat(created) };
+    if (bye) nextUpdate.knockoutBye = bye;
+    else nextUpdate.knockoutBye = db.command.remove();
+    await sessions.doc(session._id).update({ data: nextUpdate });
     return await loadSessionPayload(await getSession(session._id));
   }
 
@@ -624,7 +644,7 @@ async function handle(action, data, openid) {
     found.forEach(p => { playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' }; });
     let allPlayers = [];
     if (action === 'getMatch') {
-      allPlayers = (await players.get()).data.map(p => ({ _id: p._id }));
+      allPlayers = (await players.field({ _id: true }).limit(1000).get()).data.map(p => ({ _id: p._id }));
     }
     return { match: fresh, playerMap, allPlayers };
   }

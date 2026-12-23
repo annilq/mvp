@@ -1,0 +1,114 @@
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #e66c1f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.scene-card {
+  width: 440rpx;
+  padding: 36rpx 24rpx 32rpx;
+  background: #ffffff;
+  border-radius: 24rpx;
+  box-shadow: 0 16rpx 48rpx rgba(31, 42, 51, .22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.scene {
+  position: relative;
+  width: 360rpx;
+  height: 420rpx;
+}
+.goat-bob {
+  position: absolute;
+  left: 24rpx;
+  top: 20rpx;
+  width: 192rpx;
+  height: 192rpx;
+  animation: goat-bob 1.2s ease-in-out infinite;
+}
+.goat {
+  width: 192rpx;
+  height: 192rpx;
+  border-radius: 32rpx;
+  box-shadow: 0 12rpx 32rpx rgba(31, 42, 51, .28);
+}
+.ball-wrap {
+  position: absolute;
+  left: 196rpx;
+  top: 96rpx;
+  width: 112rpx;
+  height: 112rpx;
+  animation: dribble .72s cubic-bezier(.45, .05, .55, .95) infinite;
+}
+.ball {
+  position: relative;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: #ff8a3d;
+  box-shadow: inset -12rpx -14rpx 0 rgba(194, 65, 12, .28), 0 8rpx 18rpx rgba(31, 42, 51, .2);
+  overflow: hidden;
+}
+.seam-v, .seam-h {
+  position: absolute;
+  background: rgba(255, 255, 255, .92);
+}
+.seam-v { left: 50%; top: 0; bottom: 0; width: 4rpx; transform: translateX(-50%); }
+.seam-h { top: 50%; left: 0; right: 0; height: 4rpx; transform: translateY(-50%); }
+.seam-arc {
+  position: absolute;
+  top: 8rpx;
+  bottom: 8rpx;
+  width: 52rpx;
+  border: 4rpx solid rgba(255, 255, 255, .85);
+}
+.seam-arc.left { left: -26rpx; border-radius: 50%; }
+.seam-arc.right { right: -26rpx; border-radius: 50%; }
+.shadow {
+  position: absolute;
+  left: 200rpx;
+  top: 358rpx;
+  width: 104rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: rgba(31, 42, 51, .28);
+  animation: shadow-beat .72s cubic-bezier(.45, .05, .55, .95) infinite;
+}
+.floor-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 374rpx;
+  height: 4rpx;
+  background: rgba(230, 108, 31, .35);
+}
+.loading-text {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #5b6b76;
+  letter-spacing: .04em;
+}
+
+@keyframes goat-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-16rpx) rotate(-2deg); }
+}
+@keyframes dribble {
+  0%   { transform: translateY(0) scale(1, 1); }
+  45%  { transform: translateY(136rpx) scale(1.14, .86); }
+  55%  { transform: translateY(136rpx) scale(1.14, .86); }
+  100% { transform: translateY(0) scale(.94, 1.06); }
+}
+@keyframes shadow-beat {
+  0%, 100% { transform: scaleX(.55); opacity: .25; }
+  45%, 55% { transform: scaleX(1.15); opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goat-bob, .ball-wrap, .shadow { animation: none; }
+}

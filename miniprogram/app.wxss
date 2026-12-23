@@ -1,12 +1,12 @@
 /* themvpis · T 球衣号码贴纸（配色优化版）—— 无描边、低圆角、贴纸抬升、动作/选中分离 */
 page {
-  /* 贴纸墙与纸面 */
-  --outer: #eef1f5;
-  --board: #f8f9fb;
+  /* 橘色球场地板与白纸贴纸 */
+  --outer: #e66c1f;
+  --board: #fff6ee;
   --paper: #ffffff;
   --paper-soft: #f1f4f8;
   --accent-cool: #eaf3ff;
-  --court: #c7d1dc;
+  --court: #ffffff;
   --line: #c6d0dc;
 
   /* 笔墨 */
@@ -27,9 +27,9 @@ page {
 
   /* 队伍笔色 */
   --team-a: #ff7a29;
-  --team-b: #2f6fed;
-  --team-c: #198754;
-  --team-d: #7d4de8;
+  --team-b: #1d4ed8;
+  --team-c: #146c43;
+  --team-d: #6d28d9;
   --team-a-ink: #1a232c;
   --team-b-ink: #ffffff;
   --team-c-ink: #ffffff;
@@ -103,7 +103,7 @@ view, text, button, input {
   font-size: var(--fs-lg);
   font-weight: 800;
   line-height: 1.4;
-  color: var(--ink);
+  color: #ffffff;
   margin: var(--s4) 0 var(--s2);
 }
 
@@ -146,6 +146,10 @@ view, text, button, input {
   font-size: var(--fs-sm);
 }
 
+/* 错误条里的内容允许收缩，重试按钮保持单行不折行 */
+.u-err > text:first-child { flex: 1; min-width: 0; }
+.u-err .retry { flex: none; white-space: nowrap; min-width: 88rpx; }
+
 .u-num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
@@ -177,7 +181,6 @@ view, text, button, input {
 
 .u-btn-primary { background: var(--marker); color: var(--on-marker); }
 .u-btn-ink { background: var(--ink); color: var(--on-color); }
-.u-btn-danger { background: var(--red-pen); color: var(--on-color); }
 .u-btn-ghost {
   background: var(--paper-soft);
   color: var(--ink);
@@ -199,27 +202,6 @@ view, text, button, input {
   line-height: 1;
   box-shadow: 0 6rpx 16rpx rgba(255, 122, 41, .28);
   flex: none;
-}
-
-.u-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--tap);
-  padding: 0 24rpx;
-  border-radius: var(--radius-ctl);
-  border: none;
-  background: var(--paper-soft);
-  color: var(--ink);
-  font-size: var(--fs-body);
-  font-weight: 600;
-  transition: opacity .12s ease;
-}
-
-/* 选中态统一用亮柠檬黄，与橙色主行动区分 */
-.u-chip.on {
-  background: var(--selected);
-  color: var(--selected-ink);
 }
 
 .u-safe-bottom {

@@ -4,7 +4,7 @@ Page({
   data: {
     mode: 'list', meId: '', players: [], targetId: '', target: null, isSelf: false,
     starSlots: [1, 2, 3, 4, 5],
-    newTag: '', error: ''
+    newTag: '', error: '', loading: true
   },
 
   onLoad(options) {
@@ -16,6 +16,8 @@ Page({
   },
 
   onShow() {
+    const tb = this.getTabBar && this.getTabBar();
+    if (tb) tb.setData({ selected: 1 });
     if (this.data.mode === 'detail' && this.data.targetId) this.loadDetail(this.data.targetId);
     else if (this.data.players.length) this.loadList();
   },
@@ -26,19 +28,20 @@ Page({
   },
 
   onRetry() {
-    this.setData({ error: '' }, () => {
+    this.setData({ error: '', loading: true }, () => {
       if (this.data.mode === 'detail' && this.data.targetId) this.loadDetail(this.data.targetId);
+      else if (this.data.mode === 'detail') this.loadList();
       else this.loadList();
     });
   },
 
   loadList() {
-    api.call('listPlayers').then(r => {
+    return api.call('listPlayers').then(r => {
       const items = (r.players || []).map(p => Object.assign({}, p, {
         tagsView: (p.tags || []).map(t => t.count > 0 ? t.text + '+' + t.count : t.text)
       }));
-      this.setData({ mode: 'list', players: items, meId: r.meId, error: '' });
-      api.resolveAvatars(items.map(p => p.avatarUrl)).then(map => {
+      this.setData({ mode: 'list', players: items, meId: r.meId, error: '', loading: false });
+      return api.resolveAvatars(items.map(p => p.avatarUrl)).then(map => {
         const updates = {};
         items.forEach((p, idx) => {
           const url = map[p.avatarUrl];
@@ -46,26 +49,22 @@ Page({
         });
         if (Object.keys(updates).length) this.setData(updates);
       });
-    }).catch(e => this.setData({ error: e.message }));
+    }).catch(e => this.setData({ loading: false, error: e.message }));
   },
 
   loadDetail(id) {
-    api.call('getPlayerProfile', { playerId: id }).then(r => {
+    this.setData({ mode: 'detail', targetId: id });
+    return api.call('getPlayerProfile', { playerId: id }).then(r => {
       const me = this.data.meId || (getApp().globalData && getApp().globalData.playerId) || '';
-      this.setData({ mode: 'detail', targetId: id, target: r.player, isSelf: !!me && id === me, error: '' });
-      api.resolveAvatar(r.player.avatarUrl).then(url => {
+      this.setData({ mode: 'detail', targetId: id, target: r.player, isSelf: !!me && id === me, error: '', loading: false });
+      return api.resolveAvatar(r.player.avatarUrl).then(url => {
         if (this.data.targetId === id) this.setData({ 'target.avatarUrl': url });
       });
-    }).catch(e => this.setData({ error: e.message }));
+    }).catch(e => this.setData({ mode: 'detail', target: null, loading: false, error: e.message }));
   },
 
   onBack() { this.loadList(); },
   onOpenPlayer(e) { this.loadDetail(e.currentTarget.dataset.id); },
-
-  onRate(e) {
-    const score = Number(e.currentTarget.dataset.score);
-    this.submitScore(score);
-  },
 
   submitScore(score) {
     if (this.data.isSelf) return;

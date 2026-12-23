@@ -1,5 +1,6 @@
 <view class="page">
   <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
   <view class="u-err" wx:if="{{error}}">
     <text>{{error}}</text>
     <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
@@ -47,9 +48,10 @@
         <view class="mag {{m.isCaptain?'star':''}}" wx:for="{{item.members}}" wx:for-item="m" wx:key="id"
               data-team="{{item.key}}" data-id="{{m.id}}" data-act="{{m.act}}"
               bindtap="onMemberTap" hover-class="u-tap-hover" hover-stay-time="60"
-              aria-role="button" aria-label="{{m.ariaLabel}}">
+              aria-role="{{m.act ? 'button' : ''}}" aria-label="{{m.ariaLabel}}">
           <image wx:if="{{m.avatarUrl}}" class="mag-avatar" src="{{m.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
           <view wx:else class="mag-avatar ph">{{m.initial}}</view>
+          <text class="mag-name">{{m.name}}</text>
           <text class="cap-dot" wx:if="{{m.isCaptain}}" aria-hidden="true"></text>
           <text class="x" wx:if="{{m.removable}}" aria-hidden="true">×</text>
         </view>
@@ -70,6 +72,7 @@
     <view class="mag side">
       <image wx:if="{{item.avatarUrl}}" class="mag-avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
       <view wx:else class="mag-avatar ph">{{item.initial}}</view>
+      <text class="mag-name">{{item.name}}</text>
     </view>
     <view class="actions">
       <block wx:if="{{item.kind==='appoint'}}">
@@ -116,7 +119,8 @@
   <view class="bottom u-safe-bottom" wx:if="{{isCreator}}">
     <button class="u-btn u-btn-primary" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
     <button class="u-btn u-btn-ghost" bindtap="onCreateTeam">创建队伍</button>
-    <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">生成比赛</button>
+    <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">{{matchesView.length?'重新生成比赛':'生成比赛'}}</button>
+    <view class="u-hint" wx:if="{{scheduleLocked && !canGenerate}}">已有比赛结束，赛程已锁定</view>
     <button class="u-btn u-btn-primary" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
   </view>
 

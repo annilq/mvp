@@ -1,4 +1,5 @@
-.page { padding: var(--s3); padding-bottom: calc(var(--s5) + env(safe-area-inset-bottom)); position: relative; }
+.page { padding: 32rpx; padding-bottom: var(--s5);
+        padding-bottom: calc(var(--s5) + env(safe-area-inset-bottom)); position: relative; }
 .top-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
 .refresh { min-height: var(--tap); display: flex; align-items: center; padding: 0 var(--s2);
            font-size: var(--fs-sm); font-weight: 800; color: var(--marker-ink); transition: opacity .12s ease; }
@@ -15,8 +16,8 @@
 .teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .team { background: var(--paper); border-radius: var(--radius-card); padding: var(--s3); min-width: 0;
         box-shadow: 0 6rpx 20rpx rgba(31, 42, 51, .05); }
-.team.captain { background: var(--selected-soft); }
 .team.picking { background: var(--selected); }
+.team.picking .cnt, .team.picking .remove-cap, .team.picking .u-hint { color: var(--selected-ink); }
 .team-head { display: flex; align-items: center; gap: 10rpx; flex-wrap: wrap; }
 .team-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 44rpx; height: 44rpx;
             border-radius: var(--radius-sm); font-size: var(--fs-body); font-weight: 800; }
@@ -25,9 +26,9 @@
 .pen-c .team-tag { background: var(--team-c); color: var(--team-c-ink); }
 .pen-d .team-tag { background: var(--team-d); color: var(--team-d-ink); }
 .cnt { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 600; }
-.cap { font-size: var(--fs-sm); background: var(--selected); color: var(--selected-ink);
+.cap { font-size: var(--fs-sm); background: var(--marker-soft); color: var(--marker-ink);
        padding: 6rpx 14rpx; border-radius: var(--radius-sm); font-weight: 800; }
-.remove-cap { margin-left: auto; min-width: 72rpx; min-height: var(--tap); padding: 0 8rpx;
+.remove-cap { margin-left: auto; min-width: var(--tap); min-height: var(--tap); padding: 0 8rpx;
               display: inline-flex; align-items: center; justify-content: flex-end;
               font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2);
               background: transparent; border: none; transition: opacity .12s ease; }
@@ -35,12 +36,15 @@
 /* 头像磁贴：只留头像，不留名字与描边 */
 .magnets { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: var(--s2); }
 .mag { position: relative; display: inline-flex; align-items: center; justify-content: center;
-       min-width: 72rpx; min-height: 72rpx; transition: transform .12s ease; }
+       min-width: var(--tap); min-height: var(--tap); padding: 6rpx 18rpx 6rpx 6rpx; gap: 10rpx;
+       border-radius: var(--radius-ctl); background: var(--paper);
+       box-shadow: 0 3rpx 10rpx rgba(27, 39, 51, .05); transition: transform .12s ease; }
 .mag:nth-child(2n) { transform: rotate(-1deg); }
 .mag:nth-child(3n) { transform: rotate(1deg); }
 .mag-avatar { width: 72rpx; height: 72rpx; border-radius: 50%; display: block; background: var(--paper-soft); }
 .mag-avatar.ph { display: inline-flex; align-items: center; justify-content: center;
                  color: var(--ink-2); font-size: var(--fs-sm); font-weight: 800; }
+.mag-name { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); white-space: nowrap; }
 .pen-a .mag-avatar.ph { background: var(--team-a-soft); color: var(--marker-ink); }
 .pen-b .mag-avatar.ph { background: var(--team-b-soft); color: var(--team-b); }
 .pen-c .mag-avatar.ph { background: var(--team-c-soft); color: var(--team-c); }
@@ -98,7 +102,7 @@
 .modal { position: absolute; left: var(--s4); right: var(--s4); top: 50%; transform: translateY(-50%) scale(.94);
          opacity: 0; transition: transform .2s ease, opacity .2s ease; background: var(--paper);
          border-radius: var(--radius-card); padding: var(--s4);
-         box-shadow: 0 12rpx 40rpx rgba(31, 42, 51, .18); }
+         box-shadow: 0 12rpx 40rpx rgba(31, 42, 51, .18); max-width: 680rpx; margin: 0 auto; }
 .modal-root.open .modal { transform: translateY(-50%) scale(1); opacity: 1; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s2); }
 .label { font-size: var(--fs-body); font-weight: 700; color: var(--ink-2); margin: var(--s3) 0 var(--s2); }

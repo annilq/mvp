@@ -1,5 +1,6 @@
 <view class="page">
   <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
   <view class="u-err" wx:if="{{error}}">
     <text>{{error}}</text>
     <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
@@ -25,7 +26,7 @@
       <view class="sum a"><view>{{match.a}} 队 · 名单</view><b class="u-num">{{aCount}}</b></view>
       <view class="sum b"><view>{{match.b}} 队 · 名单</view><b class="u-num">{{bCount}}</b></view>
     </view>
-    <view class="u-hint">名单已从球局队伍带入，可临时加人或退出，只改本场。</view>
+    <view class="u-hint match-hint">名单已从球局队伍带入，可临时加人或退出，只改本场。</view>
     <view class="u-empty" wx:if="{{!rowsView.length}}">还没有参与记录，请在下方临时加入球员</view>
     <view class="row" wx:for="{{rowsView}}" wx:key="id">
       <view class="nm">{{item.name}} <text class="tag {{item.inA?'a':'b'}}">{{item.team}}</text></view>
@@ -64,9 +65,10 @@
         <text class="bfoul u-num">{{item.fouls}}犯</text>
       </view>
     </view>
-    <view class="u-note">划掉只表示本场退出，留下的得分仍计入球队总分与赛季统计。</view>
+    <view class="u-hint match-hint">划掉只表示本场退出，留下的得分仍计入球队总分与赛季统计。</view>
     <view class="bar u-safe-bottom" wx:if="{{phase!=='ended'}}">
-      <button class="u-btn u-btn-primary" bindtap="onEnd">结束比赛</button>
+      <button class="u-btn u-btn-ghost bar-btn" bindtap="onShareResult" wx:if="{{totalA || totalB}}">战绩图</button>
+      <button class="u-btn u-btn-primary bar-btn" bindtap="onEnd">结束比赛</button>
     </view>
     <view class="bar u-safe-bottom" wx:if="{{phase==='ended'}}">
       <button class="u-btn u-btn-ink" bindtap="onShareResult">生成战绩图分享到群</button>
@@ -84,6 +86,7 @@
         <view class="u-icon-close" bindtap="onCloseSheet" hover-class="u-tap-hover" aria-role="button" aria-label="关闭记分面板">×</view>
       </view>
       <view class="sheet-note" wx:if="{{!scoreTarget.active}}">该球员已退出本场，请先「归队」后再记分</view>
+      <view class="sheet-label">加分</view>
       <view class="sheet-group {{scoreTarget.active?'':'inactive'}}" aria-role="group" aria-label="加分">
         <view class="sheet-btn plus" data-mode="add" data-value="1" bindtap="onAdjust"
               hover-class="u-tap-hover" aria-role="button" aria-label="加 1 分">+1</view>
@@ -92,6 +95,7 @@
         <view class="sheet-btn plus" data-mode="add" data-value="3" bindtap="onAdjust"
               hover-class="u-tap-hover" aria-role="button" aria-label="加 3 分">+3</view>
       </view>
+      <view class="sheet-label">减分</view>
       <view class="sheet-group {{scoreTarget.active?'':'inactive'}}" aria-role="group" aria-label="减分">
         <view class="sheet-btn" data-mode="sub" data-value="1" bindtap="onAdjust"
               hover-class="u-tap-hover" aria-role="button" aria-label="减 1 分">−1</view>
@@ -100,12 +104,15 @@
         <view class="sheet-btn" data-mode="sub" data-value="3" bindtap="onAdjust"
               hover-class="u-tap-hover" aria-role="button" aria-label="减 3 分">−3</view>
       </view>
+      <view class="sheet-label">犯规</view>
       <view class="sheet-group {{scoreTarget.active?'':'inactive'}}" aria-role="group" aria-label="犯规">
         <view class="sheet-btn foul" data-mode="foul+" bindtap="onAdjust"
               hover-class="u-tap-hover" aria-role="button" aria-label="加 1 次犯规">+ 犯规</view>
         <view class="sheet-btn foul" data-mode="foul-" bindtap="onAdjust"
               hover-class="u-tap-hover" aria-role="button" aria-label="减 1 次犯规">− 犯规</view>
       </view>
+      <view class="sheet-done" bindtap="onCloseSheet" hover-class="u-tap-hover"
+            aria-role="button" aria-label="完成记分">完成</view>
     </view>
   </view>
   <canvas type="2d" id="poster" class="poster-canvas" aria-hidden="true"></canvas>

@@ -3,22 +3,22 @@
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  opacity: .65;
+  opacity: .35;
   z-index: 0;
 }
 .boundary {
   position: absolute;
-  left: 24rpx;
-  right: 24rpx;
-  top: 24rpx;
-  bottom: 24rpx;
+  left: 10rpx;
+  right: 10rpx;
+  top: 10rpx;
+  bottom: 10rpx;
   border: 2rpx solid var(--court);
   border-radius: 8rpx;
 }
 .halfline {
   position: absolute;
-  left: 24rpx;
-  right: 24rpx;
+  left: 10rpx;
+  right: 10rpx;
   top: 50%;
   height: 2rpx;
   background: var(--court);
@@ -36,7 +36,7 @@
 .key {
   position: absolute;
   left: 50%;
-  top: 24rpx;
+  top: 10rpx;
   width: 280rpx;
   height: 160rpx;
   transform: translateX(-50%);

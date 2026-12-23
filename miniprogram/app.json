@@ -9,14 +9,15 @@
     "navigationBarTitleText": "themvpis",
     "navigationBarBackgroundColor": "#17212b",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#dce1e6",
+    "backgroundColor": "#e66c1f",
     "backgroundTextStyle": "dark",
     "enablePullDownRefresh": true
   },
   "tabBar": {
-    "color": "#5b6b76",
-    "selectedColor": "#1b2733",
-    "backgroundColor": "#f8f9fb",
+    "custom": true,
+    "color": "#5d6b64",
+    "selectedColor": "#17212b",
+    "backgroundColor": "#fff6ee",
     "borderStyle": "black",
     "list": [
       {
@@ -34,7 +35,8 @@
     ]
   },
   "usingComponents": {
-    "court-lines": "/components/court-lines/index"
+    "court-lines": "/components/court-lines/index",
+    "goat-loading": "/components/goat-loading/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

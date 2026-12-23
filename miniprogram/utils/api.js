@@ -2,9 +2,38 @@ function call(action, data) {
   return wx.cloud.callFunction({ name: 'api', data: { action, data: data || {} } })
     .then(res => {
       const r = res.result || {};
-      if (!r.ok) throw new Error(r.error || 'REQUEST_FAILED');
+      if (!r.ok) throw new Error(friendlyError(r.error));
       return r;
     });
+}
+
+function friendlyError(raw) {
+  const msg = String(raw || 'REQUEST_FAILED');
+  const rules = [
+    [/does not exist|NO_MATCH|PLAYER_NOT_FOUND/i, '找不到这位球员，可能已退出或被删除'],
+    [/NETWORK|TIMEOUT|timeout|网络/i, '网络不稳定，请稍后重试'],
+    [/NOT_CREATOR/i, '只有球局创建者可以执行此操作'],
+    [/NOT_YOUR_TURN/i, '还没轮到你的队伍挑人'],
+    [/TEAM_FULL/i, '这支队伍已满员'],
+    [/DRAW_NOT_ALLOWED/i, '两队不能打平，请继续记分后再结束'],
+    [/BAD_TARGET/i, '不能给自己评分或加标签'],
+    [/BAD_SCORE/i, '评分需在 1 到 5 星之间，且以 0.5 为一档'],
+    [/NO_ACTIVE_PARTICIPATION/i, '该球员已退出本场，请先归队'],
+    [/CAPTAINS_FULL|CAPTAINS_NOT_FULL/i, '队长人数不符，请先调整队长'],
+    [/NOT_CAPTAIN/i, '只有本队队长可以挑人'],
+    [/NOT_IN_PENDING/i, '该球员不在待选名单中'],
+    [/SCHEDULE_LOCKED/i, '已有比赛结束，赛程已锁定，不能重新生成'],
+    [/NOT_KNOCKOUT_FORMAT/i, '当前是单循环赛制，请在生成比赛时选择「两半区+淘汰赛」'],
+    [/GROUP_NOT_FINISHED/i, '小组赛还没全部结束，不能生成淘汰赛'],
+    [/KNOCKOUT_NOT_FINISHED/i, '本轮淘汰赛还没全部结束，不能生成下一轮'],
+    [/CHAMPION_READY/i, '冠军已经产生，无需再生成比赛'],
+    [/TOO_FEW_TEAMS/i, '至少需要 4 支队伍才能分半区'],
+    [/NOT_ENOUGH_PLAYERS/i, '待选人数不足，无法按每队人数建队'],
+    [/BAD_TEAM/i, '队伍不存在或两队相同'],
+    [/REQUEST_FAILED/i, '请求未完成，请稍后重试']
+  ];
+  for (const [re, text] of rules) if (re.test(msg)) return text;
+  return '操作未完成，请稍后重试';
 }
 
 function label(playerId, playerMap) {

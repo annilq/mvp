@@ -2,7 +2,7 @@ const api = require('../../utils/api');
 
 Page({
   data: {
-    openid: '', error: '',
+    openid: '', error: '', loading: true,
     profile: { nickName: '', avatarUrl: '' },
     profileStats: {},
     drawerOpen: false, createOpen: false,
@@ -20,7 +20,11 @@ Page({
     this.setData({ years, year: y, yearIndex: 2 }, () => this.login());
   },
 
-  onShow() { if (this.data.openid) this.loadDashboard(); },
+  onShow() {
+    const tb = this.getTabBar && this.getTabBar();
+    if (tb) tb.setData({ selected: 0 });
+    if (this.data.openid) this.loadDashboard();
+  },
 
   onPullDownRefresh() {
     if (!this.data.openid) { wx.stopPullDownRefresh(); return; }
@@ -28,7 +32,7 @@ Page({
   },
 
   onRetry() {
-    this.setData({ error: '' }, () => {
+    this.setData({ error: '', loading: true }, () => {
       if (this.data.openid) this.loadDashboard(); else this.login();
     });
   },
@@ -37,15 +41,15 @@ Page({
     wx.cloud.callFunction({ name: 'login' })
       .then(res => {
         const r = res.result || {};
-        if (!r.openid) { this.setData({ error: '获取身份失败' }); return; }
+        if (!r.openid) { this.setData({ loading: false, error: '获取身份失败' }); return; }
         getApp().globalData.openid = r.openid;
         getApp().globalData.playerId = r.player && r.player._id;
-        this.setData({ openid: r.openid, profile: r.player || {} }, () => {
+        this.setData({ openid: r.openid, profile: r.player || {}, loading: false }, () => {
           this.loadDashboard();
           this.tryWechatProfile(r.player);
         });
       })
-      .catch(() => this.setData({ error: '云函数调用失败，请检查云开发环境' }));
+      .catch(() => this.setData({ loading: false, error: '云函数调用失败，请检查云开发环境' }));
   },
 
   tryWechatProfile(player) {

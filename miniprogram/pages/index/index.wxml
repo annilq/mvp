@@ -1,6 +1,7 @@
 <view class="page">
   <court-lines/>
-  <view class="head" bindtap="onOpenDrawer" hover-class="u-tap-hover" hover-stay-time="60"
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="head u-card" bindtap="onOpenDrawer" hover-class="u-tap-hover" hover-stay-time="60"
         aria-role="button" aria-label="打开个人资料与星级评价">
     <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
     <view wx:else class="avatar placeholder" aria-hidden="true"></view>
@@ -41,9 +42,9 @@
     </view>
     <view class="grid">
       <view class="cell"><view class="v u-num">{{stats.matches}}</view><view class="k">场次</view></view>
-      <view class="cell hi"><view class="v u-num">{{stats.wins}}</view><view class="k">胜场</view></view>
+      <view class="cell"><view class="v u-num">{{stats.wins}}</view><view class="k">胜场</view></view>
       <view class="cell"><view class="v u-num">{{stats.winRate}}%</view><view class="k">胜率</view></view>
-      <view class="cell hi"><view class="v u-num">{{stats.points}}</view><view class="k">总得分</view></view>
+      <view class="cell"><view class="v u-num">{{stats.points}}</view><view class="k">总得分</view></view>
       <view class="cell"><view class="v u-num">{{stats.fouls}}</view><view class="k">总犯规</view></view>
       <view class="cell"><view class="v u-num">{{stats.sessionCount}}</view><view class="k">球局数</view></view>
     </view>

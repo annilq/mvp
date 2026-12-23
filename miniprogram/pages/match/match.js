@@ -7,7 +7,7 @@ function nameOf(id, playerMap) { return api.label(id, playerMap); }
 Page({
   data: {
     matchId: '', match: null, playerMap: {}, isCreator: false,
-    phase: 'roster', sheetOpen: false, scoreTarget: null,
+    phase: 'roster', sheetOpen: false, scoreTarget: null, loading: true,
     rowsView: [], extraView: [], totalA: 0, totalB: 0, aCount: 0, bCount: 0, winnerText: '', error: '',
     bumpId: '', lastAction: null, undoText: ''
   },
@@ -31,12 +31,14 @@ Page({
     this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
-  onRefresh() { this.refresh(); },
+  onRefresh() { realtime.markActivity(this); this.refresh(); },
   onRetry() { this.setData({ error: '' }, () => this.refresh()); },
 
   startSync() {
     if (!this.data.matchId) return;
-    realtime.start(this, () => this.refresh(), 1500);
+    realtime.start(this, () => this.refresh(), {
+      watch: { collection: 'matches', docId: this.data.matchId }
+    });
   },
 
   stopSync() { realtime.stop(this); },
@@ -60,16 +62,20 @@ Page({
       const extraView = (r.allPlayers || []).filter(p => !m.parts[p._id]).map(p => ({
         id: p._id, name: nameOf(p._id, pm), teams: [m.a, m.b]
       }));
-      this.setData({
+      const payload = {
         match: m, playerMap: pm, isCreator, rowsView, extraView, totalA, totalB,
         aCount: counts[m.a] || 0, bCount: counts[m.b] || 0,
-        phase, winnerText: m.ended ? m.winner + ' 队胜' : '', error: ''
-      });
+        phase, winnerText: m.ended ? m.winner + ' 队胜' : '', error: '', loading: false
+      };
+      const sig = JSON.stringify(payload);
+      if (sig !== this._lastSig) { this._lastSig = sig; this.setData(payload); }
+      else if (this.data.error) this.setData({ error: '' });
       if (m.ended && this.data.lastAction) this.setData({ lastAction: null, undoText: '' });
-    }).catch(e => this.setData({ error: e.message }));
+    }).catch(e => this.setData({ loading: false, error: e.message }));
   },
 
   run(action, data, after) {
+    realtime.markActivity(this);
     wx.showLoading({ title: '处理中' });
     return api.call(action, Object.assign({ matchId: this.data.matchId }, data || {}))
       .then(() => { wx.hideLoading(); if (after) after(); return this.refresh(); })
@@ -101,11 +107,16 @@ Page({
       : mode === 'sub' ? ('减 ' + value + ' 分')
       : mode === 'foul+' ? '加 1 次犯规' : '减 1 次犯规';
     const inverse = { add: 'sub', sub: 'add', 'foul+': 'foul-', 'foul-': 'foul+' }[mode];
+    const next = Object.assign({}, target);
+    if (mode === 'add') next.points += value;
+    else if (mode === 'sub') next.points = Math.max(0, next.points - value);
+    else if (mode === 'foul+') next.fouls += 1;
+    else next.fouls = Math.max(0, next.fouls - 1);
     this.setData({
       lastAction: { playerId: id, mode: inverse, value },
       undoText: '撤销：' + target.name + ' ' + verb,
-      sheetOpen: false,
-      scoreTarget: null
+      sheetOpen: true,
+      scoreTarget: next
     });
     setTimeout(() => this.setData({ bumpId: id }), 0);
     setTimeout(() => this.setData({ bumpId: '' }), 240);
