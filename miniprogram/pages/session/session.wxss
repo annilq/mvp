@@ -95,6 +95,7 @@
 
 .bottom { margin-top: var(--s4); display: flex; flex-direction: column; gap: 12rpx;
           background: var(--board); padding-top: var(--s3); }
+.bottom .u-hint { text-align: center; padding: 8rpx 16rpx; }
 .modal-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; visibility: hidden; }
 .modal-root.open { pointer-events: auto; visibility: visible; }
 .modal-root .mask { position: absolute; inset: 0; background: rgba(31, 42, 51, 0); transition: background .2s ease; }
@@ -116,3 +117,37 @@
   .mag:nth-child(2n), .mag:nth-child(3n) { transform: none; }
 }
 .cta { margin-top: var(--s4); }
+
+/* 待选名单「加进队伍」选择面板：一行一按钮，避免按队伍数铺开 */
+.sheet-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; visibility: hidden; }
+.sheet-root.open { pointer-events: auto; visibility: visible; }
+.sheet-mask { position: absolute; inset: 0; background: rgba(31, 42, 51, 0); transition: background .2s ease; }
+.sheet-root.open .sheet-mask { background: rgba(31, 42, 51, .45); }
+.assign-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 750rpx; margin: 0 auto;
+                background: var(--paper); border-radius: var(--radius-card) var(--radius-card) 0 0;
+                padding: 20rpx var(--s3) var(--s4);
+                padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
+                transform: translateY(100%); transition: transform .22s ease;
+                box-shadow: 0 -10rpx 36rpx rgba(31, 42, 51, .14); }
+.sheet-root.open .assign-sheet { transform: translateY(0); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
+.sheet-who { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.sheet-name { font-size: var(--fs-lg); font-weight: 800; color: var(--ink); }
+.sheet-sub { font-size: var(--fs-sm); color: var(--ink-2); }
+.team-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12rpx; margin-bottom: var(--s2); }
+.team-option { min-height: var(--tap); display: flex; flex-direction: column; align-items: center; justify-content: center;
+               gap: 4rpx; background: var(--paper-soft); border-radius: var(--radius-ctl);
+               transition: opacity .12s ease; }
+.team-option.full { opacity: .45; }
+.team-tag { width: 40rpx; height: 40rpx; border-radius: var(--radius-sm); display: inline-flex;
+            align-items: center; justify-content: center; font-size: var(--fs-body); font-weight: 800; }
+.team-tag.tone-a { background: var(--team-a); color: var(--team-a-ink); }
+.team-tag.tone-b { background: var(--team-b); color: var(--team-b-ink); }
+.team-tag.tone-c { background: var(--team-c); color: var(--team-c-ink); }
+.team-tag.tone-d { background: var(--team-d); color: var(--team-d-ink); }
+.team-cap { font-size: 22rpx; font-weight: 700; color: var(--ink-2); }
+.team-full { font-size: 20rpx; color: var(--red-pen); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .assign-sheet { transition: none; }
+}

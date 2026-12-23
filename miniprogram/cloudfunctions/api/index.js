@@ -132,6 +132,15 @@ function makeMatch(session, a, b) {
   return { sessionId: session._id, a, b, parts, winner: null, ended: false, createdAt: new Date() };
 }
 
+async function addMatches(docs) {
+  const ids = [];
+  for (let i = 0; i < docs.length; i += 20) {
+    const res = await Promise.all(docs.slice(i, i + 20).map(d => matches.add({ data: d })));
+    res.forEach(r => ids.push(r._id));
+  }
+  return ids;
+}
+
 function shuffle(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -244,7 +253,13 @@ async function handle(action, data, openid) {
       const raw = m.endedAt || m.createdAt;
       return new Date(raw && raw.$date ? raw.$date : raw);
     };
-    const all = (await matches.where({ ended: true }).limit(1000).get()).data;
+    const start = period === 'all' ? null : new Date(year, (month || 1) - 1, 1);
+    const end = period === 'all' ? null : (month ? new Date(year, month, 1) : new Date(year + 1, 0, 1));
+    const query = period === 'all'
+      ? { ended: true }
+      : { ended: true, endedAt: _.gte(start) };
+    const all = (await matches.where(query).limit(1000).get()).data
+      .filter(m => !end || dateOf(m) < end);
     const mine = all.filter(m => {
       const p = m.parts && m.parts[me._id];
       return p && (p.active || p.points > 0 || p.fouls > 0);
@@ -517,21 +532,20 @@ async function handle(action, data, openid) {
           for (let j = i + 1; j < list.length; j++) pairs.push([list[i], list[j], group]);
         }
       });
-      for (let i = 0; i < pairs.length; i++) {
-        const m = makeMatch(session, pairs[i][0], pairs[i][1]);
-        m.stage = 'group'; m.round = 1; m.group = pairs[i][2]; m.slot = i;
-        created.push((await matches.add({ data: m }))._id);
-      }
+      const docs = pairs.map((p, i) => Object.assign(makeMatch(session, p[0], p[1]),
+        { stage: 'group', round: 1, group: p[2], slot: i }));
+      created.push(...await addMatches(docs));
     } else {
       update.groups = db.command.remove();
       update.advanceCount = db.command.remove();
+      const docs = [];
       for (let i = 0; i < keys.length; i++) {
         for (let j = i + 1; j < keys.length; j++) {
-          const m = makeMatch(session, keys[i], keys[j]);
-          m.stage = 'group'; m.round = 1; m.slot = created.length;
-          created.push((await matches.add({ data: m }))._id);
+          docs.push(Object.assign(makeMatch(session, keys[i], keys[j]),
+            { stage: 'group', round: 1, slot: docs.length }));
         }
       }
+      created.push(...await addMatches(docs));
     }
     update.matchIds = finishedIds.concat(created);
     await sessions.doc(session._id).update({ data: update });
@@ -555,29 +569,30 @@ async function handle(action, data, openid) {
     if (session.format === 'groups_knockout') {
       if (session.knockoutRound) fail('KNOCKOUT_LOCKED');
       if (!session.groups) fail('BAD_GROUPS');
+      let docOffset = 0;
       for (const t of newKeys) {
         const half = session.groups.G1.length < session.groups.G2.length ? 'G1'
           : session.groups.G2.length < session.groups.G1.length ? 'G2'
           : (Math.random() < 0.5 ? 'G1' : 'G2');
         const list = session.groups[half];
-        for (const other of list) {
-          const m = makeMatch(session, t, other);
-          m.stage = 'group'; m.round = 1; m.group = half; m.slot = created.length;
-          created.push((await matches.add({ data: m }))._id);
-        }
+        const docs = list.map(other => Object.assign(makeMatch(session, t, other),
+          { stage: 'group', round: 1, group: half, slot: created.length + docOffset }));
+        docOffset += docs.length;
+        created.push(...await addMatches(docs));
         list.push(t);
       }
       update.groups = session.groups;
     } else {
       const all = scheduled.concat(newKeys);
+      const docs = [];
       for (const t of newKeys) {
         for (const other of all) {
           if (other === t) continue;
-          const m = makeMatch(session, t, other);
-          m.stage = 'group'; m.round = 1; m.slot = created.length;
-          created.push((await matches.add({ data: m }))._id);
+          docs.push(Object.assign(makeMatch(session, t, other),
+            { stage: 'group', round: 1, slot: docs.length }));
         }
       }
+      created.push(...await addMatches(docs));
     }
     update.matchIds = oldIds.concat(created);
     await sessions.doc(session._id).update({ data: update });
@@ -599,11 +614,9 @@ async function handle(action, data, openid) {
       const n = Number(session.advanceCount) || 2;
       const r1 = rankTeams(groupMatches, session.groups.G1).slice(0, n);
       const r2 = rankTeams(groupMatches, session.groups.G2).slice(0, n);
-      for (let i = 0; i < n; i++) {
-        const m = makeMatch(session, r1[i], r2[n - 1 - i]);
-        m.stage = 'knockout'; m.round = 1; m.slot = i;
-        created.push((await matches.add({ data: m }))._id);
-      }
+      const docs = r1.map((t, i) => Object.assign(makeMatch(session, t, r2[n - 1 - i]),
+        { stage: 'knockout', round: 1, slot: i }));
+      created.push(...await addMatches(docs));
       nextRound = 1;
     } else {
       const cur = session.knockoutRound;
@@ -613,11 +626,12 @@ async function handle(action, data, openid) {
       const winners = curMatches.map(m => m.winner);
       if (session.knockoutBye) winners.push(session.knockoutBye);
       if (winners.length <= 1) fail('CHAMPION_READY');
+      const docs = [];
       for (let i = 0; i + 1 < winners.length; i += 2) {
-        const m = makeMatch(session, winners[i], winners[i + 1]);
-        m.stage = 'knockout'; m.round = cur + 1; m.slot = created.length;
-        created.push((await matches.add({ data: m }))._id);
+        docs.push(Object.assign(makeMatch(session, winners[i], winners[i + 1]),
+          { stage: 'knockout', round: cur + 1, slot: docs.length }));
       }
+      created.push(...await addMatches(docs));
       if (winners.length % 2 === 1) bye = winners[winners.length - 1];
       nextRound = cur + 1;
     }

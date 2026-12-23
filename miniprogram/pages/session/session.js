@@ -11,7 +11,7 @@ Page({
     nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: '',
     formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
     standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '', loading: true,
-    snakeView: []
+    snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: []
   },
 
   onLoad(options) {
@@ -101,13 +101,18 @@ Page({
       const snakeView = keys.concat(keys.slice().reverse()).map((t, idx) => ({
         idx, team: t, active: t === picker || (!picker && t === nextCaptainTeam)
       }));
+      const teamChoices = keys.map((t, idx) => ({
+        key: t, tone: TONES[idx % TONES.length],
+        count: s.teams[t].length, size,
+        full: s.teams[t].length >= size
+      }));
 
       let pendingView = [];
       if (s.assignMode === 'self') {
         pendingView = pending.map(id => ({
           id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
           avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
-          kind: 'self', teams: keys, addTargets,
+          kind: 'self', canAssign: id === me || isCreator,
           isMe: id === me, canManageOthers: isCreator && id !== me
         }));
       } else if (isCreator) {
@@ -175,17 +180,18 @@ Page({
       (r.matches || []).forEach(m => { [m.a, m.b].forEach(t => { if (scheduled.indexOf(t) < 0) scheduled.push(t); }); });
       const newTeamCount = keys.filter(t => scheduled.indexOf(t) < 0).length;
       const koStarted = s.format === 'groups_knockout' && !!s.knockoutRound;
+      const hasMatches = (r.matches || []).length > 0;
 
       const payload = {
         session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
-        snakeView,
+        snakeView, teamChoices,
         isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
-        canGenerate: isCreator && keys.length >= 2 && !(r.matches || []).some(m => m.ended || m.startedAt),
+        canGenerate: isCreator && keys.length >= 2 && !hasMatches,
         scheduleLocked: (r.matches || []).some(m => m.ended || m.startedAt),
-        canAppend: isCreator && newTeamCount > 0 && !koStarted,
+        canAppend: isCreator && hasMatches && newTeamCount > 0 && !koStarted,
         newTeamCount,
-        appendBlocked: isCreator && newTeamCount > 0 && koStarted,
+        appendBlocked: isCreator && hasMatches && newTeamCount > 0 && koStarted,
         format: s.format || 'round_robin', advanceCount: s.advanceCount || 2,
         advanceOptions: Array.from({ length: maxAdvance }, (_, i) => i + 1),
         standingsView, championText: r.champion ? r.champion + ' 队冠军' : '',
@@ -213,6 +219,24 @@ Page({
   onAddMember(e) {
     const d = e.currentTarget.dataset;
     this.run('addTeamMember', { playerId: d.id, team: d.team });
+  },
+  onOpenAssign(e) {
+    const id = e.currentTarget.dataset.id;
+    const target = this.data.pendingView.find(p => p.id === id);
+    if (!target) return;
+    this.setData({ assignTarget: target, assignSheetOpen: true });
+  },
+  onCloseAssign() { this.setData({ assignSheetOpen: false, assignTarget: null }); },
+  noop() {},
+  onPickTeam(e) {
+    const team = e.currentTarget.dataset.team;
+    const target = this.data.assignTarget;
+    if (!target || !team) return;
+    const choice = this.data.teamChoices.find(c => c.key === team);
+    if (choice && choice.full) { wx.showToast({ title: '这支队伍已满员', icon: 'none' }); return; }
+    this.setData({ assignSheetOpen: false, assignTarget: null });
+    if (target.isMe) this.run('joinTeam', { team });
+    else this.run('addTeamMember', { playerId: target.id, team });
   },
   onRemoveCaptain(e) { this.run('removeCaptain', { team: e.currentTarget.dataset.team }); },
   onMemberTap(e) {

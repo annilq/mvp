@@ -86,11 +86,8 @@
                 data-id="{{item.id}}" bindtap="onCaptainPick">挑进 {{item.team}} 队</button>
       </block>
       <block wx:elif="{{item.kind==='self'}}">
-        <button class="u-btn u-btn-primary mini" wx:if="{{item.isMe}}"
-                wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
-                data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">加入 {{t}} 队</button>
-        <button class="u-btn u-btn-ghost mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
-                data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
+        <button class="u-btn {{item.isMe?'u-btn-primary':'u-btn-ghost'}} mini" wx:if="{{item.canAssign}}"
+                data-id="{{item.id}}" bindtap="onOpenAssign">{{item.isMe?'选择队伍':'加进队伍'}} ›</button>
       </block>
     </view>
   </view>
@@ -119,9 +116,9 @@
   <view class="bottom u-safe-bottom" wx:if="{{isCreator}}">
     <button class="u-btn u-btn-primary" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
     <button class="u-btn u-btn-ghost" bindtap="onCreateTeam">创建队伍</button>
-    <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">{{matchesView.length?'重新生成比赛':'生成比赛'}}</button>
+    <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">生成比赛</button>
     <view class="u-hint" wx:if="{{scheduleLocked && !canGenerate}}">已有比赛开始或结束，赛程已锁定</view>
-    <button class="u-btn u-btn-primary" wx:if="{{canAppend}}" bindtap="onAppend">追加新队伍比赛（{{newTeamCount}} 队）</button>
+    <button class="u-btn u-btn-primary" wx:if="{{canAppend}}" bindtap="onAppend">追加 {{newTeamCount}} 队赛程</button>
     <view class="u-hint" wx:if="{{appendBlocked}}">淘汰赛已开始，不能再追加新队伍</view>
     <button class="u-btn u-btn-primary" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
   </view>
@@ -149,6 +146,31 @@
         </view>
       </block>
       <button class="u-btn u-btn-primary cta" bindtap="onGenerate">生成比赛</button>
+    </view>
+  </view>
+
+  <view class="sheet-root {{assignSheetOpen?'open':''}}">
+    <view class="sheet-mask" bindtap="onCloseAssign" aria-hidden="true"></view>
+    <view class="assign-sheet u-safe-bottom" catchtap="noop" aria-role="dialog" aria-label="为 {{assignTarget.name}} 选择队伍">
+      <view class="sheet-head">
+        <view class="sheet-who">
+          <image wx:if="{{assignTarget.avatarUrl}}" class="mag-avatar" src="{{assignTarget.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+          <view wx:else class="mag-avatar ph">{{assignTarget.initial}}</view>
+          <text class="sheet-name">{{assignTarget.name}}</text>
+          <text class="sheet-sub">选择加入的队伍</text>
+        </view>
+        <view class="u-icon-close" bindtap="onCloseAssign" hover-class="u-tap-hover" aria-role="button" aria-label="关闭队伍选择">×</view>
+      </view>
+      <view class="team-grid">
+        <view class="team-option {{item.full?'full':''}}" wx:for="{{teamChoices}}" wx:key="key"
+              data-team="{{item.key}}" bindtap="onPickTeam" hover-class="u-tap-hover"
+              aria-role="button" aria-disabled="{{item.full}}" aria-label="{{item.key}} 队，{{item.count}} 人，每队 {{item.size}} 人">
+          <text class="team-tag tone-{{item.tone}}">{{item.key}}</text>
+          <text class="team-cap u-num">{{item.count}}/{{item.size}}</text>
+          <text class="team-full" wx:if="{{item.full}}">已满</text>
+        </view>
+      </view>
+      <view class="u-hint">队伍满员后不可再加入；可点「创建队伍」新增</view>
     </view>
   </view>
   </block>

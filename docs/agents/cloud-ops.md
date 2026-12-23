@@ -22,6 +22,7 @@ Runtime must be `Nodejs24.11`. `Nodejs16.13` and `Nodejs20.19` crash before user
 - `wx-server-sdk 2.6.3` cannot call `getTempFileURL` in PG mode (`SDK_UPGRADE_REQUIRED`). Document collections store stable `cloud://` fileIDs; the client converts them via `utils/api.js` `resolveAvatar` / `resolveAvatars`.
 - Cloud storage `avatars` bucket has RLS policies for `authenticated` INSERT and SELECT on `storage.objects`; see ADR 0007.
 - `db.collection(...).watch()` is unavailable in database_v2 (`EC_ERR_SYSTEM empty addr`). Both session and match pages use `utils/realtime.js` 1.5s polling; see ADR 0008.
+- `cloud_db_write_struct` `updateCollection` with `CreateIndexes` reports success but `listIndexes` still shows only the default `_id_` and `_openid_1` indexes in this pgdoc environment. Prefer pushing date filters into the query (`getDashboard` uses `endedAt: _.gte(start)`) and batching reads/writes over relying on custom indexes.
 
 ## Verification
 
