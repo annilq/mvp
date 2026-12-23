@@ -3,11 +3,13 @@ const api = require('../../utils/api');
 Page({
   data: {
     openid: '', error: '',
+    profile: { nickName: '', avatarUrl: '' },
+    drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
-    period: 'year', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
-    years: [], yearIndex: 0, months: [1,2,3,4,5,6,7,8,9,10,11,12],
-    stats: { games: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessions: 0 },
-    sessions: [], profile: { nickName: '', avatarUrl: '' }
+    period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
+    years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
+    stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
+    sessions: []
   },
 
   onLoad() {
@@ -17,7 +19,7 @@ Page({
     this.setData({ years, year: y, yearIndex: 2 }, () => this.login());
   },
 
-  onShow() { if (this.data.openid) this.loadAll(); },
+  onShow() { if (this.data.openid) this.loadDashboard(); },
 
   login() {
     wx.cloud.callFunction({ name: 'login' })
@@ -26,44 +28,56 @@ Page({
         if (!r.openid) { this.setData({ error: '获取身份失败' }); return; }
         getApp().globalData.openid = r.openid;
         getApp().globalData.playerId = r.player && r.player._id;
-        this.setData({ openid: r.openid, profile: r.player || {} }, () => this.loadAll());
+        this.setData({ openid: r.openid, profile: r.player || {} }, () => {
+          this.loadDashboard();
+          this.tryWechatProfile(r.player);
+        });
       })
       .catch(() => this.setData({ error: '云函数调用失败，请检查云开发环境' }));
   },
 
-  loadAll() {
-    this.loadStats();
-    this.loadSessions();
+  tryWechatProfile(player) {
+    if (player && player.nickName && player.avatarUrl) return;
+    if (!wx.getUserInfo) return;
+    wx.getUserInfo({
+      success: res => {
+        const info = res.userInfo || {};
+        if (!info.nickName || info.nickName === '微信用户') return;
+        api.call('updateProfile', { nickName: info.nickName, avatarUrl: info.avatarUrl })
+          .then(r => this.setData({ profile: r.player }))
+          .catch(() => {});
+      },
+      fail: () => {}
+    });
   },
 
-  loadStats() {
-    api.call('getStats', { year: this.data.year, month: this.data.period === 'month' ? this.data.month : null })
-      .then(r => this.setData({ stats: r.stats }))
-      .catch(e => this.setData({ error: e.message }));
+  loadDashboard() {
+    api.call('getDashboard', {
+      period: this.data.period,
+      year: this.data.period === 'all' ? 0 : this.data.year,
+      month: this.data.period === 'month' ? this.data.month : 0
+    }).then(r => {
+      this.setData({
+        stats: r.stats,
+        years: r.years && r.years.length ? r.years : this.data.years,
+        sessions: (r.sessions || []).map(s => Object.assign({}, s, {
+          createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN')
+        }))
+      });
+    }).catch(e => this.setData({ error: e.message }));
   },
 
-  loadSessions() {
-    api.call('listSessions')
-      .then(r => {
-        const sessions = (r.sessions || []).map(s => Object.assign({}, s, {
-          createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN'),
-          teamCount: Object.keys(s.teams || {}).length
-        }));
-        this.setData({ sessions });
-      })
-      .catch(e => this.setData({ error: e.message }));
-  },
+  onOpenDrawer() { this.setData({ drawerOpen: true }); },
+  onCloseDrawer() { this.setData({ drawerOpen: false }); },
+  onDrawerSaved(e) { this.setData({ profile: e.detail.player }); },
 
-  onPeriod(e) { this.setData({ period: e.currentTarget.dataset.period }, () => this.loadStats()); },
-  onYear(e) {
-    const idx = Number(e.detail.value);
-    this.setData({ year: this.data.years[idx], yearIndex: idx }, () => this.loadStats());
-  },
-  onMonth(e) { this.setData({ month: Number(e.detail.value) }, () => this.loadStats()); },
+  onOpenCreate() { this.setData({ createOpen: true }); },
+  onCloseCreate() { this.setData({ createOpen: false }); },
   onMode(e) { this.setData({ assignMode: e.currentTarget.dataset.mode }); },
   onSize(e) { this.setData({ teamSize: Number(e.currentTarget.dataset.size) }); },
 
   onCreate() {
+    if (this.data.createOpen) this.setData({ createOpen: false });
     wx.showLoading({ title: '创建中' });
     api.call('createSession', { assignMode: this.data.assignMode, teamSize: this.data.teamSize })
       .then(r => {
@@ -73,9 +87,18 @@ Page({
       .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
   },
 
-  onOpenSession(e) {
-    wx.navigateTo({ url: '/pages/session/session?id=' + e.currentTarget.dataset.id });
+  onPeriod(e) {
+    this.setData({ period: e.currentTarget.dataset.period }, () => this.loadDashboard());
+  },
+  onYear(e) {
+    const idx = Number(e.detail.value);
+    this.setData({ year: this.data.years[idx], yearIndex: idx }, () => this.loadDashboard());
+  },
+  onMonth(e) {
+    this.setData({ month: Number(e.detail.value) }, () => this.loadDashboard());
   },
 
-  onProfile() { wx.navigateTo({ url: '/pages/profile/profile' }); }
+  onOpenSession(e) {
+    wx.navigateTo({ url: '/pages/session/session?id=' + e.currentTarget.dataset.id });
+  }
 });

@@ -136,53 +136,6 @@ async function handle(action, data, openid) {
 
   if (action === 'updateProfile') {
     const me = await requirePlayer(openid);
-    const update = {};
-    if (typeof data.nickName === 'string') {
-      const name = data.nickName.trim().slice(0, 20);
-      if (name) update.nickName = name;
-    }
-    if (typeof data.avatarUrl === 'string' && data.avatarUrl) update.avatarUrl = data.avatarUrl;
-    if (Object.keys(update).length) {
-      await players.doc(me._id).update({ data: update });
-    }
-    const fresh = await players.doc(me._id).get();
-    return { player: fresh.data };
-  }
-
-  if (action === 'getStats') {
-    const me = await requirePlayer(openid);
-    const year = Number(data.year) || new Date().getFullYear();
-    const month = data.month ? Number(data.month) : null;
-    const start = new Date(year, (month || 1) - 1, 1);
-    const end = month ? new Date(year, month, 1) : new Date(year + 1, 0, 1);
-    const all = (await matches.where({ ended: true }).get()).data;
-    const inRange = all.filter(m => {
-      const t = m.endedAt ? new Date(m.endedAt.$date || m.endedAt) : new Date(m.createdAt.$date || m.createdAt);
-      return t >= start && t < end;
-    });
-    let games = 0, wins = 0, points = 0, fouls = 0;
-    const sessionIds = {};
-    inRange.forEach(m => {
-      const p = m.parts[me._id];
-      if (!p) return;
-      if (!p.active && !(p.points > 0) && !(p.fouls > 0)) return;
-      games += 1;
-      if (p.team === m.winner) wins += 1;
-      points += p.points || 0;
-      fouls += p.fouls || 0;
-      if (m.sessionId) sessionIds[m.sessionId] = true;
-    });
-    return {
-      stats: {
-        year, month, games, wins,
-        winRate: games ? Math.round((wins / games) * 1000) / 10 : 0,
-        points, fouls, sessions: Object.keys(sessionIds).length
-      }
-    };
-  }
-
-  if (action === 'updateProfile') {
-    const me = await requirePlayer(openid);
     const nickName = typeof data.nickName === 'string' ? data.nickName.trim().slice(0, 20) : (me.nickName || '');
     const avatarUrl = typeof data.avatarUrl === 'string' ? data.avatarUrl : (me.avatarUrl || '');
     await players.doc(me._id).update({ data: { nickName, avatarUrl } });
@@ -192,16 +145,21 @@ async function handle(action, data, openid) {
   if (action === 'getDashboard') {
     const me = await requirePlayer(openid);
     const now = new Date();
-    const year = Number(data.year) || now.getFullYear();
+    const period = data.period === 'year' || data.period === 'month' ? data.period : 'all';
+    const year = period === 'all' ? 0 : (Number(data.year) || now.getFullYear());
     const month = Number(data.month) || 0;
     const dateOf = m => {
       const raw = m.endedAt || m.createdAt;
       return new Date(raw && raw.$date ? raw.$date : raw);
     };
     const all = (await matches.where({ ended: true }).limit(1000).get()).data;
-    const mine = all.filter(m => m.parts && m.parts[me._id]);
+    const mine = all.filter(m => {
+      const p = m.parts && m.parts[me._id];
+      return p && (p.active || p.points > 0 || p.fouls > 0);
+    });
     const years = Array.from(new Set(mine.map(m => dateOf(m).getFullYear()).concat(now.getFullYear()))).sort((a, b) => b - a);
     const inRange = mine.filter(m => {
+      if (period === 'all') return true;
       const d = dateOf(m);
       return d.getFullYear() === year && (!month || d.getMonth() + 1 === month);
     });
@@ -213,6 +171,7 @@ async function handle(action, data, openid) {
       player: me,
       years,
       stats: {
+        period, year, month,
         matches: inRange.length,
         wins,
         winRate: inRange.length ? Math.round(wins / inRange.length * 1000) / 10 : 0,

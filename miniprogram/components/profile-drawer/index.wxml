@@ -1,0 +1,22 @@
+<view class="drawer-root {{show?'open':''}}">
+  <view class="mask" bindtap="onClose"></view>
+  <view class="panel">
+    <view class="top">
+      <view class="title">个人资料</view>
+      <view class="close" bindtap="onClose">×</view>
+    </view>
+    <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
+      <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill"></image>
+      <view wx:else class="avatar placeholder">点击授权头像</view>
+    </button>
+    <view class="field">
+      <view class="label">昵称</view>
+      <input class="input" type="nickname" value="{{nickName}}" placeholder="点击填写微信昵称" bindinput="onNicknameInput"/>
+    </view>
+    <button class="cta" bindtap="onSave">保存</button>
+    <view class="star-box">
+      <view class="star-title">星级评价</view>
+      <view class="star-hint">即将上线，可根据球友互评定档</view>
+    </view>
+  </view>
+</view>

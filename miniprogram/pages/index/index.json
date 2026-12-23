@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "篮球约球"
+  "navigationBarTitleText": "篮球约球",
+  "usingComponents": {
+    "profile-drawer": "/components/profile-drawer/index"
+  }
 }
