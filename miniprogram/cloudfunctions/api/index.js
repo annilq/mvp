@@ -129,9 +129,108 @@ async function handle(action, data, openid) {
   }
 
   if (action === 'listSessions') {
-    await requirePlayer(openid);
-    const res = await sessions.where({ creatorOpenid: openid }).orderBy('createdAt', 'desc').limit(20).get();
+    const me = await requirePlayer(openid);
+    const res = await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(20).get();
     return { sessions: res.data };
+  }
+
+  if (action === 'updateProfile') {
+    const me = await requirePlayer(openid);
+    const update = {};
+    if (typeof data.nickName === 'string') {
+      const name = data.nickName.trim().slice(0, 20);
+      if (name) update.nickName = name;
+    }
+    if (typeof data.avatarUrl === 'string' && data.avatarUrl) update.avatarUrl = data.avatarUrl;
+    if (Object.keys(update).length) {
+      await players.doc(me._id).update({ data: update });
+    }
+    const fresh = await players.doc(me._id).get();
+    return { player: fresh.data };
+  }
+
+  if (action === 'getStats') {
+    const me = await requirePlayer(openid);
+    const year = Number(data.year) || new Date().getFullYear();
+    const month = data.month ? Number(data.month) : null;
+    const start = new Date(year, (month || 1) - 1, 1);
+    const end = month ? new Date(year, month, 1) : new Date(year + 1, 0, 1);
+    const all = (await matches.where({ ended: true }).get()).data;
+    const inRange = all.filter(m => {
+      const t = m.endedAt ? new Date(m.endedAt.$date || m.endedAt) : new Date(m.createdAt.$date || m.createdAt);
+      return t >= start && t < end;
+    });
+    let games = 0, wins = 0, points = 0, fouls = 0;
+    const sessionIds = {};
+    inRange.forEach(m => {
+      const p = m.parts[me._id];
+      if (!p) return;
+      if (!p.active && !(p.points > 0) && !(p.fouls > 0)) return;
+      games += 1;
+      if (p.team === m.winner) wins += 1;
+      points += p.points || 0;
+      fouls += p.fouls || 0;
+      if (m.sessionId) sessionIds[m.sessionId] = true;
+    });
+    return {
+      stats: {
+        year, month, games, wins,
+        winRate: games ? Math.round((wins / games) * 1000) / 10 : 0,
+        points, fouls, sessions: Object.keys(sessionIds).length
+      }
+    };
+  }
+
+  if (action === 'updateProfile') {
+    const me = await requirePlayer(openid);
+    const nickName = typeof data.nickName === 'string' ? data.nickName.trim().slice(0, 20) : (me.nickName || '');
+    const avatarUrl = typeof data.avatarUrl === 'string' ? data.avatarUrl : (me.avatarUrl || '');
+    await players.doc(me._id).update({ data: { nickName, avatarUrl } });
+    return { player: Object.assign({}, me, { nickName, avatarUrl }) };
+  }
+
+  if (action === 'getDashboard') {
+    const me = await requirePlayer(openid);
+    const now = new Date();
+    const year = Number(data.year) || now.getFullYear();
+    const month = Number(data.month) || 0;
+    const dateOf = m => {
+      const raw = m.endedAt || m.createdAt;
+      return new Date(raw && raw.$date ? raw.$date : raw);
+    };
+    const all = (await matches.where({ ended: true }).limit(1000).get()).data;
+    const mine = all.filter(m => m.parts && m.parts[me._id]);
+    const years = Array.from(new Set(mine.map(m => dateOf(m).getFullYear()).concat(now.getFullYear()))).sort((a, b) => b - a);
+    const inRange = mine.filter(m => {
+      const d = dateOf(m);
+      return d.getFullYear() === year && (!month || d.getMonth() + 1 === month);
+    });
+    const wins = inRange.filter(m => m.winner === m.parts[me._id].team).length;
+    const points = inRange.reduce((s, m) => s + m.parts[me._id].points, 0);
+    const fouls = inRange.reduce((s, m) => s + m.parts[me._id].fouls, 0);
+    const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(50).get()).data;
+    return {
+      player: me,
+      years,
+      stats: {
+        matches: inRange.length,
+        wins,
+        winRate: inRange.length ? Math.round(wins / inRange.length * 1000) / 10 : 0,
+        points,
+        fouls,
+        sessionCount: sess.length
+      },
+      sessions: sess.map(s => ({
+        _id: s._id,
+        assignMode: s.assignMode,
+        teamSize: teamSize(s),
+        signedCount: s.signed.length,
+        teamCount: teamKeys(s).length,
+        matchCount: (s.matchIds || []).length,
+        createdAt: s.createdAt,
+        myTeam: teamKeys(s).find(t => s.teams[t].indexOf(me._id) >= 0) || ''
+      }))
+    };
   }
 
   if (action === 'joinSession') {
@@ -307,7 +406,8 @@ async function handle(action, data, openid) {
       if (a === b) fail('DRAW_NOT_ALLOWED');
       m.winner = a > b ? m.a : m.b;
       m.ended = true;
-      await matches.doc(m._id).update({ data: { winner: m.winner, ended: true } });
+      m.endedAt = new Date();
+      await matches.doc(m._id).update({ data: { winner: m.winner, ended: true, endedAt: m.endedAt } });
     }
     const fresh = await getMatch(m._id);
     const pids = Object.keys(fresh.parts);

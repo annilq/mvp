@@ -1,16 +1,47 @@
 <view class="page">
-  <view class="card">
-    <view class="title">篮球约球</view>
-    <view class="sub" wx:if="{{openid}}">微信身份已就绪</view>
-    <view class="sub" wx:else>正在获取微信身份…</view>
-    <view class="err" wx:if="{{error}}">{{error}}</view>
+  <view class="head">
+    <view class="brand">
+      <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill"></image>
+      <view class="who">
+        <view class="title">篮球约球</view>
+        <view class="sub">{{profile.nickName || '点击设置昵称'}}</view>
+      </view>
+    </view>
+    <button class="setting" bindtap="onProfile">设置</button>
+  </view>
+  <view class="err" wx:if="{{error}}">{{error}}</view>
+
+  <view class="card" wx:if="{{openid}}">
+    <view class="card-head">
+      <view class="sec-title">我的数据</view>
+      <view class="period">
+        <view class="p {{period==='year'?'on':''}}" data-period="year" bindtap="onPeriod">按年</view>
+        <view class="p {{period==='month'?'on':''}}" data-period="month" bindtap="onPeriod">按月</view>
+      </view>
+    </view>
+    <view class="pickers">
+      <picker mode="selector" range="{{years}}" value="{{yearIndex}}" bindchange="onYear">
+        <view class="picker">{{year}} 年 ▾</view>
+      </picker>
+      <picker wx:if="{{period==='month'}}" mode="selector" range="{{months}}" value="{{month-1}}" bindchange="onMonth">
+        <view class="picker">{{month}} 月 ▾</view>
+      </picker>
+    </view>
+    <view class="grid">
+      <view class="cell"><view class="v">{{stats.games}}</view><view class="k">场次</view></view>
+      <view class="cell"><view class="v">{{stats.wins}}</view><view class="k">胜场</view></view>
+      <view class="cell"><view class="v">{{stats.winRate}}%</view><view class="k">胜率</view></view>
+      <view class="cell"><view class="v">{{stats.points}}</view><view class="k">总得分</view></view>
+      <view class="cell"><view class="v">{{stats.fouls}}</view><view class="k">总犯规</view></view>
+      <view class="cell"><view class="v">{{stats.sessions}}</view><view class="k">球局数</view></view>
+    </view>
   </view>
 
-  <view class="section" wx:if="{{openid}}">
+  <view class="card" wx:if="{{openid}}">
     <view class="sec-title">创建球局</view>
     <view class="modes">
-      <view class="mode {{assignMode==='self'?'on':''}}" data-mode="self" bindtap="onMode">自选队伍</view>
       <view class="mode {{assignMode==='captain'?'on':''}}" data-mode="captain" bindtap="onMode">队长选人</view>
+      <view class="mode {{assignMode==='self'?'on':''}}" data-mode="self" bindtap="onMode">自选队伍</view>
     </view>
     <view class="modes">
       <view class="mode {{teamSize===3?'on':''}}" data-size="3" bindtap="onSize">每队 3 人</view>
@@ -20,11 +51,12 @@
     <button class="cta" bindtap="onCreate">创建球局</button>
   </view>
 
-  <view class="section" wx:if="{{sessions.length}}">
-    <view class="sec-title">我创建的球局</view>
+  <view class="card" wx:if="{{openid}}">
+    <view class="sec-title">我参加的球局</view>
+    <view class="hint" wx:if="{{!sessions.length}}">还没有参加任何球局</view>
     <view class="row" wx:for="{{sessions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenSession">
       <view class="row-main">{{item.createdAtText}}</view>
-      <view class="row-sub">{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.matchIds.length}} 场</view>
+      <view class="row-sub">{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.teamCount}} 队 · {{item.matchIds.length}} 场</view>
     </view>
   </view>
 </view>
