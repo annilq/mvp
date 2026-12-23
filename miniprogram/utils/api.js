@@ -22,7 +22,7 @@ function friendlyError(raw) {
     [/CAPTAINS_FULL|CAPTAINS_NOT_FULL/i, '队长人数不符，请先调整队长'],
     [/NOT_CAPTAIN/i, '只有本队队长可以挑人'],
     [/NOT_IN_PENDING/i, '该球员不在待选名单中'],
-    [/SCHEDULE_LOCKED/i, '已有比赛结束，赛程已锁定，不能重新生成'],
+    [/SCHEDULE_LOCKED/i, '已有比赛开始或结束，赛程已锁定，不能重新生成'],
     [/NOT_KNOCKOUT_FORMAT/i, '当前是单循环赛制，请在生成比赛时选择「两半区+淘汰赛」'],
     [/GROUP_NOT_FINISHED/i, '小组赛还没全部结束，不能生成淘汰赛'],
     [/KNOCKOUT_NOT_FINISHED/i, '本轮淘汰赛还没全部结束，不能生成下一轮'],

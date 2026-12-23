@@ -496,11 +496,11 @@ async function handle(action, data, openid) {
     let finishedIds = [];
     if (oldIds.length) {
       const old = (await matches.where({ _id: db.command.in(oldIds) }).get()).data;
+      if (old.some(m => m.ended || m.startedAt)) fail('SCHEDULE_LOCKED');
       finishedIds = old.filter(m => m.ended).map(m => m._id);
       const unfinished = old.filter(m => !m.ended).map(m => m._id);
       if (unfinished.length) await matches.where({ _id: db.command.in(unfinished) }).remove();
     }
-    if (finishedIds.length) fail('SCHEDULE_LOCKED');
     const format = data.format === 'groups_knockout' ? 'groups_knockout' : 'round_robin';
     const update = { format, knockoutRound: 0, knockoutBye: db.command.remove() };
     if (format === 'groups_knockout') {

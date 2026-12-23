@@ -120,7 +120,7 @@
     <button class="u-btn u-btn-primary" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
     <button class="u-btn u-btn-ghost" bindtap="onCreateTeam">创建队伍</button>
     <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">{{matchesView.length?'重新生成比赛':'生成比赛'}}</button>
-    <view class="u-hint" wx:if="{{scheduleLocked && !canGenerate}}">已有比赛结束，赛程已锁定</view>
+    <view class="u-hint" wx:if="{{scheduleLocked && !canGenerate}}">已有比赛开始或结束，赛程已锁定</view>
     <button class="u-btn u-btn-primary" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
   </view>
 
