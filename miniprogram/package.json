@@ -1,0 +1,7 @@
+{
+  "name": "basketball-pickup-miniprogram",
+  "private": true,
+  "scripts": {
+    "check": "bash ../scripts/check.sh"
+  }
+}

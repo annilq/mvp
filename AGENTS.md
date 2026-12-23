@@ -11,3 +11,7 @@ Triage uses the five canonical role labels: `needs-triage`, `needs-info`, `ready
 ### Domain docs
 
 Single-context layout: `GLOSSARY.md` at the root and ADRs under `docs/adr/`. See `docs/agents/domain.md`.
+
+### Cloud functions and WeChat cloud ops
+
+When editing `miniprogram/cloudfunctions`, deploying cloud functions, changing cloud DB collections or storage, or debugging avatar/realtime sync, read `docs/agents/cloud-ops.md` first.
