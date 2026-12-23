@@ -37,14 +37,14 @@ Page({
   },
 
   tryWechatProfile(player) {
-    if (player && player.nickName && player.avatarUrl && player.avatarUrl.indexOf('data:') === 0) return;
+    if (player && player.nickName && player.avatarUrl) return;
     if (!wx.getUserInfo) return;
     wx.getUserInfo({
       success: res => {
         const info = res.userInfo || {};
         if (!info.nickName) return;
         api.call('updateProfile', { nickName: info.nickName, avatarUrl: info.avatarUrl || '' })
-          .then(r => this.setData({ profile: r.player }))
+          .then(r => this.applyProfile(r.player))
           .catch(() => {});
       },
       fail: () => {}
@@ -64,12 +64,19 @@ Page({
           createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN')
         }))
       });
+      if (r.player) this.applyProfile(r.player);
     }).catch(e => this.setData({ error: e.message }));
+  },
+
+  applyProfile(player) {
+    api.resolveAvatar(player.avatarUrl).then(url => {
+      this.setData({ profile: Object.assign({}, player, { avatarUrl: url }) });
+    });
   },
 
   onOpenDrawer() { this.setData({ drawerOpen: true }); },
   onCloseDrawer() { this.setData({ drawerOpen: false }); },
-  onDrawerSaved(e) { this.setData({ profile: e.detail.player }); },
+  onDrawerSaved() { this.loadDashboard(); },
 
   onOpenCreate() { this.setData({ createOpen: true }); },
   onCloseCreate() { this.setData({ createOpen: false }); },

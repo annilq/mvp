@@ -13,4 +13,11 @@ function label(playerId, playerMap) {
   return '球员' + String(playerId || '').slice(-4);
 }
 
-module.exports = { call, label };
+function resolveAvatar(url) {
+  if (!url || url.indexOf('cloud://') !== 0) return Promise.resolve(url || '');
+  return wx.cloud.getTempFileURL({ fileList: [url] })
+    .then(r => (r.fileList && r.fileList[0] && r.fileList[0].tempFileURL) || url)
+    .catch(() => url);
+}
+
+module.exports = { call, label, resolveAvatar };
