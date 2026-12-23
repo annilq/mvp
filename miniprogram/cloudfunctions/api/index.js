@@ -128,6 +128,38 @@ function makeMatch(session, a, b) {
   return { sessionId: session._id, a, b, parts, winner: null, ended: false, createdAt: new Date() };
 }
 
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function rankTeams(matchList, teamKeys) {
+  const st = {};
+  teamKeys.forEach(t => { st[t] = { wins: 0, games: 0, points: 0 }; });
+  matchList.forEach(m => {
+    if (m.stage !== 'group' || !m.ended) return;
+    [m.a, m.b].forEach(t => {
+      if (!st[t]) return;
+      st[t].games += 1;
+      st[t].points += Object.keys(m.parts).reduce((s, id) => m.parts[id].team === t ? s + m.parts[id].points : s, 0);
+    });
+    if (st[m.winner]) st[m.winner].wins += 1;
+  });
+  return teamKeys.slice().sort((x, y) => {
+    const wx = st[x].games ? st[x].wins / st[x].games : 0;
+    const wy = st[y].games ? st[y].wins / st[y].games : 0;
+    if (wy !== wx) return wy - wx;
+    const h = matchList.find(m => m.ended && ((m.a === x && m.b === y) || (m.a === y && m.b === x)));
+    if (h) return h.winner === y ? 1 : -1;
+    if (st[y].points !== st[x].points) return st[y].points - st[x].points;
+    return x.localeCompare(y);
+  });
+}
+
 async function loadSessionPayload(session) {
   const ids = session.signed.slice();
   const list = session.matchIds && session.matchIds.length
@@ -140,10 +172,26 @@ async function loadSessionPayload(session) {
     found.data.forEach(p => { playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' }; });
   }
   const sorted = list.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
+  let standings = null, champion = null;
+  if (session.format === 'groups_knockout' && session.groups) {
+    standings = {
+      G1: rankTeams(list, session.groups.G1),
+      G2: rankTeams(list, session.groups.G2)
+    };
+    if (session.knockoutRound) {
+      const last = list.filter(m => m.stage === 'knockout' && m.round === session.knockoutRound);
+      if (last.length && last.every(m => m.ended)) {
+        const w = last.map(m => m.winner);
+        if (w.length === 1) champion = w[0];
+        else if (w.length === 0 && session.knockoutBye) champion = session.knockoutBye;
+      }
+    }
+  }
   return {
     session, matches: sorted, playerMap,
     currentPicker: currentPicker(session),
-    suggestedTeamCount: Math.floor(pendingIds(session).length / teamSize(session))
+    suggestedTeamCount: Math.floor(pendingIds(session).length / teamSize(session)),
+    standings, champion
   };
 }
 
@@ -434,12 +482,83 @@ async function handle(action, data, openid) {
       const unfinished = old.filter(m => !m.ended).map(m => m._id);
       if (unfinished.length) await matches.where({ _id: db.command.in(unfinished) }).remove();
     }
-    for (let i = 0; i < keys.length; i++) {
-      for (let j = i + 1; j < keys.length; j++) {
-        created.push((await matches.add({ data: makeMatch(session, keys[i], keys[j]) }))._id);
+    const format = data.format === 'groups_knockout' ? 'groups_knockout' : 'round_robin';
+    const update = { format, knockoutRound: 0, knockoutBye: null };
+    if (format === 'groups_knockout') {
+      if (keys.length < 4) fail('TOO_FEW_TEAMS');
+      const n = Math.min(Math.floor(keys.length / 2), Math.max(1, Number(data.advanceCount) || 2));
+      const s = shuffle(keys);
+      const half = Math.ceil(s.length / 2);
+      const g1 = s.slice(0, half), g2 = s.slice(half);
+      update.groups = { G1: g1, G2: g2 };
+      update.advanceCount = n;
+      const pairs = [];
+      [['G1', g1], ['G2', g2]].forEach(([group, list]) => {
+        for (let i = 0; i < list.length; i++) {
+          for (let j = i + 1; j < list.length; j++) pairs.push([list[i], list[j], group]);
+        }
+      });
+      for (let i = 0; i < pairs.length; i++) {
+        const m = makeMatch(session, pairs[i][0], pairs[i][1]);
+        m.stage = 'group'; m.round = 1; m.group = pairs[i][2]; m.slot = i;
+        created.push((await matches.add({ data: m }))._id);
+      }
+    } else {
+      update.groups = null;
+      update.advanceCount = null;
+      for (let i = 0; i < keys.length; i++) {
+        for (let j = i + 1; j < keys.length; j++) {
+          const m = makeMatch(session, keys[i], keys[j]);
+          m.stage = 'group'; m.round = 1; m.slot = created.length;
+          created.push((await matches.add({ data: m }))._id);
+        }
       }
     }
-    await sessions.doc(session._id).update({ data: { matchIds: finishedIds.concat(created) } });
+    update.matchIds = finishedIds.concat(created);
+    await sessions.doc(session._id).update({ data: update });
+    return await loadSessionPayload(await getSession(session._id));
+  }
+
+  if (action === 'generateKnockout') {
+    const session = await getSession(data.sessionId);
+    if (!isCreator(session, openid)) fail('NOT_CREATOR');
+    if (session.format !== 'groups_knockout') fail('NOT_KNOCKOUT_FORMAT');
+    const all = (session.matchIds || []).length
+      ? (await matches.where({ _id: db.command.in(session.matchIds) }).get()).data : [];
+    const created = [];
+    let nextRound, bye = null;
+
+    if (!session.knockoutRound) {
+      const groupMatches = all.filter(m => m.stage === 'group');
+      if (groupMatches.some(m => !m.ended)) fail('GROUP_NOT_FINISHED');
+      const n = Number(session.advanceCount) || 2;
+      const r1 = rankTeams(groupMatches, session.groups.G1).slice(0, n);
+      const r2 = rankTeams(groupMatches, session.groups.G2).slice(0, n);
+      for (let i = 0; i < n; i++) {
+        const m = makeMatch(session, r1[i], r2[n - 1 - i]);
+        m.stage = 'knockout'; m.round = 1; m.slot = i;
+        created.push((await matches.add({ data: m }))._id);
+      }
+      nextRound = 1;
+    } else {
+      const cur = session.knockoutRound;
+      const curMatches = all.filter(m => m.stage === 'knockout' && m.round === cur)
+        .sort((x, y) => (x.slot || 0) - (y.slot || 0));
+      if (curMatches.some(m => !m.ended)) fail('KNOCKOUT_NOT_FINISHED');
+      const winners = curMatches.map(m => m.winner);
+      if (session.knockoutBye) winners.push(session.knockoutBye);
+      if (winners.length <= 1) fail('CHAMPION_READY');
+      for (let i = 0; i + 1 < winners.length; i += 2) {
+        const m = makeMatch(session, winners[i], winners[i + 1]);
+        m.stage = 'knockout'; m.round = cur + 1; m.slot = created.length;
+        created.push((await matches.add({ data: m }))._id);
+      }
+      if (winners.length % 2 === 1) bye = winners[winners.length - 1];
+      nextRound = cur + 1;
+    }
+    await sessions.doc(session._id).update({
+      data: { knockoutRound: nextRound, knockoutBye: bye, matchIds: (session.matchIds || []).concat(created) }
+    });
     return await loadSessionPayload(await getSession(session._id));
   }
 

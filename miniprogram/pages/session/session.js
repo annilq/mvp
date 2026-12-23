@@ -6,7 +6,9 @@ Page({
   data: {
     sessionId: '', session: null, matchesView: [], teamsView: [], pendingView: [],
     notSignedView: [], playerMap: {}, me: '', isCreator: false, myCaptainTeam: '',
-    nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: ''
+    nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: '',
+    formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
+    standingsView: [], championText: '', canKnockout: false, knockoutButtonText: ''
   },
 
   onLoad(options) {
@@ -72,19 +74,55 @@ Page({
       const matchesView = (r.matches || []).map(m => {
         const sum = t => Object.keys(m.parts).reduce((v, id) => m.parts[id].team === t ? v + m.parts[id].points : v, 0);
         const status = m.ended ? '已结束' : (m.startedAt ? '进行中' : '未开始');
+        const stageLabel = m.stage === 'knockout'
+          ? '淘汰赛 第' + m.round + '轮'
+          : (m.group ? m.group + ' 小组赛' : '单循环');
         return {
           _id: m._id, title: m.a + ' 队 vs ' + m.b + ' 队',
           scoreText: m.winner ? sum(m.a) + ' : ' + sum(m.b) : (m.startedAt ? sum(m.a) + ' : ' + sum(m.b) : '未开始'),
           statusText: status,
+          stageLabel,
           winnerText: m.winner ? m.winner + ' 队胜' : ''
         };
       });
+
+      const standingsView = r.standings ? ['G1', 'G2'].map(g => ({
+        group: g,
+        rows: r.standings[g].map((t, i) => {
+          const st = (r.matches || []).reduce((acc, m) => {
+            if (m.stage !== 'group' || !m.ended) return acc;
+            const pts = Object.keys(m.parts).reduce((v, id) => m.parts[id].team === t ? v + m.parts[id].points : v, 0);
+            if (m.a === t || m.b === t) acc.games += 1;
+            if (m.a === t) acc.points += pts;
+            if (m.b === t) acc.against += pts;
+            if (m.winner === t) acc.wins += 1;
+            return acc;
+          }, { wins: 0, games: 0, points: 0, against: 0 });
+          return { rank: i + 1, team: t, wins: st.wins, games: st.games,
+                   winRate: st.games ? Math.round(st.wins / st.games * 100) : 0,
+                   diff: st.points - st.against,
+                   qualified: i < (Number(s.advanceCount) || 2) };
+        })
+      })) : [];
+
+      const groupMatches = (r.matches || []).filter(m => m.stage === 'group');
+      const koMatches = (r.matches || []).filter(m => m.stage === 'knockout');
+      const groupDone = groupMatches.length > 0 && groupMatches.every(m => m.ended);
+      const koDone = (s.knockoutRound || 0) > 0 &&
+        koMatches.filter(m => m.round === s.knockoutRound).every(m => m.ended);
+      const canKnockout = isCreator && s.format === 'groups_knockout' &&
+        (s.knockoutRound ? (koDone && !r.champion) : groupDone);
+      const maxAdvance = Math.max(1, Math.floor(keys.length / 2));
 
       this.setData({
         session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
         isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canGenerate: isCreator && keys.length >= 2,
+        format: s.format || 'round_robin', advanceCount: s.advanceCount || 2,
+        advanceOptions: Array.from({ length: maxAdvance }, (_, i) => i + 1),
+        standingsView, championText: r.champion ? r.champion + ' 队冠军' : '',
+        canKnockout, knockoutButtonText: s.knockoutRound ? '生成下一轮' : '生成淘汰赛',
         error: ''
       });
     }).catch(e => this.setData({ error: e.message }));
@@ -110,7 +148,15 @@ Page({
   onRemoveCaptain(e) { this.run('removeCaptain', { team: e.currentTarget.dataset.team }); },
   onCaptainPick(e) { this.run('captainPick', { playerId: e.currentTarget.dataset.id }); },
   onCaptainRemove(e) { this.run('captainRemove', { playerId: e.currentTarget.dataset.id }); },
-  onGenerate() { this.run('generateMatches'); },
+  onOpenFormat() { this.setData({ formatModal: true }); },
+  onCloseFormat() { this.setData({ formatModal: false }); },
+  onFormat(e) { this.setData({ format: e.currentTarget.dataset.format }); },
+  onAdvance(e) { this.setData({ advanceCount: Number(e.currentTarget.dataset.count) }); },
+  onGenerate() {
+    this.setData({ formatModal: false });
+    this.run('generateMatches', { format: this.data.format, advanceCount: this.data.advanceCount });
+  },
+  onGenerateKnockout() { this.run('generateKnockout'); },
   onShareAppMessage() {
     return {
       title: '来加入这场篮球约球',

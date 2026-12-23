@@ -63,7 +63,17 @@
   </view>
 
   <view class="sec">比赛 ({{matchesView.length}})</view>
+  <view class="winner" wx:if="{{championText}}">{{championText}}</view>
+  <view class="sec" wx:if="{{standingsView.length}}">半区排名</view>
+  <view class="card" wx:for="{{standingsView}}" wx:key="group">
+    <view class="sec-title">{{item.group == 'G1' ? '上半区' : '下半区'}}</view>
+    <view class="line" wx:for="{{item.rows}}" wx:for-item="row" wx:key="team">
+      <view class="nm">{{row.rank}}. {{row.team}} 队 <text wx:if="{{row.qualified}}" class="q">出线</text></view>
+      <view class="sc">{{row.wins}}胜/{{row.games}}场 · {{row.winRate}}%</view>
+    </view>
+  </view>
   <view class="row match" wx:for="{{matchesView}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch">
+    <view class="stage">{{item.stageLabel}}</view>
     <view class="nm">{{item.title}}</view>
     <view class="sc">{{item.scoreText}}</view>
     <view class="win" wx:if="{{item.statusText!=='已结束'}}">{{item.statusText}}</view>
@@ -73,6 +83,27 @@
   <view class="bottom" wx:if="{{isCreator}}">
     <button class="cta" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
     <button class="cta ghost" bindtap="onCreateTeam">创建队伍</button>
-    <button class="cta" wx:if="{{canGenerate}}" bindtap="onGenerate">一键生成交叉对阵</button>
+    <button class="cta" wx:if="{{canGenerate}}" bindtap="onOpenFormat">生成比赛</button>
+    <button class="cta" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
+  </view>
+
+  <view class="modal-root {{formatModal?'open':''}}">
+    <view class="mask" bindtap="onCloseFormat"></view>
+    <view class="modal">
+      <view class="modal-head"><view class="title">选择赛制</view><view class="close" bindtap="onCloseFormat">×</view></view>
+      <view class="label">赛制</view>
+      <view class="modes">
+        <view class="mode {{format==='round_robin'?'on':''}}" data-format="round_robin" bindtap="onFormat">单循环</view>
+        <view class="mode {{format==='groups_knockout'?'on':''}}" data-format="groups_knockout" bindtap="onFormat">两半区+淘汰赛</view>
+      </view>
+      <block wx:if="{{format==='groups_knockout'}}">
+        <view class="label">每半区出线队伍数（默认 2）</view>
+        <view class="modes">
+          <view class="mode {{advanceCount===item?'on':''}}" wx:for="{{advanceOptions}}" wx:key="*this"
+                data-count="{{item}}" bindtap="onAdvance">{{item}} 队</view>
+        </view>
+      </block>
+      <button class="cta" bindtap="onGenerate">生成比赛</button>
+    </view>
   </view>
 </view>
