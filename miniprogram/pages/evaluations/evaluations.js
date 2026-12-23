@@ -3,7 +3,7 @@ const api = require('../../utils/api');
 Page({
   data: {
     mode: 'list', meId: '', players: [], targetId: '', target: null,
-    scores: [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5],
+    starSlots: [1, 2, 3, 4, 5],
     newTag: '', error: ''
   },
 
@@ -18,7 +18,7 @@ Page({
   loadList() {
     api.call('listPlayers').then(r => {
       const items = (r.players || []).map(p => Object.assign({}, p, {
-        tagsView: (p.tags || []).map(t => t.text + '+' + t.count)
+        tagsView: (p.tags || []).map(t => t.count > 0 ? t.text + '+' + t.count : t.text)
       }));
       this.setData({ mode: 'list', players: items, meId: r.meId, error: '' });
       items.forEach(p => api.resolveAvatar(p.avatarUrl).then(url => {

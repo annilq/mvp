@@ -11,9 +11,14 @@
 .name { font-size: 28rpx; font-weight: 600; }
 .sub { font-size: 22rpx; color: #64748b; margin-top: 6rpx; }
 .label { font-size: 26rpx; font-weight: 600; margin: 22rpx 0 14rpx; }
-.scores { display: flex; flex-wrap: wrap; gap: 10rpx; }
-.sc { padding: 12rpx 18rpx; border: 2rpx solid #e2e8f0; border-radius: 10rpx; font-size: 24rpx; }
-.sc.on { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+.my-score { color: #d97706; font-weight: 700; margin-left: 10rpx; }
+.stars { display: flex; gap: 8rpx; margin-bottom: 10rpx; }
+.star-slot { position: relative; width: 64rpx; height: 64rpx; font-size: 56rpx; line-height: 64rpx; }
+.star-bg { color: #cbd5e1; }
+.star-fg { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: #f59e0b; }
+.half { position: absolute; top: 0; bottom: 0; width: 50%; }
+.half.left { left: 0; }
+.half.right { right: 0; }
 .tags { display: flex; flex-wrap: wrap; gap: 10rpx; }
 .tag { padding: 8rpx 16rpx; border-radius: 999rpx; background: #fef3c7; color: #92400e; font-size: 22rpx; }
 .tag.mine { background: #f59e0b; color: #fff; }

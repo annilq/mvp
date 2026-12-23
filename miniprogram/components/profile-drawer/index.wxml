@@ -16,9 +16,15 @@
     <button class="cta" bindtap="onSave">保存</button>
     <view class="star-box">
       <view class="star-title">星级评价 <text class="score">{{profileStats.avgRating || '—'}}</text> <text class="cnt" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text></view>
+      <view class="stars" wx:if="{{profileStats.avgRating}}">
+        <view class="star-slot" wx:for="{{[1,2,3,4,5]}}" wx:key="*this">
+          <view class="star-bg">☆</view>
+          <view class="star-fg" style="width:{{profileStats.avgRating >= item ? '100%' : (profileStats.avgRating >= item - 0.5 ? '50%' : '0%')}}">★★</view>
+        </view>
+      </view>
       <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">还没有球友给你评分</view>
       <view class="tags" wx:if="{{profileStats.tags.length}}">
-        <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}+{{item.count}}</text>
+        <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
       </view>
       <view class="viewall" bindtap="onViewAll">查看全部评价 ›</view>
     </view>

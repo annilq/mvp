@@ -28,16 +28,21 @@
         </view>
       </view>
 
-      <view class="label">给他打分（1~5，0.5 一档）</view>
-      <view class="scores">
-        <view class="sc {{target.myScore===item?'on':''}}" wx:for="{{scores}}" wx:key="*this"
-              data-score="{{item}}" bindtap="onRate">{{item}}</view>
+      <view class="label">给他打分 <text class="my-score" wx:if="{{target.myScore}}">{{target.myScore}} 分</text></view>
+      <view class="stars">
+        <view class="star-slot" wx:for="{{starSlots}}" wx:key="*this">
+          <view class="star-bg">☆</view>
+          <view class="star-fg" style="width:{{target.myScore >= item ? '100%' : (target.myScore >= item - 0.5 ? '50%' : '0%')}}">★★</view>
+          <view class="half left" wx:if="{{item > 1}}" data-score="{{item - 0.5}}" bindtap="onRate"></view>
+          <view class="half right" data-score="{{item}}" bindtap="onRate"></view>
+        </view>
       </view>
+      <view class="hint">点星星左半边为 0.5 分，右半边为整分，最低 1 分</view>
 
       <view class="label">标签（点击加权重，再点取消）</view>
       <view class="tags" wx:if="{{target.tags.length}}">
         <text class="tag {{item.votedByMe?'mine':''}}" wx:for="{{target.tags}}" wx:key="_id"
-              data-id="{{item._id}}" bindtap="onVoteTag">{{item.text}}+{{item.count}}</text>
+              data-id="{{item._id}}" bindtap="onVoteTag">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
       </view>
       <view class="hint" wx:else>还没有标签</view>
       <view class="addtag">
@@ -59,7 +64,7 @@
       <view class="label">全部标签 ({{target.tags.length}})</view>
       <view class="hint" wx:if="{{!target.tags.length}}">暂无标签</view>
       <view class="line" wx:for="{{target.tags}}" wx:key="_id">
-        <view class="nm">{{item.text}} +{{item.count}}</view>
+        <view class="nm">{{item.text}}{{item.count > 0 ? ' +' + item.count : ''}}</view>
         <view class="voters">{{item.voters.length ? item.voters.join('、') : '暂无投票'}}</view>
       </view>
     </view>
