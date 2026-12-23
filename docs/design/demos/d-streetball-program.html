@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;background:#DCE1E6}
+.board{width:940px;padding:26px 30px 22px;background:#DCE1E6}
+.head{display:flex;align-items:baseline;gap:14px;margin-bottom:4px}
+.kicker{font:700 12px ui-monospace,monospace;letter-spacing:.16em;color:#D92B2B}
+h1{font-size:24px;color:#141414;letter-spacing:-.02em}
+.sub{font-size:12px;color:#475569;margin-bottom:18px}
+.stage{display:flex;gap:34px}
+.phone{width:390px;height:844px;flex:none;background:#F1EFE7;border-radius:42px;border:9px solid #1C1B18;box-shadow:0 18px 44px rgba(20,20,20,.26);overflow:hidden;position:relative;color:#141414}
+.screen{height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden;background-color:#F1EFE7;background-image:radial-gradient(rgba(20,20,20,.09) .7px,transparent .7px);background-size:5px 5px}
+.status{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:700;flex:none;border-bottom:1px solid #141414}
+.nav{height:42px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;letter-spacing:.06em;flex:none;border-bottom:1px solid #141414}
+.capsule{position:absolute;right:14px;top:49px;width:76px;height:28px;border:1px solid #141414;border-radius:14px;display:flex;align-items:center;justify-content:space-evenly;color:#141414;font-size:13px}
+.body{flex:1;overflow:hidden;padding:14px 18px 0}
+.masthead{border-bottom:3px solid #141414;padding-bottom:10px}
+.mast-top{display:flex;justify-content:space-between;align-items:center;font:700 10px ui-monospace,monospace;letter-spacing:.08em}
+.mast-title{font-size:38px;font-weight:900;letter-spacing:-.04em;line-height:1.05;margin-top:6px;text-transform:uppercase}
+.mast-sub{font:700 11px ui-monospace,monospace;letter-spacing:.06em;margin-top:6px;display:flex;gap:10px;align-items:center}
+.red-stamp{display:inline-block;border:2px solid #D92B2B;color:#D92B2B;font-weight:900;padding:1px 6px;transform:rotate(-3deg);font-size:10px}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 6px;border-bottom:1px solid #141414;padding-bottom:4px}
+.sec-head b{font-size:13px;font-weight:900;letter-spacing:.04em}
+.sec-head span{font:700 10px ui-monospace,monospace}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid #141414;padding:7px 6px;text-align:left}
+th{font:800 10px ui-monospace,monospace;background:#141414;color:#F1EFE7;letter-spacing:.06em}
+td.num{font:800 14px ui-monospace,monospace;text-align:center}
+.team-col{font-weight:900;font-size:14px;text-align:center;background:#E6E3D9}
+.yellow{background:#D9FF3F}
+.dot{display:inline-block;width:7px;height:7px;background:#141414;border-radius:50%;margin-right:4px}
+.stamp-done{color:#D92B2B;border:1.5px solid #D92B2B;font:800 9px ui-monospace,monospace;padding:1px 4px}
+.bottom-bar{height:78px;flex:none;background:#141414;padding:12px 18px 20px;display:flex;gap:10px}
+.btn{height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;letter-spacing:.06em;border-radius:0}
+.btn.y{background:#D9FF3F;color:#141414;flex:1}
+.btn.w{border:1px solid #F1EFE7;color:#F1EFE7;flex:1}
+/* right: single-match record */
+.score-band{display:grid;grid-template-columns:1fr 36px 1fr;border:3px solid #141414;margin-top:12px}
+.sb-cell{padding:12px 10px;text-align:center}
+.sb-cell .lab{font-size:12px;font-weight:900;letter-spacing:.1em}
+.sb-cell .val{font:900 58px "DIN Alternate",ui-monospace,monospace;line-height:1.05;letter-spacing:-.05em}
+.sb-mid{display:flex;align-items:center;justify-content:center;font:900 24px ui-monospace,monospace;border-left:3px solid #141414;border-right:3px solid #141414;background:#D9FF3F}
+.final-mark{position:absolute;right:20px;top:158px;border:3px double #D92B2B;color:#D92B2B;font:900 13px ui-monospace,monospace;letter-spacing:.1em;padding:4px 10px;transform:rotate(-9deg)}
+.note-strip{background:#141414;color:#D9FF3F;font:700 10px ui-monospace,monospace;padding:6px 10px;margin-top:10px;letter-spacing:.04em}
+.foot{margin-top:14px;display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#64748B}
+</style></head><body><div class="board">
+<div class="head"><span class="kicker">DIRECTION D · PRINTED PROGRAM</span><h1>街球秩序册 / 印刷赛程单</h1></div>
+<div class="sub">胶印表格 · 红黑套印与荧光黄 · 硬边 0 圆角 · 状态靠盖章而非卡片（示意数据）</div>
+<div class="stage">
+<div class="phone"><div class="screen">
+<div class="status"><span>20:30</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">球局秩序册<span class="capsule">··· │ ◉</span></div>
+<div class="body">
+<div class="masthead"><div class="mast-top"><span>THEMVPIS / 2026</span><span>NO. 03</span></div><div class="mast-title">周三晚场</div><div class="mast-sub"><span>队长选人 · 每队 4 人</span><span class="red-stamp">已分队</span></div></div>
+<div class="sec-head"><b>01 / 分队名单</b><span>4 队 · 16 人</span></div>
+<table><tr><th class="team-col">A 队</th><th class="team-col">B 队</th><th class="team-col">C 队</th><th class="team-col">D 队</th></tr>
+<tr><td>阿哲 ★</td><td>老周 ★</td><td>阿明 ★</td><td>阿飞 ★</td></tr>
+<tr><td>小陈</td><td>小林</td><td>小宇</td><td>毛毛</td></tr>
+<tr><td>大壮</td><td>阿杰</td><td>胖虎</td><td>小何</td></tr>
+<tr><td>阿凯</td><td>强强</td><td>栋栋</td><td>亮亮</td></tr></table>
+<div class="sec-head"><b>02 / 单循环赛程</b><span>6 场 · 已结束 3</span></div>
+<table><tr><th>场</th><th>对阵</th><th>比分</th><th>状态</th></tr>
+<tr class="yellow"><td class="num">04</td><td><b>A : B</b></td><td class="num">21:18</td><td><i class="dot"></i>进行中</td></tr>
+<tr><td class="num">05</td><td>C : D</td><td class="num">—:—</td><td>未开始</td></tr>
+<tr><td class="num">06</td><td>A : C</td><td class="num">—:—</td><td>未开始</td></tr>
+<tr><td class="num">03</td><td>B : D</td><td class="num">20:16</td><td><span class="stamp-done">已结束</span></td></tr>
+<tr><td class="num">02</td><td>A : D</td><td class="num">21:14</td><td><span class="stamp-done">已结束</span></td></tr>
+<tr><td class="num">01</td><td>B : C</td><td class="num">18:21</td><td><span class="stamp-done">已结束</span></td></tr></table>
+</div>
+<div class="bottom-bar"><div class="btn w">分享到群</div><div class="btn y">生成比赛</div></div>
+</div></div>
+<div class="phone"><div class="screen">
+<div class="status"><span>20:30</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">单场记录单<span class="capsule">··· │ ◉</span></div>
+<div class="body">
+<div class="masthead"><div class="mast-top"><span>THEMVPIS / 记录单</span><span>NO. 04</span></div><div class="mast-title">A 队 vs B 队</div><div class="mast-sub"><span>周三晚场 · 第 4 场</span></div></div>
+<div class="score-band"><div class="sb-cell"><div class="lab">A 队</div><div class="val">21</div></div><div class="sb-mid">:</div><div class="sb-cell"><div class="lab">B 队</div><div class="val">18</div></div></div>
+<div class="final-mark">A 队胜</div>
+<div class="note-strip">胜负按结束时总分判定 · 无目标分 · 无平局</div>
+<div class="sec-head"><b>参与记录</b><span>退出留分</span></div>
+<table><tr><th>球员</th><th>队</th><th>得分</th><th>犯规</th><th>在场</th></tr>
+<tr><td><b>阿哲 ★</b></td><td>A</td><td class="num">08</td><td class="num">2</td><td>✓</td></tr>
+<tr><td>小陈</td><td>A</td><td class="num">05</td><td class="num">1</td><td>✓</td></tr>
+<tr><td>大壮</td><td>A</td><td class="num">08</td><td class="num">0</td><td>退</td></tr>
+<tr><td>老周 ★</td><td>B</td><td class="num">09</td><td class="num">1</td><td>✓</td></tr>
+<tr><td>小林</td><td>B</td><td class="num">06</td><td class="num">3</td><td>✓</td></tr>
+<tr><td>阿杰</td><td>B</td><td class="num">03</td><td class="num">2</td><td>✓</td></tr></table>
+<div class="sec-head"><b>签名 / 记分员</b><span>阿哲</span></div>
+<div style="border:1px solid #141414;height:44px;display:flex;align-items:center;padding:0 10px;font-size:11px;color:#5D5A52">已定格 · 分数仍可修改</div>
+</div>
+<div class="bottom-bar"><div class="btn y">生成战绩图分享到群</div></div>
+</div></div>
+</div>
+<div class="foot"><span>示意数据 · 非真实战绩 / 状态用荧光黄与红章表达，不使用渐变与阴影</span><span>themvpis · style D</span></div>
+</div></body></html>

@@ -1,4 +1,8 @@
-<view class="page" wx:if="{{session}}">
+<view class="page" wx:if="{{error}}">
+  <view class="err">{{error}}</view>
+  <view class="hint">点左上角返回首页重新进入</view>
+</view>
+<view class="page" wx:elif="{{session}}">
   <view class="top">
     <view class="title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
     <view class="hint" wx:if="{{session.assignMode==='captain' && isCreator && nextCaptainTeam}}">
@@ -16,7 +20,6 @@
   </view>
 
   <view class="err" wx:if="{{error}}">{{error}}</view>
-  <view class="hint" wx:if="{{error}}">点左上角返回首页重新进入</view>
 
   <view class="not-signed" wx:if="{{notSignedView.length}}">
     <view class="row">
@@ -109,4 +112,7 @@
       <button class="cta" bindtap="onGenerate">生成比赛</button>
     </view>
   </view>
+</view>
+<view class="page" wx:else>
+  <view class="hint">加载中…</view>
 </view>
