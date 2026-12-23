@@ -1,71 +1,101 @@
 <view class="page">
-  <view class="head" bindtap="onOpenDrawer">
-    <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill"></image>
-    <view wx:else class="avatar placeholder"></view>
+  <court-lines/>
+  <view class="head" bindtap="onOpenDrawer" hover-class="u-tap-hover" hover-stay-time="60"
+        aria-role="button" aria-label="打开个人资料与星级评价">
+    <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+    <view wx:else class="avatar placeholder" aria-hidden="true"></view>
     <view class="who">
       <view class="name">{{profile.nickName || '微信用户'}}</view>
-      <view class="sub">篮球约球</view>
+      <view class="sub">themvpis · 微信群篮球约球</view>
     </view>
+    <view class="chevron" aria-hidden="true">›</view>
   </view>
-  <view class="err" wx:if="{{error}}">{{error}}</view>
 
-  <view class="card" wx:if="{{openid}}">
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+
+  <view class="u-card" wx:if="{{openid}}">
     <view class="card-head">
-      <view class="sec-title">我的数据</view>
-      <view class="period">
-        <view class="p {{period==='all'?'on':''}}" data-period="all" bindtap="onPeriod">全部</view>
-        <view class="p {{period==='year'?'on':''}}" data-period="year" bindtap="onPeriod">按年</view>
-        <view class="p {{period==='month'?'on':''}}" data-period="month" bindtap="onPeriod">按月</view>
+      <view class="title-with-jersey">
+        <view class="u-jersey" aria-hidden="true">1</view>
+        <view class="u-marker-title">我的战绩</view>
+      </view>
+      <view class="period" aria-role="group" aria-label="统计周期">
+        <view class="p {{period==='all'?'on':''}}" data-period="all" bindtap="onPeriod"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{period==='all'}}" aria-label="全部赛季">全部</view>
+        <view class="p {{period==='year'?'on':''}}" data-period="year" bindtap="onPeriod"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{period==='year'}}" aria-label="按赛季统计">赛季</view>
+        <view class="p {{period==='month'?'on':''}}" data-period="month" bindtap="onPeriod"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{period==='month'}}" aria-label="按月统计">按月</view>
       </view>
     </view>
     <view class="pickers" wx:if="{{period!=='all'}}">
       <picker mode="selector" range="{{years}}" value="{{yearIndex}}" bindchange="onYear">
-        <view class="picker">{{year}} 年 ▾</view>
+        <view class="picker">{{year}} 赛季 ▾</view>
       </picker>
       <picker wx:if="{{period==='month'}}" mode="selector" range="{{months}}" value="{{month-1}}" bindchange="onMonth">
         <view class="picker">{{month}} 月 ▾</view>
       </picker>
     </view>
     <view class="grid">
-      <view class="cell"><view class="v">{{stats.matches}}</view><view class="k">场次</view></view>
-      <view class="cell"><view class="v">{{stats.wins}}</view><view class="k">胜场</view></view>
-      <view class="cell"><view class="v">{{stats.winRate}}%</view><view class="k">胜率</view></view>
-      <view class="cell"><view class="v">{{stats.points}}</view><view class="k">总得分</view></view>
-      <view class="cell"><view class="v">{{stats.fouls}}</view><view class="k">总犯规</view></view>
-      <view class="cell"><view class="v">{{stats.sessionCount}}</view><view class="k">球局数</view></view>
+      <view class="cell"><view class="v u-num">{{stats.matches}}</view><view class="k">场次</view></view>
+      <view class="cell hi"><view class="v u-num">{{stats.wins}}</view><view class="k">胜场</view></view>
+      <view class="cell"><view class="v u-num">{{stats.winRate}}%</view><view class="k">胜率</view></view>
+      <view class="cell hi"><view class="v u-num">{{stats.points}}</view><view class="k">总得分</view></view>
+      <view class="cell"><view class="v u-num">{{stats.fouls}}</view><view class="k">总犯规</view></view>
+      <view class="cell"><view class="v u-num">{{stats.sessionCount}}</view><view class="k">球局数</view></view>
+    </view>
+    <view class="u-hint note" wx:if="{{period==='year'}}">赛季为自然年（1 月 1 日至 12 月 31 日），胜率 = 胜场 ÷ 场次</view>
+    <view class="u-hint note" wx:elif="{{period==='month'}}">按月汇总仅用于回看，赛季战绩请切到「赛季」</view>
+  </view>
+
+  <view class="u-card" wx:if="{{openid}}">
+    <view class="u-marker-title">我参加的球局</view>
+    <view class="u-empty" wx:if="{{!sessions.length}}">
+      <view>还没有参加任何球局</view>
+      <button class="u-btn u-btn-primary empty-cta" bindtap="onOpenCreate">创建球局</button>
+    </view>
+    <view class="row" wx:for="{{sessions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenSession"
+          hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+          aria-label="查看 {{item.createdAtText}} 的球局，{{item.teamCount}} 队 {{item.matchCount}} 场">
+      <view class="row-jersey u-num" aria-hidden="true">{{item.matchCount}}</view>
+      <view class="row-main">
+        <view class="row-title">{{item.createdAtText}}</view>
+        <view class="row-sub">{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.teamCount}} 队 · {{item.matchCount}} 场</view>
+      </view>
+      <view class="chevron" aria-hidden="true">›</view>
     </view>
   </view>
 
-  <view class="card" wx:if="{{openid}}">
-    <view class="sec-title">我参加的球局</view>
-    <view class="hint" wx:if="{{!sessions.length}}">还没有参加任何球局</view>
-    <view class="row" wx:for="{{sessions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenSession">
-      <view class="row-main">{{item.createdAtText}}</view>
-      <view class="row-sub">{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.teamCount}} 队 · {{item.matchCount}} 场</view>
-    </view>
-  </view>
-
-  <view class="fab" wx:if="{{openid}}" bindtap="onOpenCreate">+</view>
+  <view class="fab" wx:if="{{openid}}" bindtap="onOpenCreate" hover-class="u-tap-hover" hover-stay-time="60"
+        aria-role="button" aria-label="创建球局">+</view>
 
   <view class="modal-root {{createOpen?'open':''}}">
-    <view class="mask" bindtap="onCloseCreate"></view>
-    <view class="modal">
+    <view class="mask" bindtap="onCloseCreate" aria-hidden="true"></view>
+    <view class="modal" aria-role="dialog" aria-label="创建球局">
       <view class="modal-head">
-        <view class="title">创建球局</view>
-        <view class="close" bindtap="onCloseCreate">×</view>
+      <view class="u-marker-title">创建球局</view>
+        <view class="u-icon-close" bindtap="onCloseCreate" hover-class="u-tap-hover" aria-role="button" aria-label="关闭创建球局">×</view>
       </view>
       <view class="label">分队方式</view>
-      <view class="modes">
-        <view class="mode {{assignMode==='captain'?'on':''}}" data-mode="captain" bindtap="onMode">队长选人</view>
-        <view class="mode {{assignMode==='self'?'on':''}}" data-mode="self" bindtap="onMode">自选队伍</view>
+      <view class="modes" aria-role="group" aria-label="分队方式">
+        <view class="mode {{assignMode==='captain'?'on':''}}" data-mode="captain" bindtap="onMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{assignMode==='captain'}}">队长选人</view>
+        <view class="mode {{assignMode==='self'?'on':''}}" data-mode="self" bindtap="onMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{assignMode==='self'}}">自选队伍</view>
       </view>
       <view class="label">每队人数</view>
-      <view class="modes">
-        <view class="mode {{teamSize===3?'on':''}}" data-size="3" bindtap="onSize">3 人</view>
-        <view class="mode {{teamSize===4?'on':''}}" data-size="4" bindtap="onSize">4 人</view>
-        <view class="mode {{teamSize===5?'on':''}}" data-size="5" bindtap="onSize">5 人</view>
+      <view class="modes" aria-role="group" aria-label="每队人数">
+        <view class="mode {{teamSize===3?'on':''}}" data-size="3" bindtap="onSize"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===3}}">3 人</view>
+        <view class="mode {{teamSize===4?'on':''}}" data-size="4" bindtap="onSize"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===4}}">4 人</view>
+        <view class="mode {{teamSize===5?'on':''}}" data-size="5" bindtap="onSize"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===5}}">5 人</view>
       </view>
-      <button class="cta" bindtap="onCreate">创建并分享</button>
+      <button class="u-btn u-btn-primary cta" bindtap="onCreate">创建并分享</button>
     </view>
   </view>
 

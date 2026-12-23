@@ -6,9 +6,35 @@
     "pages/evaluations/evaluations"
   ],
   "window": {
-    "navigationBarTitleText": "篮球约球",
-    "navigationBarBackgroundColor": "#0f172a",
-    "navigationBarTextStyle": "white"
+    "navigationBarTitleText": "themvpis",
+    "navigationBarBackgroundColor": "#17212b",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#dce1e6",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": true
+  },
+  "tabBar": {
+    "color": "#5b6b76",
+    "selectedColor": "#1b2733",
+    "backgroundColor": "#f8f9fb",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "我的战绩",
+        "iconPath": "assets/tab-stats.png",
+        "selectedIconPath": "assets/tab-stats-active.png"
+      },
+      {
+        "pagePath": "pages/evaluations/evaluations",
+        "text": "球友互评",
+        "iconPath": "assets/tab-rate.png",
+        "selectedIconPath": "assets/tab-rate-active.png"
+      }
+    ]
+  },
+  "usingComponents": {
+    "court-lines": "/components/court-lines/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

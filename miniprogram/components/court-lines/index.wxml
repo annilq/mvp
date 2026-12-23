@@ -1,0 +1,8 @@
+<view class="court-lines" aria-hidden="true">
+  <view class="boundary"></view>
+  <view class="halfline"></view>
+  <view class="center-circle"></view>
+  <view class="key"></view>
+  <view class="arc top"></view>
+  <view class="arc bottom"></view>
+</view>

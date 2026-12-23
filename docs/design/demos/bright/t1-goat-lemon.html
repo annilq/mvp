@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T1 · 柠檬 GOAT 标准版</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#232a30;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#1b2733;-webkit-font-smoothing:antialiased}
+.board{width:928px;margin:0 auto;padding:26px 26px 18px}
+.bhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;gap:16px}
+.bhead h1{color:#fff;font-size:20px;font-weight:700}
+.bhead h1 span{display:inline-block;background:#ffe14d;color:#1a232c;font-size:12px;padding:3px 9px;border-radius:8px;margin-right:10px;vertical-align:3px;font-weight:800}
+.bhead p{color:#9fb0bd;font-size:12px}
+.stagewrap{width:928px;height:642px;overflow:hidden;margin:0 auto}
+.stage{display:flex;gap:20px;transform:scale(.82);transform-origin:0 0}
+.phone{width:360px;height:760px;flex:0 0 360px;background:#f8f9fb;border-radius:34px;overflow:hidden;position:relative;box-shadow:0 18px 42px rgba(0,0,0,.28)}
+.court{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.55}
+.screen{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+.status{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:11px;font-weight:700}
+.dots{display:flex;gap:4px;align-items:center}
+.dots i{width:5px;height:5px;border-radius:50%;background:#1b2733;opacity:.45}
+.dots b{width:18px;height:7px;border-radius:4px;background:#1b2733;opacity:.45;margin-left:3px}
+.card{background:#fff;border-radius:8px;box-shadow:0 3px 14px rgba(27,39,51,.06)}
+.muted{color:#5b6b76}
+.sel{background:#ffe14d;color:#1a232c}
+.cta{background:#ff7a29;color:#1a232c}
+.act-score{background:#fff4ec;color:#c2410c}
+.pad{padding:0 18px}
+.s1top{display:flex;align-items:center;gap:11px;padding:8px 0 14px}
+.goat{width:52px;height:52px;border-radius:50%;background:#ffe14d;color:#1a232c;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-1deg);box-shadow:0 5px 14px rgba(255,225,77,.5);flex:0 0 52px}
+.goat b{font-size:19px;line-height:1;font-weight:900}
+.goat small{font-size:8px;font-weight:800;letter-spacing:.6px;margin-top:2px}
+.s1top h2{font-size:21px;font-weight:800;letter-spacing:-.3px}
+.s1top p{font-size:11px;color:#5b6b76;margin-top:3px}
+.week{background:#eaf3ff;color:#1b2733;font-size:11px;font-weight:700;padding:7px 11px;border-radius:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.stat{padding:12px}
+.stat b{display:block;font-size:22px;font-weight:800;line-height:1.1;letter-spacing:-.5px}
+.stat span{display:block;font-size:10px;color:#5b6b76;margin-top:5px}
+.stat.hi{background:#ffe14d;color:#1a232c}
+.stat.hi span{color:#1a232c;opacity:.75}
+.sect{display:flex;align-items:center;justify-content:space-between;margin:0 2px 9px}
+.sect h3{font-size:13px;font-weight:800}
+.sect span{font-size:10px;color:#5b6b76}
+.rows{display:flex;flex-direction:column;gap:9px}
+.row{padding:12px 13px;display:flex;align-items:center;gap:10px}
+.row .day{width:38px;height:38px;border-radius:8px;background:#eaf3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;flex:0 0 38px}
+.row .day b{font-size:14px;line-height:1}
+.row .day small{font-size:8px;color:#5b6b76;margin-top:2px}
+.row .info{flex:1;min-width:0}
+.row .info b{font-size:12px;display:block}
+.row .info small{font-size:10px;color:#5b6b76;display:block;margin-top:3px}
+.row .res{font-size:12px;font-weight:800;padding:6px 10px;border-radius:8px;background:#eaf3ff}
+.row .res.win{background:#ffe14d}
+.s1foot{margin-top:auto;padding:14px 18px 20px}
+.bigcta{height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;box-shadow:0 6px 16px rgba(255,122,41,.28)}
+.nav,.nav3{display:flex;align-items:center;gap:10px;padding:6px 18px 10px}
+.nav3{padding-bottom:8px}
+.back{width:30px;height:30px;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(27,39,51,.06);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800}
+.nav h2,.nav3 h2{font-size:16px;font-weight:800;flex:1}
+.nav em{font-style:normal;font-size:10px;color:#5b6b76;background:#eaf3ff;padding:5px 9px;border-radius:8px;font-weight:700}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 18px 10px}
+.tm{padding:9px 10px;display:flex;align-items:center;gap:8px}
+.tm .tag{width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex:0 0 24px}
+.tm b{font-size:12px;font-weight:800}
+.tm small{display:block;font-size:9px;color:#5b6b76;margin-top:1px}
+.tA{background:#ff7a29}.tB{background:#2f6fed;color:#fff}.tC{background:#198754;color:#fff}.tD{background:#7d4de8;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:7px;padding:0 18px 12px}
+.chip{position:relative;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(27,39,51,.09)}
+.chip .cap{position:absolute;top:-1px;right:-1px;width:10px;height:10px;border-radius:50%;background:#ff7a29;box-shadow:0 0 0 2px #fff}
+.tilt1{transform:rotate(-1deg)}.tilt2{transform:rotate(1deg)}
+.cA{background:#ffd9bf}.cB{background:#d9e6ff}.cC{background:#d3f0df}.cD{background:#e7dcff}
+.rmpos{font-size:9px;color:#5b6b76;background:#fff;padding:3px 6px;border-radius:8px;box-shadow:0 2px 6px rgba(27,39,51,.05);display:flex;align-items:center;gap:6px}
+.rmpos b{font-size:10px;color:#1b2733}
+.snake{padding:0 18px 10px}
+.snake .lbl{font-size:11px;font-weight:800;margin-bottom:7px;display:flex;justify-content:space-between}
+.snake .lbl span{font-size:10px;color:#5b6b76;font-weight:500}
+.path{display:flex;align-items:center;gap:3px;padding:10px 11px}
+.pnode{width:25px;height:25px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:#eaf3ff;flex:0 0 25px}
+.pnode.d{background:#ffe14d;box-shadow:0 3px 10px rgba(255,225,77,.6);transform:scale(1.14)}
+.parrow{font-size:9px;color:#5b6b76;flex:1;text-align:center}
+.pend{margin-top:4px;padding:12px 13px}
+.pend h4{font-size:11px;font-weight:800;margin-bottom:9px;display:flex;justify-content:space-between}
+.pend h4 span{font-weight:500;color:#5b6b76}
+.pendrow{display:flex;align-items:center;gap:9px}
+.pendrow .chips{gap:7px;padding:0}
+.addD{margin-left:auto;background:#ffe14d;font-size:11px;font-weight:800;padding:8px 12px;border-radius:8px;box-shadow:0 3px 10px rgba(255,225,77,.4)}
+.p2foot{margin-top:auto;padding:12px 18px 20px;display:flex;gap:9px}
+.p2foot div{height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:1}
+.p2foot .ghost{background:#eaf3ff;flex:0 0 96px}
+.live{font-size:10px;font-weight:800;background:#ffe14d;padding:5px 9px;border-radius:8px}
+.scorecard{padding:16px 14px 13px;text-align:center}
+.scorecard .meta{font-size:10px;color:#5b6b76;font-weight:700}
+.scoreline{display:flex;align-items:center;justify-content:center;gap:14px;margin:5px 0 2px}
+.st{width:62px;text-align:center}
+.st b{display:block;font-size:11px;font-weight:800}
+.st .tag{width:20px;height:20px;border-radius:8px;margin:4px auto 0;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.bigscore{font-size:46px;font-weight:900;letter-spacing:-2px;position:relative;line-height:1.1}
+.underline{position:absolute;left:-4px;right:-4px;bottom:-3px;height:8px;background:#ff7a29;border-radius:8px;transform:rotate(-1deg);opacity:.9}
+.scorecard .sub{font-size:10px;color:#5b6b76;margin-top:7px}
+.sheet{background:#fff;border-radius:8px;box-shadow:0 3px 14px rgba(27,39,51,.06);padding:13px 14px;margin:0 18px 10px}
+.sheet .sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.sheet .sh b{font-size:12px;font-weight:800}
+.sheet .sh span{font-size:10px;color:#5b6b76}
+.pl{display:flex;align-items:center;gap:9px;padding:7px 0}
+.pl .box{width:18px;height:18px;border-radius:6px;background:#eaf3ff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex:0 0 18px}
+.pl .box.on{background:#ffe14d}
+.pl .av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex:0 0 28px}
+.pl .nm{flex:1;font-size:12px;font-weight:700}
+.pl .pts{font-size:12px;font-weight:800;background:#eaf3ff;padding:4px 8px;border-radius:8px;min-width:34px;text-align:center}
+.pl.out .nm,.pl.out .pts{text-decoration:line-through;color:#5b6b76}
+.pl.out .pts,.pl.out .box{background:#f1f3f6}
+.note{background:#fff4ec;color:#c2410c;border-radius:8px;padding:9px 11px;font-size:10px;line-height:1.5;font-weight:700;margin-top:8px}
+.padwrap{margin-top:auto;background:#eaf3ff;padding:13px 18px 18px}
+.padwrap .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.padwrap .ph b{font-size:12px;font-weight:800}
+.padwrap .ph span{font-size:10px;color:#5b6b76}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.key{height:42px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;box-shadow:0 3px 9px rgba(27,39,51,.07)}
+.k-add{background:#fff}.k-score{background:#fff4ec;color:#c2410c}.k-foul{background:#ffe14d}
+.k-done{height:44px;margin-top:9px;border-radius:8px;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 14px rgba(255,122,41,.28)}
+.bfoot{width:980px;margin:12px auto 0;text-align:right;color:#8fa0ad;font-size:11px;letter-spacing:.5px}
+</style></head><body>
+<div class="board"><div class="bhead"><h1><span>T1</span>柠檬 GOAT 标准版</h1><p>基底 #f8f9fb · 白色贴纸 · 冷锚 #eaf3ff · 选中柠檬黄 #ffe14d · 主行动球衣橙 #ff7a29 · 计分蜜桃 #fff4ec</p></div>
+<div class="stagewrap"><div class="stage">
+<!-- 1 首页「我的战绩」 -->
+<div class="phone"><svg class="court" viewBox="0 0 360 760" fill="none" stroke="#cfe0f3" stroke-width="1.4"><rect x="24" y="120" width="312" height="560" rx="4"/><line x1="180" y1="120" x2="180" y2="680"/><circle cx="180" cy="400" r="62"/><path d="M24 265h74a70 70 0 0 1 0 140H24M336 265h-74a70 70 0 0 0 0 140h74"/><path d="M24 330h36M336 330h-36"/></svg>
+<div class="screen"><div class="status"><span>9:41</span><div class="dots"><i></i><i></i><i></i><b></b></div></div>
+<div class="pad"><div class="s1top"><div class="goat"><b>1</b><small>GOAT</small></div><div style="flex:1"><h2>我的战绩</h2><p>本周 3 场 · 篮球 · 周末局</p></div><div class="week">第 12 周</div></div>
+<div class="stats"><div class="card stat"><b>7</b><span>场次</span></div><div class="card stat hi"><b>5</b><span>胜场</span></div><div class="card stat"><b>71.4%</b><span>胜率</span></div><div class="card stat hi"><b>60</b><span>总得分</span></div><div class="card stat"><b>7</b><span>总犯规</span></div><div class="card stat"><b>6</b><span>球局数</span></div></div>
+<div class="sect"><h3>最近球局</h3><span>共 6 局</span></div><div class="rows">
+<div class="card row"><div class="day"><b>18</b><small>周日</small></div><div class="info"><b>滨江球馆 · 全场 5v5</b><small>18:14 · 永胜队 vs 猎风队</small></div><div class="res win">胜 +4</div></div>
+<div class="card row"><div class="day"><b>14</b><small>周三</small></div><div class="info"><b>西体中心 · 半场 4v4</b><small>16:20 · 永胜队 vs 蓝焰队</small></div><div class="res">负 -4</div></div>
+<div class="card row"><div class="day"><b>11</b><small>周日</small></div><div class="info"><b>滨江球馆 · 全场 5v5</b><small>21:17 · 永胜队 vs 星火队</small></div><div class="res win">胜 +4</div></div>
+</div></div><div class="s1foot"><div class="bigcta cta">发起新球局</div></div></div></div>
+<!-- 2 球局战术板「队长选人」 -->
+<div class="phone"><svg class="court" viewBox="0 0 360 760" fill="none" stroke="#cfe0f3" stroke-width="1.4"><rect x="24" y="100" width="312" height="580" rx="4"/><line x1="180" y1="100" x2="180" y2="680"/><circle cx="180" cy="390" r="64"/><path d="M24 250h70a72 72 0 0 1 0 144H24M336 250h-70a72 72 0 0 0 0 144h70"/><circle cx="180" cy="390" r="10"/></svg>
+<div class="screen"><div class="status"><span>9:41</span><div class="dots"><i></i><i></i><i></i><b></b></div></div>
+<div class="nav"><div class="back">‹</div><h2>队长选人</h2><em>第 6 / 8 顺位</em></div>
+<div class="teams"><div class="card tm"><div class="tag tA">A</div><div><b>橙队 · 5 人</b><small>队长 陈</small></div></div><div class="card tm"><div class="tag tB">B</div><div><b>蓝队 · 5 人</b><small>队长 林</small></div></div><div class="card tm"><div class="tag tC">C</div><div><b>绿队 · 5 人</b><small>队长 周</small></div></div><div class="card tm sel"><div class="tag tD">D</div><div><b>紫队 · 选人中</b><small>队长 我</small></div></div></div>
+<div class="chips"><div class="chip cA tilt1">陈<i class="cap"></i></div><div class="chip cA tilt2">李</div><div class="chip cA tilt1">王</div><div class="chip cA tilt2">赵</div><div class="chip cA tilt1">孙</div><div class="card rmpos">移除 <b>王</b></div></div>
+<div class="chips"><div class="chip cB tilt2">林<i class="cap"></i></div><div class="chip cB tilt1">吴</div><div class="chip cB tilt2">郑</div><div class="chip cB tilt1">钱</div><div class="chip cB tilt2">冯</div></div>
+<div class="chips"><div class="chip cC tilt1">周<i class="cap"></i></div><div class="chip cC tilt2">许</div><div class="chip cC tilt1">何</div><div class="chip cC tilt2">吕</div><div class="chip cC tilt1">施</div></div>
+<div class="chips"><div class="chip cD tilt2">我<i class="cap"></i></div><div class="chip cD tilt1">张</div><div class="chip cD tilt2">黄</div><div class="card rmpos">移除 <b>黄</b></div></div>
+<div class="snake"><div class="lbl">蛇形选人顺序 <span>当前轮到 D 队</span></div><div class="card path"><div class="pnode">A</div><div class="parrow">›</div><div class="pnode">B</div><div class="parrow">›</div><div class="pnode">C</div><div class="parrow">›</div><div class="pnode d">D</div><div class="parrow">›</div><div class="pnode d">D</div><div class="parrow">›</div><div class="pnode">C</div><div class="parrow">›</div><div class="pnode">B</div><div class="parrow">›</div><div class="pnode">A</div></div></div>
+<div class="card pend"><h4>待选球员 <span>2 人</span></h4><div class="pendrow"><div class="chips"><div class="chip cB tilt1">曹</div><div class="chip cC tilt2">严</div></div><div class="addD">加进 D</div></div></div>
+<div class="p2foot"><div class="ghost">重选</div><div class="cta">确认分队 · 开始比赛</div></div></div></div>
+<!-- 3 比赛记分单 -->
+<div class="phone"><svg class="court" viewBox="0 0 360 760" fill="none" stroke="#cfe0f3" stroke-width="1.4"><rect x="24" y="110" width="312" height="570" rx="4"/><line x1="180" y1="110" x2="180" y2="680"/><circle cx="180" cy="395" r="62"/><path d="M24 255h72a70 70 0 0 1 0 140H24M336 255h-72a70 70 0 0 0 0 140h72"/></svg>
+<div class="screen"><div class="status"><span>9:41</span><div class="dots"><i></i><i></i><i></i><b></b></div></div>
+<div class="nav3"><div class="back">‹</div><h2>比赛记分单</h2><div class="live">进行中</div></div>
+<div class="card scorecard"><div class="meta">滨江球馆 · 全场 5v5 · 第 3 节</div><div class="scoreline"><div class="st"><b>永胜队</b><div class="tag tA">A</div></div><div class="bigscore">18:14<div class="underline"></div></div><div class="st"><b>猎风队</b><div class="tag tB">B</div></div></div><div class="sub">本场已记 32 分 · 犯规 5 次</div></div>
+<div class="sheet"><div class="sh"><b>到场与得分</b><span>勾选本场参与 · 点击记分</span></div>
+<div class="pl"><div class="box on">✓</div><div class="av cA tilt1">陈</div><div class="nm">陈</div><div class="pts">6 分</div></div>
+<div class="pl"><div class="box on">✓</div><div class="av cA tilt2">李</div><div class="nm">李</div><div class="pts">4 分</div></div>
+<div class="pl out"><div class="box">✓</div><div class="av cA tilt1">王</div><div class="nm">王（已退出）</div><div class="pts">2 分</div></div>
+<div class="pl"><div class="box on">✓</div><div class="av cA tilt2">赵</div><div class="nm">赵</div><div class="pts">3 分</div></div>
+<div class="pl"><div class="box on">✓</div><div class="av cA tilt1">孙</div><div class="nm">孙</div><div class="pts">3 分</div></div>
+<div class="note">划掉只表示本场退出，留下的得分仍计入球队总分</div></div>
+<div class="padwrap"><div class="ph"><b>快速记分</b><span>选中 陈 · 永胜队</span></div><div class="keys"><div class="key k-add">+1</div><div class="key k-score">+2</div><div class="key k-score">+3</div><div class="key k-add">-1</div><div class="key k-score">-2</div><div class="key k-score">-3</div><div class="key k-foul">+犯规</div><div class="key k-foul">-犯规</div></div><div class="k-done cta">结束本场并保存</div></div>
+</div></div>
+</div></div><div class="bfoot">示意数据 · 非真实战绩</div></div>
+</body></html>

@@ -22,6 +22,17 @@ Page({
 
   onShow() { if (this.data.openid) this.loadDashboard(); },
 
+  onPullDownRefresh() {
+    if (!this.data.openid) { wx.stopPullDownRefresh(); return; }
+    this.loadDashboard().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
+  },
+
+  onRetry() {
+    this.setData({ error: '' }, () => {
+      if (this.data.openid) this.loadDashboard(); else this.login();
+    });
+  },
+
   login() {
     wx.cloud.callFunction({ name: 'login' })
       .then(res => {
@@ -81,7 +92,7 @@ Page({
   onDrawerSaved() { this.loadDashboard(); },
   onViewAll() {
     this.setData({ drawerOpen: false });
-    wx.navigateTo({ url: '/pages/evaluations/evaluations?id=' + getApp().globalData.playerId });
+    wx.switchTab({ url: '/pages/evaluations/evaluations' });
   },
 
   onOpenCreate() { this.setData({ createOpen: true }); },

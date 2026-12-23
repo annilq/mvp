@@ -1,0 +1,190 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>themvpis · R 晴日塑胶球场</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Hiragino Sans GB",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;background:#232a30;padding:24px}
+.board{width:980px;margin:0 auto;color:#eef3f8}
+.head{display:flex;align-items:baseline;gap:12px}
+.kicker{font:700 11px ui-monospace,monospace;letter-spacing:.16em;color:#8fb8ff}
+h1{font-size:23px;font-weight:800;letter-spacing:-.02em}
+.sub{font-size:12px;color:#a8b4c0;margin:6px 0 18px}
+.stagewrap{width:928px;height:642px;overflow:hidden}
+.stage{display:flex;gap:20px;transform:scale(.82);transform-origin:0 0}
+.phone{width:360px;height:760px;flex:none;background:#162434;border-radius:32px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.32);overflow:hidden}
+.screen{width:100%;height:100%;background:#f4f8fc;border-radius:26px;overflow:hidden;position:relative;display:flex;flex-direction:column;color:#162434}
+.court{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.status,.nav,.main,.tabbar{position:relative;z-index:1}
+.status{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;font-weight:700;flex:none}
+.nav{height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex:none}
+.capsule{position:absolute;right:12px;top:8px;width:70px;height:26px;border-radius:13px;background:rgba(255,255,255,.8);color:#35485d;font-size:12px;display:flex;align-items:center;justify-content:space-around;box-shadow:0 1px 6px rgba(22,36,52,.06)}
+.main{flex:1;height:0;padding:12px 14px;display:flex;flex-direction:column;overflow:hidden}
+.card{background:#fff;border-radius:4px;box-shadow:0 3px 12px rgba(22,36,52,.06)}
+.sky{background:#eaf4ff}.green{background:#e6f5ec}.peach{background:#fff0e3}.lav{background:#f1ecff}
+.btn{width:100%;height:40px;border:none;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;background:#2563eb;color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.22);cursor:default}
+.btn.ink{background:#162434;color:#fff;box-shadow:0 4px 12px rgba(22,36,52,.18)}
+.tabbar{height:60px;background:#fff;display:flex;gap:8px;padding:8px 12px;align-items:center;flex:none;box-shadow:0 -3px 14px rgba(22,36,52,.05)}
+.tab{flex:1;height:44px;border:none;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:700;color:#6b7c8f;background:#f4f8fc}
+.tab.on{background:#162434;color:#fff}
+.eyebrow{font-size:10px;font-weight:800;color:#2563eb;letter-spacing:.06em}
+.ttl{font-size:21px;font-weight:800;letter-spacing:-.02em;margin-top:3px}
+.meta{font-size:10px;color:#5b6f85;margin-top:4px}
+.hero{border-radius:4px;padding:12px 14px}
+/* 首页 */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stat{height:64px;border-radius:4px;padding:9px 10px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 2px 8px rgba(22,36,52,.04)}
+.stat b{font:800 22px/1 "DIN Alternate",ui-monospace,monospace;color:#162434}
+.stat span{font-size:10px;font-weight:600;color:#5b6f85}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:12px 2px 7px;font-size:12px;font-weight:800;color:#162434}
+.sec em{font-style:normal;font-size:10px;color:#73869a;font-weight:600}
+.rows{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 11px}
+.rdate{width:38px;height:38px;border-radius:4px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#162434;flex:none;line-height:1.2;text-align:center}
+.rinfo{flex:1;min-width:0}
+.rinfo b{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rinfo span{font-size:10px;color:#73869a;display:block;margin-top:3px}
+.rscore{text-align:right}
+.rscore b{font:800 15px ui-monospace,monospace;color:#162434}
+.rscore span{display:block;font-size:9px;font-weight:800;color:#ff8a3d;margin-top:2px}
+.home-cta{margin-top:auto;width:100%}
+/* 选人 */
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.team{height:118px;border-radius:4px;padding:9px 10px;box-shadow:0 2px 10px rgba(22,36,52,.04)}
+.th{display:flex;align-items:center;justify-content:space-between}
+.th b{font-size:13px;font-weight:800}
+.th .tools{display:flex;align-items:center;gap:6px}
+.cap-tag{font-size:9px;font-weight:800;color:#162434;background:rgba(255,255,255,.78);padding:2px 5px;border-radius:4px}
+.rm{font-size:10px;color:#6b7c8f}
+.chips{display:flex;gap:6px;margin-top:13px}
+.av{width:30px;height:30px;border-radius:50%;background:#fff;color:#162434;font-size:11px;font-weight:800;display:grid;place-items:center;position:relative;box-shadow:0 2px 6px rgba(22,36,52,.08);flex:none}
+.av.a{background:#d4e7ff}.av.b{background:#d0eddc}.av.c{background:#ffdcc2}.av.d{background:#e4dbff}
+.av.empty{background:rgba(255,255,255,.55);color:#93a5b8;font-size:14px;box-shadow:none}
+.av .star{position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:#162434;color:#fff;font-size:8px;display:grid;place-items:center}
+.av.face{overflow:hidden}
+.av.face::before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#162434;top:6px}
+.av.face::after{content:"";position:absolute;width:18px;height:10px;border-radius:9px 9px 0 0;background:#162434;bottom:0}
+.block{margin-top:8px;padding:10px 12px}
+.lbl{font-size:10px;font-weight:800;color:#6b7c8f;display:flex;justify-content:space-between}
+.lbl b{color:#162434}
+.path{display:flex;align-items:center;gap:3px;margin-top:7px}
+.node{width:24px;height:24px;border-radius:4px;background:#f4f8fc;color:#162434;font-size:11px;font-weight:800;display:grid;place-items:center}
+.node.now{background:#162434;color:#fff}
+.arr{font-size:10px;color:#9aabbb}
+.prow{display:flex;align-items:center;gap:8px;margin-top:9px}
+.pavs{display:flex;gap:6px;flex:1}
+.mini{width:auto;height:32px;padding:0 12px;font-size:12px;border-radius:4px;flex:none}
+.pick-cta{margin-top:8px;width:100%}
+/* 记分单 */
+.scorebox{padding:11px 12px 15px;margin-top:8px;position:relative}
+.steams{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#162434}
+.sbig{display:flex;align-items:baseline;justify-content:center;gap:12px;margin-top:2px}
+.sbig b{font:800 52px/1.05 "DIN Alternate",ui-monospace,monospace;color:#ff8a3d;letter-spacing:-.04em}
+.sbig i{font-style:normal;font-size:26px;color:#9aabbb;font-weight:800}
+.ul{position:absolute;left:26px;right:26px;bottom:9px;height:3px;background:#ff8a3d;border-radius:2px;transform:rotate(-1.2deg)}
+.plist{margin-top:8px;overflow:hidden}
+.ph{display:flex;justify-content:space-between;padding:7px 12px;background:#f4f8fc;font-size:10px;font-weight:800;color:#6b7c8f}
+.pr{display:flex;align-items:center;gap:9px;height:36px;padding:0 12px}
+.chk{width:16px;height:16px;border-radius:4px;background:#162434;color:#fff;font-size:10px;display:grid;place-items:center;flex:none}
+.chk.off{background:#e7eef6;color:transparent}
+.pn{flex:1;font-size:12px;font-weight:700;color:#162434}
+.pr.out .pn{text-decoration:line-through;text-decoration-thickness:2px;color:#8b9db0}
+.tag{font-size:9px;color:#6b7c8f;background:#f4f8fc;padding:2px 5px;border-radius:4px}
+.pts{font:800 14px ui-monospace,monospace;color:#162434;width:32px;text-align:right}
+.fouls{font-size:10px;color:#73869a;width:28px;text-align:right}
+.note{margin-top:8px;border-radius:4px;padding:8px 10px;font-size:10px;line-height:1.5;color:#35506b}
+.sheet{margin-top:auto;border-radius:4px;padding:10px;background:#eaf4ff;box-shadow:0 -4px 18px rgba(22,36,52,.08)}
+.sheet-t{font-size:10px;font-weight:800;color:#6b7c8f;margin-bottom:8px;display:flex;justify-content:space-between}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.key{height:38px;border:none;border-radius:4px;font-size:13px;font-weight:800;display:grid;place-items:center}
+.key.p{background:#2563eb;color:#fff;box-shadow:0 3px 9px rgba(37,99,235,.22)}
+.key.m{background:#fff;color:#6b7c8f;box-shadow:0 2px 6px rgba(22,36,52,.05)}
+.key.f{background:#fff0e3;color:#162434;box-shadow:0 2px 6px rgba(22,36,52,.05)}
+.foot{margin-top:16px;display:flex;justify-content:space-between;font-size:11px;color:#a8b4c0}
+.foot b{color:#eef3f8;font-weight:700}
+</style></head><body><div class="board">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="court-lines" viewBox="0 0 348 748" fill="none"><g stroke="#d7e6f8" stroke-width="2"><rect x="10" y="10" width="328" height="728" rx="6"/><line x1="10" y1="374" x2="338" y2="374"/><circle cx="174" cy="374" r="54"/><rect x="112" y="10" width="124" height="86"/><rect x="112" y="652" width="124" height="86"/><path d="M34 10 A150 150 0 0 0 34 310"/><path d="M314 10 A150 150 0 0 1 314 310"/><path d="M34 738 A150 150 0 0 1 34 438"/><path d="M314 738 A150 150 0 0 0 314 438"/></g></symbol></svg>
+<div class="head"><span class="kicker">R · SUNLIT COURT</span><h1>晴日塑胶球场</h1></div>
+<div class="sub">themvpis 微信群业余篮球约球小程序 · 大色块分区、零描边、8rpx 圆角 · 示意数据</div>
+<div class="stagewrap"><div class="stage">
+
+<!-- (a) 首页 我的战绩 -->
+<div class="phone"><div class="screen">
+<svg class="court" viewBox="0 0 348 748" aria-hidden="true"><use href="#court-lines"/></svg>
+<div class="status"><span>20:18</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">themvpis<span class="capsule">··· │ ◉</span></div>
+<div class="main">
+<div class="hero sky"><div class="eyebrow">周末约球 · 室外塑胶场</div><div class="ttl">我的战绩</div><div class="meta">阿哲 · 近 6 次球局统计</div></div>
+<div class="stats">
+<div class="stat sky"><b>7</b><span>场次</span></div>
+<div class="stat green"><b>5</b><span>胜场</span></div>
+<div class="stat peach"><b>71.4%</b><span>胜率</span></div>
+<div class="stat lav"><b>60</b><span>总得分</span></div>
+<div class="stat sky"><b>7</b><span>总犯规</span></div>
+<div class="stat green"><b>6</b><span>球局数</span></div>
+</div>
+<div class="sec">最近球局<em>共 6 局</em></div>
+<div class="rows">
+<div class="row card"><div class="rdate sky">12月<br>20日</div><div class="rinfo"><b>滨江室外 3 号场</b><span>周六下午 · 4 队轮换 · 5 场</span></div><div class="rscore"><b>18 : 14</b><span>★ 冠军</span></div></div>
+<div class="row card"><div class="rdate green">12月<br>13日</div><div class="rinfo"><b>城东塑胶球场</b><span>周六下午 · 3 队轮换 · 4 场</span></div><div class="rscore"><b>12 : 16</b></div></div>
+<div class="row card"><div class="rdate lav">12月<br>06日</div><div class="rinfo"><b>公园北门球场</b><span>周六上午 · 4 队轮换 · 5 场</span></div><div class="rscore"><b>15 : 12</b></div></div>
+</div>
+<div class="home-cta"><button class="btn">发起球局</button></div>
+</div>
+<div class="tabbar">
+<div class="tab on"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V8M8 13V3M13 13V6"/></svg>我的战绩</div>
+<div class="tab"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7H6l-3 2.5v-2.5h-.5z"/><path d="M5.5 7h5"/></svg>球友互评</div>
+</div>
+</div></div>
+
+<!-- (b) 队长选人 -->
+<div class="phone"><div class="screen">
+<svg class="court" viewBox="0 0 348 748" aria-hidden="true"><use href="#court-lines"/></svg>
+<div class="status"><span>20:18</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">themvpis<span class="capsule">··· │ ◉</span></div>
+<div class="main">
+<div class="hero sky"><div class="eyebrow">12月20日 周六 · 滨江室外 3 号场</div><div class="ttl">队长选人</div><div class="meta">4 队轮换 · 每队 4 人 · 已报名 16 人</div></div>
+<div class="teams">
+<div class="team sky"><div class="th"><b>A 队</b><span class="tools"><span class="cap-tag">★队长</span><span class="rm">移除</span></span></div><div class="chips"><span class="av a">哲<span class="star">★</span></span><span class="av a">陈</span><span class="av a face"></span><span class="av empty">+</span></div></div>
+<div class="team green"><div class="th"><b>B 队</b><span class="tools"><span class="cap-tag">★队长</span><span class="rm">移除</span></span></div><div class="chips"><span class="av b">周<span class="star">★</span></span><span class="av b">林</span><span class="av b face"></span><span class="av empty">+</span></div></div>
+<div class="team peach"><div class="th"><b>C 队</b><span class="tools"><span class="cap-tag">★队长</span><span class="rm">移除</span></span></div><div class="chips"><span class="av c">明<span class="star">★</span></span><span class="av c">宇</span><span class="av c">虎</span><span class="av empty">+</span></div></div>
+<div class="team lav"><div class="th"><b>D 队</b><span class="tools"><span class="cap-tag">★队长</span><span class="rm">移除</span></span></div><div class="chips"><span class="av d">飞<span class="star">★</span></span><span class="av d">毛</span><span class="av d">何</span><span class="av empty">+</span></div></div>
+</div>
+<div class="block card"><div class="lbl">蛇形选人路径<span>当前轮到 <b>D 队</b></span></div><div class="path">
+<span class="node">A</span><span class="arr">→</span><span class="node">B</span><span class="arr">→</span><span class="node">C</span><span class="arr">→</span><span class="node">D</span><span class="arr">→</span><span class="node now">D</span><span class="arr">→</span><span class="node">C</span><span class="arr">→</span><span class="node">B</span><span class="arr">→</span><span class="node">A</span>
+</div></div>
+<div class="block green"><div class="lbl">待选队员<span>3 人</span></div><div class="prow"><div class="pavs"><span class="av a">凯</span><span class="av b face"></span><span class="av c">亮</span></div><button class="btn mini">加进 D</button></div></div>
+<div class="pick-cta"><button class="btn">确认分队</button></div>
+</div>
+<div class="tabbar">
+<div class="tab on"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V8M8 13V3M13 13V6"/></svg>我的战绩</div>
+<div class="tab"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7H6l-3 2.5v-2.5h-.5z"/><path d="M5.5 7h5"/></svg>球友互评</div>
+</div>
+</div></div>
+
+<!-- (c) 比赛记分单 -->
+<div class="phone"><div class="screen">
+<svg class="court" viewBox="0 0 348 748" aria-hidden="true"><use href="#court-lines"/></svg>
+<div class="status"><span>20:18</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">themvpis<span class="capsule">··· │ ◉</span></div>
+<div class="main">
+<div class="hero green"><div class="eyebrow">12月20日 周六 · 第 4 场</div><div class="ttl" style="font-size:18px">比赛记分单</div><div class="meta">A 队 vs B 队 · 滨江室外 3 号场</div></div>
+<div class="scorebox card"><div class="steams"><span>A 队</span><span>B 队</span></div><div class="sbig"><b>18</b><i>:</i><b>14</b></div><div class="ul"></div></div>
+<div class="plist card"><div class="ph"><span>参与记录 · 点按记分</span><span>得分 / 犯规</span></div>
+<div class="pr"><span class="chk">✓</span><span class="pn">阿哲 ★</span><span class="pts">8</span><span class="fouls">2犯</span></div>
+<div class="pr"><span class="chk">✓</span><span class="pn">小陈</span><span class="pts">5</span><span class="fouls">1犯</span></div>
+<div class="pr out"><span class="chk off">✓</span><span class="pn">大壮</span><span class="tag">退出</span><span class="pts">5</span><span class="fouls">0犯</span></div>
+<div class="pr"><span class="chk">✓</span><span class="pn">老周 ★</span><span class="pts">9</span><span class="fouls">1犯</span></div>
+<div class="pr"><span class="chk">✓</span><span class="pn">小林</span><span class="pts">5</span><span class="fouls">2犯</span></div>
+</div>
+<div class="note sky">划掉只表示本场退出，留下的得分仍计入球队总分</div>
+<div class="sheet"><div class="sheet-t"><span>本场记分</span><span>点按加减</span></div><div class="keys">
+<button class="key p">+1</button><button class="key p">+2</button><button class="key p">+3</button><button class="key f">+犯规</button>
+<button class="key m">-1</button><button class="key m">-2</button><button class="key m">-3</button><button class="key f">-犯规</button>
+</div></div>
+</div>
+<div class="tabbar">
+<div class="tab on"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V8M8 13V3M13 13V6"/></svg>我的战绩</div>
+<div class="tab"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7H6l-3 2.5v-2.5h-.5z"/><path d="M5.5 7h5"/></svg>球友互评</div>
+</div>
+</div></div>
+
+</div></div>
+<div class="foot"><span>示意数据 · 非真实战绩</span><span><b>R · 晴日塑胶球场</b>　#2563eb 动作 / #162434 选中 / #ff8a3d 比分</span></div>
+</div></body></html>

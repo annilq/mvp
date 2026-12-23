@@ -1,13 +1,15 @@
 const api = require('../../utils/api');
 const poster = require('../../utils/poster');
+const realtime = require('../../utils/realtime');
 
 function nameOf(id, playerMap) { return api.label(id, playerMap); }
 
 Page({
   data: {
     matchId: '', match: null, playerMap: {}, isCreator: false,
-    phase: 'roster', mode: 'add', value: 1,
-    rowsView: [], extraView: [], totalA: 0, totalB: 0, aCount: 0, bCount: 0, winnerText: '', error: ''
+    phase: 'roster', sheetOpen: false, scoreTarget: null,
+    rowsView: [], extraView: [], totalA: 0, totalB: 0, aCount: 0, bCount: 0, winnerText: '', error: '',
+    bumpId: '', lastAction: null, undoText: ''
   },
 
   onLoad(options) {
@@ -17,17 +19,27 @@ Page({
 
   onShow() {
     if (this.data.matchId) {
-      this.stopPoll();
-      this.pollTimer = setInterval(() => this.refresh(), 3000);
+      this.refresh();
+      this.startSync();
     }
   },
 
-  onHide() { this.stopPoll(); },
-  onUnload() { this.stopPoll(); },
+  onHide() { this.stopSync(); },
+  onUnload() { this.stopSync(); },
 
-  stopPoll() {
-    if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+  onPullDownRefresh() {
+    this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
+
+  onRefresh() { this.refresh(); },
+  onRetry() { this.setData({ error: '' }, () => this.refresh()); },
+
+  startSync() {
+    if (!this.data.matchId) return;
+    realtime.start(this, () => this.refresh(), 1500);
+  },
+
+  stopSync() { realtime.stop(this); },
 
   refresh() {
     return api.call('getMatch', { matchId: this.data.matchId }).then(r => {
@@ -44,7 +56,7 @@ Page({
         };
       });
       const totalA = sums[m.a] || 0, totalB = sums[m.b] || 0;
-      const phase = m.ended ? 'ended' : (this.data.phase === 'scoring' ? 'scoring' : 'roster');
+      const phase = m.ended ? 'ended' : (m.startedAt || this.data.phase === 'scoring' ? 'scoring' : 'roster');
       const extraView = (r.allPlayers || []).filter(p => !m.parts[p._id]).map(p => ({
         id: p._id, name: nameOf(p._id, pm), teams: [m.a, m.b]
       }));
@@ -53,6 +65,7 @@ Page({
         aCount: counts[m.a] || 0, bCount: counts[m.b] || 0,
         phase, winnerText: m.ended ? m.winner + ' 队胜' : '', error: ''
       });
+      if (m.ended && this.data.lastAction) this.setData({ lastAction: null, undoText: '' });
     }).catch(e => this.setData({ error: e.message }));
   },
 
@@ -67,9 +80,43 @@ Page({
     this.setData({ phase: 'scoring' });
     this.run('startMatch');
   },
-  onMode(e) { this.setData({ mode: e.currentTarget.dataset.mode }); },
-  onValue(e) { this.setData({ value: Number(e.currentTarget.dataset.value) }); },
-  onScore(e) { this.run('matchAdjust', { playerId: e.currentTarget.dataset.id, mode: this.data.mode, value: this.data.value }); },
+  noop() {},
+  onPlayerTap(e) {
+    const row = this.data.rowsView.find(r => r.id === e.currentTarget.dataset.id);
+    if (!row) return;
+    this.setData({ scoreTarget: row, sheetOpen: true });
+  },
+  onCloseSheet() { this.setData({ sheetOpen: false, scoreTarget: null }); },
+  onAdjust(e) {
+    const target = this.data.scoreTarget;
+    if (!target) return;
+    if (!target.active) {
+      wx.showToast({ title: '该球员已退出本场，请先归队', icon: 'none' });
+      return;
+    }
+    const id = target.id;
+    const mode = e.currentTarget.dataset.mode;
+    const value = Number(e.currentTarget.dataset.value) || 1;
+    const verb = mode === 'add' ? ('加 ' + value + ' 分')
+      : mode === 'sub' ? ('减 ' + value + ' 分')
+      : mode === 'foul+' ? '加 1 次犯规' : '减 1 次犯规';
+    const inverse = { add: 'sub', sub: 'add', 'foul+': 'foul-', 'foul-': 'foul+' }[mode];
+    this.setData({
+      lastAction: { playerId: id, mode: inverse, value },
+      undoText: '撤销：' + target.name + ' ' + verb,
+      sheetOpen: false,
+      scoreTarget: null
+    });
+    setTimeout(() => this.setData({ bumpId: id }), 0);
+    setTimeout(() => this.setData({ bumpId: '' }), 240);
+    this.run('matchAdjust', { playerId: id, mode, value });
+  },
+  onUndo() {
+    const a = this.data.lastAction;
+    if (!a) return;
+    this.setData({ lastAction: null, undoText: '' });
+    this.run('matchAdjust', { playerId: a.playerId, mode: a.mode, value: a.value });
+  },
   onToggle(e) { this.run('matchToggle', { playerId: e.currentTarget.dataset.id }); },
   onJoin(e) {
     const d = e.currentTarget.dataset;

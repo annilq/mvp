@@ -1,6 +1,8 @@
 const api = require('../../utils/api');
+const realtime = require('../../utils/realtime');
 
 function nameOf(id, playerMap) { return api.label(id, playerMap); }
+const TONES = ['a', 'b', 'c', 'd'];
 
 Page({
   data: {
@@ -8,13 +10,28 @@ Page({
     notSignedView: [], playerMap: {}, me: '', isCreator: false, myCaptainTeam: '',
     nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: '',
     formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
-    standingsView: [], championText: '', canKnockout: false, knockoutButtonText: ''
+    standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '',
+    snakeView: []
   },
 
   onLoad(options) {
     this.setData({ sessionId: options.id });
     this.ensureMe().then(() => this.refresh());
   },
+
+  onShow() {
+    if (this.data.sessionId) realtime.start(this, () => this.refresh(), 1500);
+  },
+
+  onHide() { realtime.stop(this); },
+  onUnload() { realtime.stop(this); },
+
+  onPullDownRefresh() {
+    this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
+  },
+
+  onRefresh() { this.refresh(); },
+  onRetry() { this.setData({ error: '' }, () => this.refresh()); },
 
   ensureMe() {
     return wx.cloud.callFunction({ name: 'login' }).then(res => {
@@ -29,6 +46,19 @@ Page({
   refresh() {
     return api.call('getSession', { sessionId: this.data.sessionId }).then(r => {
       const s = r.session, pm = r.playerMap || {}, me = this.data.me;
+      return api.resolveAvatars(Object.keys(pm).map(id => pm[id] && pm[id].avatarUrl)).then(avatarMap => {
+        Object.keys(pm).forEach(id => {
+          const raw = pm[id] && pm[id].avatarUrl;
+          if (raw && avatarMap[raw]) pm[id].avatarUrl = avatarMap[raw];
+        });
+        this.renderSession(r, s, pm, me);
+      });
+    }).catch(e => this.setData({
+      error: /does not exist/.test(e.message || '') ? '该球局不存在或已被删除，请返回首页' : e.message
+    }));
+  },
+
+  renderSession(r, s, pm, me) {
       const isCreator = s.creatorOpenid === getApp().globalData.openid;
       const keys = Object.keys(s.teams);
       const size = Number(s.teamSize) || 4;
@@ -41,30 +71,51 @@ Page({
       const addTargets = keys.filter(t => s.teams[t].length < size &&
         (s.assignMode === 'self' || (s.captains[t] && t === picker)));
 
-      const teamsView = keys.map(t => ({
+      const teamsView = keys.map((t, idx) => ({
         key: t,
+        tone: TONES[idx % TONES.length],
+        isPicking: s.assignMode === 'captain' && allCaptainsSet && t === picker,
         capName: s.captains[t] ? nameOf(s.captains[t], pm) : '',
         canRemoveCaptain: isCreator && s.assignMode === 'captain' && !!s.captains[t],
-        members: s.teams[t].map(id => ({
-          id, name: nameOf(id, pm), isCaptain: s.captains[t] === id,
-          canLeave: s.assignMode === 'self' && id === me,
-          canCaptainRemove: s.assignMode === 'captain' && myCaptainTeam === t && id !== me
-        }))
+        members: s.teams[t].map(id => {
+          const canLeave = s.assignMode === 'self' && id === me;
+          const canCaptainRemove = s.assignMode === 'captain' && myCaptainTeam === t && id !== me;
+          const nm = nameOf(id, pm);
+          return {
+            id, name: nm, isCaptain: s.captains[t] === id,
+            initial: nm.slice(0, 1),
+            avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+            canLeave, canCaptainRemove, removable: canLeave || canCaptainRemove,
+            act: canLeave ? 'leave' : (canCaptainRemove ? 'captainRemove' : ''),
+            ariaLabel: canLeave ? ('退出 ' + t + ' 队：' + nm)
+              : (canCaptainRemove ? ('将 ' + nm + ' 移回报名名单') : (nm + '，' + t + ' 队成员'))
+          };
+        })
+      }));
+
+      const snakeView = keys.concat(keys.slice().reverse()).map((t, idx) => ({
+        idx, team: t, active: t === picker || (!picker && t === nextCaptainTeam)
       }));
 
       let pendingView = [];
       if (s.assignMode === 'self') {
         pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), kind: 'self', teams: keys, addTargets,
+          id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
+          avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+          kind: 'self', teams: keys, addTargets,
           isMe: id === me, canManageOthers: isCreator && id !== me
         }));
       } else if (isCreator) {
         pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), kind: 'appoint', canAppoint: !!nextCaptainTeam, addTargets
+          id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
+          avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+          kind: 'appoint', canAppoint: !!nextCaptainTeam, addTargets
         }));
       } else if (myCaptainTeam) {
         pendingView = allCaptainsSet ? pending.map(id => ({
-          id, name: nameOf(id, pm), kind: 'pick', team: myCaptainTeam,
+          id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
+          avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+          kind: 'pick', team: myCaptainTeam,
           canPick: myCaptainTeam === r.currentPicker
         })) : [];
       }
@@ -82,6 +133,7 @@ Page({
           _id: m._id, title: m.a + ' 队 vs ' + m.b + ' 队',
           scoreText: m.winner ? sum(m.a) + ' : ' + sum(m.b) : (m.startedAt ? sum(m.a) + ' : ' + sum(m.b) : '未开始'),
           statusText: status,
+          ended: !!m.ended,
           stageLabel,
           winnerText: m.winner ? m.winner + ' 队胜' : ''
         };
@@ -117,6 +169,7 @@ Page({
 
       this.setData({
         session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
+        snakeView,
         isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canGenerate: isCreator && keys.length >= 2,
@@ -126,9 +179,6 @@ Page({
         canKnockout, knockoutButtonText: s.knockoutRound ? '生成下一轮' : '生成淘汰赛',
         error: ''
       });
-    }).catch(e => this.setData({
-      error: /does not exist/.test(e.message || '') ? '该球局不存在或已被删除，请返回首页' : e.message
-    }));
   },
 
   run(action, data) {
@@ -149,6 +199,11 @@ Page({
     this.run('addTeamMember', { playerId: d.id, team: d.team });
   },
   onRemoveCaptain(e) { this.run('removeCaptain', { team: e.currentTarget.dataset.team }); },
+  onMemberTap(e) {
+    const d = e.currentTarget.dataset;
+    if (d.act === 'leave') this.run('leaveTeam', { team: d.team });
+    else if (d.act === 'captainRemove') this.run('captainRemove', { playerId: d.id });
+  },
   onCaptainPick(e) { this.run('captainPick', { playerId: e.currentTarget.dataset.id }); },
   onCaptainRemove(e) { this.run('captainRemove', { playerId: e.currentTarget.dataset.id }); },
   onOpenFormat() { this.setData({ formatModal: true }); },
@@ -162,7 +217,7 @@ Page({
   onGenerateKnockout() { this.run('generateKnockout'); },
   onShareAppMessage() {
     return {
-      title: '来加入这场篮球约球',
+      title: 'themvpis · 来加入这场篮球约球',
       path: '/pages/session/session?id=' + this.data.sessionId
     };
   },

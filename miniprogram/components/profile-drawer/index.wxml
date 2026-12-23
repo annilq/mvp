@@ -1,32 +1,38 @@
 <view class="drawer-root {{show?'open':''}}">
-  <view class="mask" bindtap="onClose"></view>
-  <view class="panel">
+  <view class="mask" bindtap="onClose" aria-hidden="true"></view>
+  <view class="panel" aria-role="dialog" aria-label="个人资料">
     <view class="top">
-      <view class="title">个人资料</view>
-      <view class="close" bindtap="onClose">×</view>
+      <view class="title-row"><view class="u-jersey mini-jersey" aria-hidden="true">1</view><view class="title">个人资料</view></view>
+      <view class="u-icon-close" bindtap="onClose" hover-class="u-tap-hover" aria-role="button" aria-label="关闭个人资料">×</view>
     </view>
-    <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
-      <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill"></image>
-      <view wx:else class="avatar placeholder">点击授权头像</view>
+    <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar" aria-label="点击授权或更换微信头像">
+      <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+      <view wx:else class="avatar placeholder" aria-hidden="true">点击授权头像</view>
     </button>
     <view class="field">
       <view class="label">昵称</view>
-      <input class="input" type="nickname" value="{{nickName}}" placeholder="点击填写微信昵称" bindinput="onNicknameInput"/>
+      <input class="input" type="nickname" value="{{nickName}}" placeholder="点击填写微信昵称"
+             bindinput="onNicknameInput" aria-label="昵称"/>
     </view>
-    <button class="cta" bindtap="onSave">保存</button>
+    <button class="u-btn u-btn-primary cta" bindtap="onSave">保存</button>
     <view class="star-box">
-      <view class="star-title">星级评价 <text class="score">{{profileStats.avgRating || '—'}}</text> <text class="cnt" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text></view>
-      <view class="stars" wx:if="{{profileStats.avgRating}}">
+      <view class="star-title">星级评价 <text class="score u-num">{{profileStats.avgRating || '—'}}</text>
+        <text class="cnt u-num" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text>
+      </view>
+      <view class="stars" wx:if="{{profileStats.avgRating}}" aria-label="平均 {{profileStats.avgRating}} 星">
         <view class="star-slot" wx:for="{{[1,2,3,4,5]}}" wx:key="*this">
-          <view class="star-bg">☆</view>
-          <view class="star-fg" style="width:{{profileStats.avgRating >= item ? '100%' : (profileStats.avgRating >= item - 0.5 ? '50%' : '0%')}}">★★</view>
+          <view class="star-ink">
+            <view class="star-bg">★</view>
+            <view class="star-fg" style="width:{{profileStats.avgRating >= item ? '100%' : (profileStats.avgRating >= item - 0.5 ? '50%' : '0%')}}">★</view>
+          </view>
         </view>
       </view>
       <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">还没有球友给你评分</view>
       <view class="tags" wx:if="{{profileStats.tags.length}}">
         <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
       </view>
-      <view class="viewall" bindtap="onViewAll">查看全部评价 ›</view>
+      <view class="viewall" bindtap="onViewAll" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="查看全部球友评价">查看全部评价 ›</view>
     </view>
   </view>
 </view>

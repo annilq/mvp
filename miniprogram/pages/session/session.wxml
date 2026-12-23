@@ -1,118 +1,149 @@
-<view class="page" wx:if="{{error}}">
-  <view class="err">{{error}}</view>
-  <view class="hint">点左上角返回首页重新进入</view>
-</view>
-<view class="page" wx:elif="{{session}}">
-  <view class="top">
-    <view class="title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
-    <view class="hint" wx:if="{{session.assignMode==='captain' && isCreator && nextCaptainTeam}}">
-      下一个选为队长归入 {{nextCaptainTeam}} 队，依次进行。移除队长可纠错重选。
-    </view>
-    <view class="hint" wx:if="{{session.assignMode==='captain' && isCreator && allCaptainsSet}}">
-      队长已选满，选满后不能再选。移除一名队长才能重选。
-    </view>
-    <view class="hint" wx:if="{{session.assignMode==='captain' && myCaptainTeam}}">
-      你是 {{myCaptainTeam}} 队队长{{allCaptainsSet?'，当前轮到 '+currentPicker+' 队挑人（A→B→C→D→D→C→B→A）':''}}。
-    </view>
-    <view class="hint" wx:if="{{session.assignMode==='self'}}">队员自己选队，报名即分队。</view>
-    <view class="hint">每队 {{teamSize}} 人 · 已报名 {{session.signed.length}} 人 · 待选 {{pendingView.length}} 人 · 建议再建 {{suggestedTeamCount}} 队</view>
-    <button class="share" open-type="share">分享到微信群邀请队员</button>
+<view class="page">
+  <court-lines/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
   </view>
 
-  <view class="err" wx:if="{{error}}">{{error}}</view>
+  <block wx:if="{{session}}">
+  <view class="u-card top">
+    <view class="top-head">
+      <view class="u-marker-title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
+      <view class="refresh" bindtap="onRefresh" hover-class="u-tap-hover" aria-role="button" aria-label="刷新球局状态">刷新</view>
+    </view>
+    <view class="u-note" wx:if="{{session.assignMode==='captain' && isCreator && nextCaptainTeam}}">
+      下一个选为队长归入 {{nextCaptainTeam}} 队；移除队长可重选。
+    </view>
+    <view class="u-note" wx:if="{{session.assignMode==='captain' && isCreator && allCaptainsSet}}">
+      队长已选满，移除一名队长后才能重选。
+    </view>
+    <view class="u-note" wx:if="{{session.assignMode==='captain' && myCaptainTeam}}">
+      你是 {{myCaptainTeam}} 队队长{{allCaptainsSet?'，轮到 '+currentPicker+' 队挑人':''}}。
+    </view>
+    <view class="u-note" wx:if="{{session.assignMode==='self'}}">报名后自己选择队伍，每人在本球局只选一次队。</view>
+    <view class="meta u-hint u-num">每队 <b>{{teamSize}}</b> 人 · 已报名 {{session.signed.length}} 人 · 待选 {{pendingView.length}} 人<text wx:if="{{suggestedTeamCount>0}}"> · 建议再建 {{suggestedTeamCount}} 队</text></view>
+    <button class="u-btn u-btn-ink share" open-type="share">分享到微信群邀请队员</button>
+  </view>
 
   <view class="not-signed" wx:if="{{notSignedView.length}}">
-    <view class="row">
+    <view class="join-banner">
       <view class="nm">你还没报名参加本次约球</view>
-      <button class="mini" bindtap="onJoinSession">参加球局</button>
+      <button class="u-btn u-btn-primary" bindtap="onJoinSession">参加球局</button>
     </view>
   </view>
 
-  <view class="team" wx:for="{{teamsView}}" wx:key="key">
-    <view class="team-head">
-      <view class="team-name">{{item.key}} 队 <text class="cnt">{{item.members.length}} 人</text></view>
-      <text class="cap" wx:if="{{item.capName}}">★ 队长 {{item.capName}}</text>
-      <button class="mini" wx:if="{{item.canRemoveCaptain}}" data-team="{{item.key}}" bindtap="onRemoveCaptain">移除队长</button>
-    </view>
-    <view class="dots">
-      <view class="dot" wx:for="{{item.members}}" wx:for-item="m" wx:key="id">
-        {{m.name}}<text wx:if="{{m.isCaptain}}"> ★</text>
-        <text class="x" wx:if="{{m.canLeave || m.canCaptainRemove}}"
-              data-team="{{item.key}}" data-id="{{m.id}}"
-              bindtap="{{m.canLeave ? 'onLeaveTeam' : 'onCaptainRemove'}}"> ×</text>
+  <view class="u-sec">战术板 · 队伍与队员</view>
+  <view class="teams">
+    <view class="team pen-{{item.tone}} {{item.capName?'captain':''}} {{item.isPicking?'picking':''}}" wx:for="{{teamsView}}" wx:key="key">
+      <view class="team-head">
+        <text class="team-tag">{{item.key}}</text>
+        <text class="cnt u-num">{{item.members.length}}/{{teamSize}}</text>
+        <text class="cap" wx:if="{{item.capName}}">★ 队长</text>
+        <view class="remove-cap" wx:if="{{item.canRemoveCaptain}}"
+              data-team="{{item.key}}" bindtap="onRemoveCaptain" hover-class="u-tap-hover"
+              aria-role="button" aria-label="移除 {{item.key}} 队队长">移除</view>
       </view>
+      <view class="magnets">
+        <view class="mag {{m.isCaptain?'star':''}}" wx:for="{{item.members}}" wx:for-item="m" wx:key="id"
+              data-team="{{item.key}}" data-id="{{m.id}}" data-act="{{m.act}}"
+              bindtap="onMemberTap" hover-class="u-tap-hover" hover-stay-time="60"
+              aria-role="button" aria-label="{{m.ariaLabel}}">
+          <image wx:if="{{m.avatarUrl}}" class="mag-avatar" src="{{m.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+          <view wx:else class="mag-avatar ph">{{m.initial}}</view>
+          <text class="cap-dot" wx:if="{{m.isCaptain}}" aria-hidden="true"></text>
+          <text class="x" wx:if="{{m.removable}}" aria-hidden="true">×</text>
+        </view>
+        <view class="empty-mag" wx:if="{{item.members.length < teamSize}}">＋</view>
+      </view>
+      <view class="u-hint" wx:if="{{!item.members.length}}">暂无队员，等待报名或由创建者添加</view>
     </view>
-    <view class="hint" wx:if="{{!item.members.length}}">暂无队员</view>
   </view>
 
-  <view class="sec" wx:if="{{pendingView.length}}">待分队名单 ({{pendingView.length}})</view>
+  <view class="snake" wx:if="{{session.assignMode==='captain' && snakeView.length}}">
+    <view class="snake-label">边线磁贴路径 · 当前轮到 <text class="cur">{{currentPicker || nextCaptainTeam || '—'}}</text> 队</view>
+    <view class="snake-path"><block wx:for="{{snakeView}}" wx:for-item="s" wx:key="idx"><text class="{{s.active?'cur':''}}">{{s.team}}</text><text wx:if="{{s.idx < snakeView.length - 1}}"> → </text></block></view>
+  </view>
+
+  <view class="u-sec" wx:if="{{pendingView.length}}">待选名单 ({{pendingView.length}})</view>
+  <view class="u-empty" wx:if="{{!pendingView.length && session.signed.length}}">所有报名球员都已进入队伍</view>
   <view class="row" wx:for="{{pendingView}}" wx:key="id">
-    <view class="nm">{{item.name}}</view>
-    <block wx:if="{{item.kind==='appoint'}}">
-      <button class="mini" wx:if="{{item.canAppoint}}" data-id="{{item.id}}" bindtap="onAppoint">选为队长</button>
-      <button class="mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
-              data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
-    </block>
-    <block wx:elif="{{item.kind==='pick'}}">
-      <button class="mini" wx:if="{{item.canPick}}" data-id="{{item.id}}" bindtap="onCaptainPick">挑进 {{item.team}} 队</button>
-    </block>
-    <block wx:elif="{{item.kind==='self'}}">
-      <block wx:if="{{item.isMe}}">
-        <button class="mini" wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
-                data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">加入 {{t}}</button>
-      </block>
-      <block wx:elif="{{item.canManageOthers}}">
-        <button class="mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
+    <view class="mag side">
+      <image wx:if="{{item.avatarUrl}}" class="mag-avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+      <view wx:else class="mag-avatar ph">{{item.initial}}</view>
+    </view>
+    <view class="actions">
+      <block wx:if="{{item.kind==='appoint'}}">
+        <button class="u-btn {{item.canAppoint?'u-btn-primary':'u-btn-ghost'}} mini" wx:if="{{item.canAppoint}}"
+                data-id="{{item.id}}" bindtap="onAppoint">选为队长</button>
+        <button class="u-btn u-btn-ghost mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
                 data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
       </block>
-    </block>
+      <block wx:elif="{{item.kind==='pick'}}">
+        <button class="u-btn u-btn-primary mini" wx:if="{{item.canPick}}"
+                data-id="{{item.id}}" bindtap="onCaptainPick">挑进 {{item.team}} 队</button>
+      </block>
+      <block wx:elif="{{item.kind==='self'}}">
+        <button class="u-btn u-btn-primary mini" wx:if="{{item.isMe}}"
+                wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
+                data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">加入 {{t}} 队</button>
+        <button class="u-btn u-btn-ghost mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
+                data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
+      </block>
+    </view>
   </view>
 
-  <view class="sec">比赛 ({{matchesView.length}})</view>
+  <view class="u-sec">比赛 ({{matchesView.length}})</view>
   <view class="winner" wx:if="{{championText}}">{{championText}}</view>
-  <view class="sec" wx:if="{{standingsView.length}}">半区排名</view>
-  <view class="card" wx:for="{{standingsView}}" wx:key="group">
+  <view class="u-empty" wx:if="{{!matchesView.length}}">还没有生成比赛，分队完成后由创建者生成赛程</view>
+  <view class="u-sec sub-sec" wx:if="{{standingsView.length}}">半区排名</view>
+  <view class="u-card" wx:for="{{standingsView}}" wx:key="group">
     <view class="sec-title">{{item.group == 'G1' ? '上半区' : '下半区'}}</view>
     <view class="line" wx:for="{{item.rows}}" wx:for-item="row" wx:key="team">
       <view class="nm">{{row.rank}}. {{row.team}} 队 <text wx:if="{{row.qualified}}" class="q">出线</text></view>
-      <view class="sc">{{row.wins}}胜/{{row.games}}场 · {{row.winRate}}%</view>
+      <view class="sc u-num">{{row.wins}}胜/{{row.games}}场 · {{row.winRate}}%</view>
     </view>
   </view>
-  <view class="row match" wx:for="{{matchesView}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch">
+  <view class="row match" wx:for="{{matchesView}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch"
+        hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+        aria-label="{{item.title}}，{{item.scoreText}}，{{item.statusText}}">
     <view class="stage">{{item.stageLabel}}</view>
     <view class="nm">{{item.title}}</view>
-    <view class="sc">{{item.scoreText}}</view>
-    <view class="win" wx:if="{{item.statusText!=='已结束'}}">{{item.statusText}}</view>
+    <view class="sc u-num">{{item.scoreText}}</view>
+    <view class="status {{item.ended?'done':'live'}}" wx:if="{{item.statusText}}">{{item.statusText}}</view>
     <view class="win" wx:if="{{item.winnerText}}">{{item.winnerText}}</view>
   </view>
 
-  <view class="bottom" wx:if="{{isCreator}}">
-    <button class="cta" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
-    <button class="cta ghost" bindtap="onCreateTeam">创建队伍</button>
-    <button class="cta" wx:if="{{canGenerate}}" bindtap="onOpenFormat">生成比赛</button>
-    <button class="cta" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
+  <view class="bottom u-safe-bottom" wx:if="{{isCreator}}">
+    <button class="u-btn u-btn-primary" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
+    <button class="u-btn u-btn-ghost" bindtap="onCreateTeam">创建队伍</button>
+    <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">生成比赛</button>
+    <button class="u-btn u-btn-primary" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
   </view>
 
   <view class="modal-root {{formatModal?'open':''}}">
-    <view class="mask" bindtap="onCloseFormat"></view>
-    <view class="modal">
-      <view class="modal-head"><view class="title">选择赛制</view><view class="close" bindtap="onCloseFormat">×</view></view>
+    <view class="mask" bindtap="onCloseFormat" aria-hidden="true"></view>
+    <view class="modal" aria-role="dialog" aria-label="选择赛制">
+      <view class="modal-head">
+        <view class="u-marker-title">选择赛制</view>
+        <view class="u-icon-close" bindtap="onCloseFormat" hover-class="u-tap-hover" aria-role="button" aria-label="关闭赛制选择">×</view>
+      </view>
       <view class="label">赛制</view>
-      <view class="modes">
-        <view class="mode {{format==='round_robin'?'on':''}}" data-format="round_robin" bindtap="onFormat">单循环</view>
-        <view class="mode {{format==='groups_knockout'?'on':''}}" data-format="groups_knockout" bindtap="onFormat">两半区+淘汰赛</view>
+      <view class="modes" aria-role="group" aria-label="赛制">
+        <view class="mode {{format==='round_robin'?'on':''}}" data-format="round_robin" bindtap="onFormat"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{format==='round_robin'}}">单循环</view>
+        <view class="mode {{format==='groups_knockout'?'on':''}}" data-format="groups_knockout" bindtap="onFormat"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{format==='groups_knockout'}}">两半区+淘汰赛</view>
       </view>
       <block wx:if="{{format==='groups_knockout'}}">
         <view class="label">每半区出线队伍数（默认 2）</view>
-        <view class="modes">
+        <view class="modes" aria-role="group" aria-label="每半区出线队伍数">
           <view class="mode {{advanceCount===item?'on':''}}" wx:for="{{advanceOptions}}" wx:key="*this"
-                data-count="{{item}}" bindtap="onAdvance">{{item}} 队</view>
+                data-count="{{item}}" bindtap="onAdvance" hover-class="u-tap-hover"
+                aria-role="button" aria-selected="{{advanceCount===item}}">{{item}} 队</view>
         </view>
       </block>
-      <button class="cta" bindtap="onGenerate">生成比赛</button>
+      <button class="u-btn u-btn-primary cta" bindtap="onGenerate">生成比赛</button>
     </view>
   </view>
-</view>
-<view class="page" wx:else>
-  <view class="hint">加载中…</view>
+  </block>
 </view>

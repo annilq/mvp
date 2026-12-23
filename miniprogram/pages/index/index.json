@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "篮球约球",
+  "navigationBarTitleText": "themvpis",
   "usingComponents": {
     "profile-drawer": "/components/profile-drawer/index"
   }

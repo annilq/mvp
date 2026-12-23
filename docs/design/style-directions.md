@@ -1,5 +1,7 @@
 # themvpis · 参考设计风格
 
+> **已选定：B · 球场战术板 / 白板记分**（用户 2026-12-23 拍板，已按此落地并写入 [DESIGN.md](../../DESIGN.md)）。
+
 > 面向「微信群业余篮球约球」小程序，基于 `PRODUCT.md`、`GLOSSARY.md` 与 `icon.png`（GOAT 吉祥物 + 橙色 1 号球衣 + 深蓝底 + 金色星光）推导。
 > 这不是 DESIGN.md；选定某一方向并落地后，才从建成系统写出 DESIGN.md。
 

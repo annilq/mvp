@@ -1,68 +1,102 @@
 <view class="page">
-  <view class="err" wx:if="{{error}}">{{error}}</view>
+  <court-lines/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
 
   <block wx:if="{{mode==='list'}}">
-    <view class="hint">按星级排序，点开球员可打分、加标签</view>
-    <view class="card row" wx:for="{{players}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenPlayer">
-      <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-      <view wx:else class="avatar ph"></view>
+    <view class="list-head">
+      <view class="u-jersey" aria-hidden="true">★</view>
+      <view class="u-marker-title">球友榜</view>
+    </view>
+    <view class="u-hint intro">按星级排序，点开球友可打分、加标签</view>
+    <view class="u-card row" wx:for="{{players}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenPlayer"
+          hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+          aria-label="查看 {{item.nickName}} 的评价，{{item.avgRating ? '平均 '+item.avgRating+' 星' : '暂无评分'}}">
+      <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+      <view wx:else class="avatar ph" aria-hidden="true"></view>
       <view class="main">
         <view class="name">{{item.nickName}}</view>
-        <view class="sub">{{item.avgRating ? '★ ' + item.avgRating + ' (' + item.ratingCount + ' 人)' : '暂无评分'}}</view>
+        <view class="sub">
+          <text class="rating-pill u-num" wx:if="{{item.avgRating}}">★ {{item.avgRating}}</text>
+          <text class="u-num" wx:if="{{item.avgRating}}"> · {{item.ratingCount}} 人</text>
+          <text wx:else>暂无评分</text>
+        </view>
         <view class="tags" wx:if="{{item.tagsView.length}}">
           <text class="tag" wx:for="{{item.tagsView}}" wx:for-item="tv" wx:key="*this">{{tv}}</text>
         </view>
       </view>
+      <view class="chevron" aria-hidden="true">›</view>
     </view>
+    <view class="u-empty" wx:if="{{!players.length && !error}}">还没有注册球友，先创建一场球局把大家拉进来吧</view>
   </block>
 
   <block wx:else>
-    <view class="back" bindtap="onBack">‹ 返回球友列表</view>
-    <view class="card" wx:if="{{target}}">
+    <view class="back" bindtap="onBack" hover-class="u-tap-hover" aria-role="button" aria-label="返回球友列表">‹ 返回球友列表</view>
+    <view class="u-card" wx:if="{{target}}">
       <view class="who">
-        <image wx:if="{{target.avatarUrl}}" class="avatar big" src="{{target.avatarUrl}}" mode="aspectFill"></image>
-        <view wx:else class="avatar big ph"></view>
-        <view>
+        <image wx:if="{{target.avatarUrl}}" class="avatar big" src="{{target.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+        <view wx:else class="avatar big ph" aria-hidden="true"></view>
+        <view class="main">
           <view class="name">{{target.nickName}}</view>
-          <view class="sub">★ {{target.avgRating || '—'}} · {{target.ratingCount}} 人评分</view>
+          <view class="sub u-num">★ {{target.avgRating || '—'}} · {{target.ratingCount}} 人评分</view>
         </view>
       </view>
 
-      <view class="label">给他打分 <text class="my-score" wx:if="{{target.myScore}}">{{target.myScore}} 分</text></view>
-      <view class="stars">
+      <block wx:if="{{!isSelf}}">
+      <view class="u-marker-title section-title">给他打分 <text class="my-score u-num" wx:if="{{target.myScore}}">{{target.myScore}} 分</text></view>
+      <view class="stars" aria-label="星级评分，可点星星左右半边或下方微调按钮">
         <view class="star-slot" wx:for="{{starSlots}}" wx:key="*this">
-          <view class="star-bg">☆</view>
-          <view class="star-fg" style="width:{{target.myScore >= item ? '100%' : (target.myScore >= item - 0.5 ? '50%' : '0%')}}">★★</view>
-          <view class="half left" wx:if="{{item > 1}}" data-score="{{item - 0.5}}" bindtap="onRate"></view>
-          <view class="half right" data-score="{{item}}" bindtap="onRate"></view>
+          <view class="star-ink" aria-hidden="true">
+            <view class="star-bg">★</view>
+            <view class="star-fg" style="width:{{target.myScore >= item ? '100%' : (target.myScore >= item - 0.5 ? '50%' : '0%')}}">★</view>
+          </view>
+          <view class="half left" wx:if="{{item > 1}}" data-score="{{item - 0.5}}" bindtap="onRate"
+                aria-role="button" aria-label="评 {{item - 0.5}} 星"></view>
+          <view class="half right" data-score="{{item}}" bindtap="onRate"
+                aria-role="button" aria-label="评 {{item}} 星"></view>
         </view>
       </view>
-      <view class="hint">点星星左半边为 0.5 分，右半边为整分，最低 1 分</view>
+      <view class="stepper" aria-role="group" aria-label="以 0.5 分微调">
+        <view class="u-btn u-btn-ghost step" data-delta="-0.5" bindtap="onStep"
+              hover-class="u-tap-hover" aria-role="button" aria-label="降低 0.5 分">−0.5</view>
+        <view class="step-val u-num">{{target.myScore ? target.myScore + ' 分' : '未评分'}}</view>
+        <view class="u-btn u-btn-ghost step" data-delta="0.5" bindtap="onStep"
+              hover-class="u-tap-hover" aria-role="button" aria-label="提高 0.5 分">+0.5</view>
+      </view>
+      <view class="u-hint">评分范围 1–5 星，每档 0.5 分；不能给自己评分</view>
 
-      <view class="label">标签（点击加权重，再点取消）</view>
+      <view class="u-marker-title section-title">标签（点击加权重，再点取消）</view>
       <view class="tags" wx:if="{{target.tags.length}}">
-        <text class="tag {{item.votedByMe?'mine':''}}" wx:for="{{target.tags}}" wx:key="_id"
-              data-id="{{item._id}}" bindtap="onVoteTag">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
+        <view class="tag vote {{item.votedByMe?'mine':''}}" wx:for="{{target.tags}}" wx:key="_id"
+              data-id="{{item._id}}" bindtap="onVoteTag" hover-class="u-tap-hover" aria-role="button"
+              aria-selected="{{item.votedByMe}}" aria-label="{{item.text}}，{{item.count}} 票{{item.votedByMe ? '，我已投票' : ''}}">
+          {{item.text}}{{item.count > 0 ? '+' + item.count : ''}}
+        </view>
       </view>
-      <view class="hint" wx:else>还没有标签</view>
+      <view class="u-hint" wx:else>还没有标签，可以在下方新增</view>
       <view class="addtag">
-        <input class="input" type="text" maxlength="10" placeholder="新增短标签，如 神射手" value="{{newTag}}" bindinput="onTagInput"/>
-        <button class="mini" bindtap="onAddTag">添加</button>
+        <input class="input" type="text" maxlength="10" placeholder="新增短标签，如 神射手" value="{{newTag}}"
+               bindinput="onTagInput" aria-label="新增短标签，最多 10 字"/>
+        <button class="u-btn u-btn-primary addbtn" bindtap="onAddTag">添加</button>
       </view>
+      </block>
+      <view class="u-note" wx:else>这是你的球友档案，星级与标签来自其他球友；不能给自己评分。</view>
     </view>
 
-    <view class="card" wx:if="{{target}}">
+    <view class="u-card" wx:if="{{target}}">
       <view class="label">全部评分 ({{target.ratings.length}})</view>
-      <view class="hint" wx:if="{{!target.ratings.length}}">暂无评分</view>
+      <view class="u-empty" wx:if="{{!target.ratings.length}}">暂无评分</view>
       <view class="line" wx:for="{{target.ratings}}" wx:key="fromId">
         <view class="nm">{{item.fromName}}</view>
-        <view class="val">★ {{item.score}}</view>
+        <view class="val u-num">★ {{item.score}}</view>
       </view>
     </view>
 
-    <view class="card" wx:if="{{target}}">
+    <view class="u-card" wx:if="{{target}}">
       <view class="label">全部标签 ({{target.tags.length}})</view>
-      <view class="hint" wx:if="{{!target.tags.length}}">暂无标签</view>
+      <view class="u-empty" wx:if="{{!target.tags.length}}">暂无标签</view>
       <view class="line" wx:for="{{target.tags}}" wx:key="_id">
         <view class="nm">{{item.text}}{{item.count > 0 ? ' +' + item.count : ''}}</view>
         <view class="voters">{{item.voters.length ? item.voters.join('、') : '暂无投票'}}</view>

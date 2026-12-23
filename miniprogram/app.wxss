@@ -1,5 +1,243 @@
+/* themvpis · T 球衣号码贴纸（配色优化版）—— 无描边、低圆角、贴纸抬升、动作/选中分离 */
 page {
-  background: #f1f5f9;
-  color: #0f172a;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* 贴纸墙与纸面 */
+  --outer: #eef1f5;
+  --board: #f8f9fb;
+  --paper: #ffffff;
+  --paper-soft: #f1f4f8;
+  --accent-cool: #eaf3ff;
+  --court: #c7d1dc;
+  --line: #c6d0dc;
+
+  /* 笔墨 */
+  --ink: #1b2733;
+  --ink-2: #5b6b76;
+
+  /* 选中态：亮柠檬黄 + 墨字 12.21:1 */
+  --selected: #ffe14d;
+  --selected-ink: #1a232c;
+  --selected-soft: #fff8d6;
+
+  /* 主行动：球衣橙 + 墨字 6.11:1；轻动作：浅桃底 + 橙字 4.78:1 */
+  --marker: #ff7a29;
+  --marker-ink: #c2410c;
+  --marker-action: #fff4ec;
+  --marker-soft: #fff6f0;
+  --on-marker: #1a232c;
+
+  /* 队伍笔色 */
+  --team-a: #ff7a29;
+  --team-b: #2f6fed;
+  --team-c: #198754;
+  --team-d: #7d4de8;
+  --team-a-ink: #1a232c;
+  --team-b-ink: #ffffff;
+  --team-c-ink: #ffffff;
+  --team-d-ink: #ffffff;
+  --team-a-soft: #fff4ec;
+  --team-b-soft: #eaf3ff;
+  --team-c-soft: #e6f6ee;
+  --team-d-soft: #f2ecff;
+
+  /* 状态色 */
+  --red-pen: #c42419;
+  --red-soft: #fff1ef;
+  --gold: #b45309;
+  --gold-ink: #78350f;
+  --gold-surface: #fef3c7;
+  --on-color: #ffffff;
+
+  /* 间距、圆角与触控底线 */
+  --s1: 8rpx;
+  --s2: 16rpx;
+  --s3: 24rpx;
+  --s4: 32rpx;
+  --s5: 48rpx;
+  --radius-card: 16rpx;
+  --radius-ctl: 8rpx;
+  --radius-sm: 6rpx;
+  --radius-magnet: 999rpx;
+  --tap: 88rpx;
+  --tap-lg: 96rpx;
+
+  /* 字号阶梯 */
+  --fs-sm: 24rpx;
+  --fs-body: 28rpx;
+  --fs-lg: 32rpx;
+  --fs-title: 36rpx;
+  --fs-num: 44rpx;
+
+  background: var(--outer);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+view, text, button, input {
+  box-sizing: border-box;
+}
+
+/* 球场线稿固定在底层，普通页面内容位于其上；固定悬浮层不受影响 */
+.page > view:not(.fab):not(.modal-root):not(.bar):not(.sheet-root),
+.page > block,
+.page > button,
+.page > picker {
+  position: relative;
+  z-index: 1;
+}
+
+.u-tap-hover { opacity: .72;
+  transform: translateY(-2rpx);
+}
+
+.u-card {
+  background: var(--paper);
+  border-radius: var(--radius-card);
+  padding: var(--s3);
+  margin-bottom: var(--s2);
+  box-shadow: 0 6rpx 18rpx rgba(27, 39, 51, .07);
+}
+
+.u-sec {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--ink);
+  margin: var(--s4) 0 var(--s2);
+}
+
+.u-marker-title {
+  display: inline-block;
+  font-size: var(--fs-title);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--ink);
+  border-bottom: 8rpx solid var(--marker);
+  padding-bottom: 6rpx;
+}
+
+.u-hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.u-note {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: var(--accent-cool);
+  border-radius: var(--radius-ctl);
+  padding: 14rpx 20rpx;
+  line-height: 1.5;
+}
+
+.u-err {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  background: var(--red-soft);
+  color: var(--red-pen);
+  border-radius: var(--radius-ctl);
+  padding: 20rpx var(--s3);
+  margin-bottom: var(--s2);
+  font-size: var(--fs-sm);
+}
+
+.u-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.u-empty {
+  background: var(--paper-soft);
+  border-radius: var(--radius-ctl);
+  padding: var(--s4) var(--s3);
+  text-align: center;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.u-btn {
+  margin: 0;
+  min-height: var(--tap-lg);
+  line-height: var(--tap-lg);
+  padding: 0 var(--s3);
+  border-radius: var(--radius-ctl);
+  border: none;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  text-align: center;
+  transition: opacity .12s ease, transform .12s ease;
+}
+
+.u-btn::after { border: none; }
+
+.u-btn-primary { background: var(--marker); color: var(--on-marker); }
+.u-btn-ink { background: var(--ink); color: var(--on-color); }
+.u-btn-danger { background: var(--red-pen); color: var(--on-color); }
+.u-btn-ghost {
+  background: var(--paper-soft);
+  color: var(--ink);
+  border: none;
+}
+
+/* 球衣号码徽章：T 的识别符号 */
+.u-jersey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: var(--marker);
+  color: var(--on-marker);
+  font-size: 40rpx;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 6rpx 16rpx rgba(255, 122, 41, .28);
+  flex: none;
+}
+
+.u-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 24rpx;
+  border-radius: var(--radius-ctl);
+  border: none;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  transition: opacity .12s ease;
+}
+
+/* 选中态统一用亮柠檬黄，与橙色主行动区分 */
+.u-chip.on {
+  background: var(--selected);
+  color: var(--selected-ink);
+}
+
+.u-safe-bottom {
+  padding-bottom: var(--s3);
+  padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom));
+}
+
+.u-icon-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  font-size: 44rpx;
+  line-height: 1;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u-tap-hover { opacity: 1; transform: none; }
 }
