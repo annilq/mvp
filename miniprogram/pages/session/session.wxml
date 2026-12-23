@@ -55,10 +55,12 @@
     <block wx:elif="{{item.kind==='self'}}">
       <block wx:if="{{item.isMe}}">
         <button class="mini" wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
-                data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">{{t}}</button>
+                data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">加入 {{t}}</button>
       </block>
-      <button class="mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
-              data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
+      <block wx:elif="{{item.canManageOthers}}">
+        <button class="mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
+                data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
+      </block>
     </block>
   </view>
 

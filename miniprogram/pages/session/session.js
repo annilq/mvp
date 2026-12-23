@@ -55,7 +55,8 @@ Page({
       let pendingView = [];
       if (s.assignMode === 'self') {
         pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), kind: 'self', teams: keys, addTargets, isMe: id === me
+          id, name: nameOf(id, pm), kind: 'self', teams: keys, addTargets,
+          isMe: id === me, canManageOthers: isCreator && id !== me
         }));
       } else if (isCreator) {
         pendingView = pending.map(id => ({
