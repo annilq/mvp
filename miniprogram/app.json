@@ -1,6 +1,8 @@
 {
   "pages": [
-    "pages/index/index"
+    "pages/index/index",
+    "pages/session/session",
+    "pages/match/match"
   ],
   "window": {
     "navigationBarTitleText": "篮球约球",

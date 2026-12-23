@@ -1,0 +1,69 @@
+<view class="page" wx:if="{{session}}">
+  <view class="top">
+    <view class="title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
+    <view class="hint" wx:if="{{session.assignMode==='captain' && isCreator && nextCaptainTeam}}">
+      下一个选为队长归入 {{nextCaptainTeam}} 队，依次进行。移除队长可纠错重选。
+    </view>
+    <view class="hint" wx:if="{{session.assignMode==='captain' && isCreator && allCaptainsSet}}">
+      队长已选满，选满后不能再选。移除一名队长才能重选。
+    </view>
+    <view class="hint" wx:if="{{session.assignMode==='captain' && myCaptainTeam}}">
+      你是 {{myCaptainTeam}} 队队长{{allCaptainsSet?'，当前轮到 '+currentPicker+' 队挑人（A→B→C→D→D→C→B→A）':''}}。
+    </view>
+    <view class="hint" wx:if="{{session.assignMode==='self'}}">队员自己选队，报名即分队。</view>
+    <button class="share" open-type="share">分享到微信群邀请队员</button>
+  </view>
+
+  <view class="err" wx:if="{{error}}">{{error}}</view>
+
+  <view class="not-signed" wx:if="{{notSignedView.length}}">
+    <view class="row">
+      <view class="nm">你还没报名参加本次约球</view>
+      <button class="mini" bindtap="onJoinSession">参加球局</button>
+    </view>
+  </view>
+
+  <view class="team" wx:for="{{teamsView}}" wx:key="key">
+    <view class="team-head">
+      <view class="team-name">{{item.key}} 队 <text class="cnt">{{item.members.length}} 人</text></view>
+      <text class="cap" wx:if="{{item.capName}}">★ 队长 {{item.capName}}</text>
+      <button class="mini" wx:if="{{item.canRemoveCaptain}}" data-team="{{item.key}}" bindtap="onRemoveCaptain">移除队长</button>
+    </view>
+    <view class="dots">
+      <view class="dot" wx:for="{{item.members}}" wx:for-item="m" wx:key="id">
+        {{m.name}}<text wx:if="{{m.isCaptain}}"> ★</text>
+        <text class="x" wx:if="{{m.canLeave || m.canCaptainRemove}}"
+              data-team="{{item.key}}" data-id="{{m.id}}"
+              bindtap="{{m.canLeave ? 'onLeaveTeam' : 'onCaptainRemove'}}"> ×</text>
+      </view>
+    </view>
+    <view class="hint" wx:if="{{!item.members.length}}">暂无队员</view>
+  </view>
+
+  <view class="sec" wx:if="{{pendingView.length}}">待分队名单 ({{pendingView.length}})</view>
+  <view class="row" wx:for="{{pendingView}}" wx:key="id">
+    <view class="nm">{{item.name}}</view>
+    <block wx:if="{{item.kind==='appoint'}}">
+      <button class="mini" wx:if="{{item.canAppoint}}" data-id="{{item.id}}" bindtap="onAppoint">选为队长</button>
+    </block>
+    <block wx:elif="{{item.kind==='pick'}}">
+      <button class="mini" wx:if="{{item.canPick}}" data-id="{{item.id}}" bindtap="onCaptainPick">挑进 {{item.team}} 队</button>
+    </block>
+    <block wx:elif="{{item.kind==='self'}}">
+      <button class="mini" wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
+              data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">{{t}}</button>
+    </block>
+  </view>
+
+  <view class="sec">比赛 ({{matchesView.length}})</view>
+  <view class="row match" wx:for="{{matchesView}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch">
+    <view class="nm">{{item.title}}</view>
+    <view class="sc">{{item.scoreText}}</view>
+    <view class="win" wx:if="{{item.winnerText}}">{{item.winnerText}}</view>
+  </view>
+
+  <view class="bottom" wx:if="{{isCreator}}">
+    <button class="cta" wx:if="{{canGenerate}}" bindtap="onGenerate">一键生成交叉对阵</button>
+    <button class="cta ghost" bindtap="onAddManual">手动加一场</button>
+  </view>
+</view>
