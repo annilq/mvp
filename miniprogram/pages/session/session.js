@@ -29,11 +29,15 @@ Page({
       const s = r.session, pm = r.playerMap || {}, me = this.data.me;
       const isCreator = s.creatorOpenid === getApp().globalData.openid;
       const keys = Object.keys(s.teams);
+      const size = Number(s.teamSize) || 4;
       const myCaptainTeam = keys.find(t => s.captains[t] === me) || '';
       const nextCaptainTeam = keys.find(t => !s.captains[t]) || '';
       const allCaptainsSet = !nextCaptainTeam;
       const assigned = keys.reduce((a, t) => a.concat(s.teams[t]), []);
       const pending = s.signed.filter(id => assigned.indexOf(id) < 0);
+      const picker = r.currentPicker || '';
+      const addTargets = keys.filter(t => s.teams[t].length < size &&
+        (s.assignMode === 'self' || (s.captains[t] && t === picker)));
 
       const teamsView = keys.map(t => ({
         key: t,
@@ -49,11 +53,11 @@ Page({
       let pendingView = [];
       if (s.assignMode === 'self') {
         pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), kind: 'self', teams: keys, isMe: id === me
+          id, name: nameOf(id, pm), kind: 'self', teams: keys, addTargets, isMe: id === me
         }));
       } else if (isCreator) {
         pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), kind: 'appoint', canAppoint: !!nextCaptainTeam
+          id, name: nameOf(id, pm), kind: 'appoint', canAppoint: !!nextCaptainTeam, addTargets
         }));
       } else if (myCaptainTeam) {
         pendingView = allCaptainsSet ? pending.map(id => ({
@@ -77,8 +81,8 @@ Page({
       this.setData({
         session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
         isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
-        currentPicker: r.currentPicker || '',
-        canGenerate: isCreator && pending.length === 0 && keys.length >= 2,
+        currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
+        canGenerate: isCreator && keys.length >= 2,
         error: ''
       });
     }).catch(e => this.setData({ error: e.message }));
@@ -95,6 +99,12 @@ Page({
   onJoinTeam(e) { this.run('joinTeam', { team: e.currentTarget.dataset.team }); },
   onLeaveTeam(e) { this.run('leaveTeam', { team: e.currentTarget.dataset.team }); },
   onAppoint(e) { this.run('appointCaptain', { playerId: e.currentTarget.dataset.id }); },
+  onCreateTeamsByCount() { this.run('createTeamsByCount'); },
+  onCreateTeam() { this.run('createTeam'); },
+  onAddMember(e) {
+    const d = e.currentTarget.dataset;
+    this.run('addTeamMember', { playerId: d.id, team: d.team });
+  },
   onRemoveCaptain(e) { this.run('removeCaptain', { team: e.currentTarget.dataset.team }); },
   onCaptainPick(e) { this.run('captainPick', { playerId: e.currentTarget.dataset.id }); },
   onCaptainRemove(e) { this.run('captainRemove', { playerId: e.currentTarget.dataset.id }); },

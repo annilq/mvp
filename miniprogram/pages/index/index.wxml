@@ -13,8 +13,9 @@
       <view class="mode {{assignMode==='captain'?'on':''}}" data-mode="captain" bindtap="onMode">队长选人</view>
     </view>
     <view class="modes">
-      <view class="mode {{teamCount===4?'on':''}}" data-count="4" bindtap="onCount">4 支队</view>
-      <view class="mode {{teamCount===2?'on':''}}" data-count="2" bindtap="onCount">2 支队</view>
+      <view class="mode {{teamSize===3?'on':''}}" data-size="3" bindtap="onSize">每队 3 人</view>
+      <view class="mode {{teamSize===4?'on':''}}" data-size="4" bindtap="onSize">每队 4 人</view>
+      <view class="mode {{teamSize===5?'on':''}}" data-size="5" bindtap="onSize">每队 5 人</view>
     </view>
     <button class="cta" bindtap="onCreate">创建球局</button>
   </view>

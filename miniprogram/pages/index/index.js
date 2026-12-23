@@ -2,7 +2,7 @@ const api = require('../../utils/api');
 
 Page({
   data: {
-    openid: '', error: '', assignMode: 'captain', teamCount: 4, sessions: []
+    openid: '', error: '', assignMode: 'captain', teamSize: 4, sessions: []
   },
 
   onLoad() { this.login(); },
@@ -31,11 +31,11 @@ Page({
   },
 
   onMode(e) { this.setData({ assignMode: e.currentTarget.dataset.mode }); },
-  onCount(e) { this.setData({ teamCount: Number(e.currentTarget.dataset.count) }); },
+  onSize(e) { this.setData({ teamSize: Number(e.currentTarget.dataset.size) }); },
 
   onCreate() {
     wx.showLoading({ title: '创建中' });
-    api.call('createSession', { assignMode: this.data.assignMode, teamCount: this.data.teamCount })
+    api.call('createSession', { assignMode: this.data.assignMode, teamSize: this.data.teamSize })
       .then(r => {
         wx.hideLoading();
         wx.navigateTo({ url: '/pages/session/session?id=' + r.session._id });

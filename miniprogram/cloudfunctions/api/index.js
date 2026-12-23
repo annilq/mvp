@@ -40,6 +40,16 @@ async function getMatch(id) {
 
 function teamKeys(session) { return Object.keys(session.teams); }
 
+function teamSize(session) { return Number(session.teamSize) || 4; }
+
+function nextTeamKey(session) {
+  for (let i = 0; i < 26; i++) {
+    const key = String.fromCharCode(65 + i);
+    if (!session.teams[key]) return key;
+  }
+  fail('TOO_MANY_TEAMS');
+}
+
 function assignedIds(session) {
   return teamKeys(session).reduce((all, t) => all.concat(session.teams[t]), []);
 }
@@ -54,17 +64,19 @@ function captainTeam(session, playerId) {
   return teamKeys(session).find(t => session.captains[t] === playerId) || null;
 }
 
-function pickOrder(session) {
-  const keys = teamKeys(session);
+function pickOrder(keys) {
   return keys.concat(keys.slice().reverse());
 }
 
 function currentPicker(session) {
   const keys = teamKeys(session);
   if (keys.some(t => !session.captains[t])) return '';
-  const picked = keys.reduce((n, t) =>
-    n + Math.max(0, session.teams[t].length - (session.captains[t] ? 1 : 0)), 0);
-  const order = pickOrder(session);
+  const size = teamSize(session);
+  const active = keys.filter(t => session.teams[t].length < size);
+  if (!active.length) return '';
+  const picked = active.reduce((n, t) =>
+    n + Math.max(0, session.teams[t].length - 1), 0);
+  const order = pickOrder(active);
   return order[picked % order.length];
 }
 
@@ -89,21 +101,21 @@ async function loadSessionPayload(session) {
     found.data.forEach(p => { playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' }; });
   }
   const sorted = list.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
-  return { session, matches: sorted, playerMap, currentPicker: currentPicker(session) };
+  return {
+    session, matches: sorted, playerMap,
+    currentPicker: currentPicker(session),
+    suggestedTeamCount: Math.floor(pendingIds(session).length / teamSize(session))
+  };
 }
 
 async function handle(action, data, openid) {
   if (action === 'createSession') {
     const me = await requirePlayer(openid);
     const assignMode = data.assignMode === 'captain' ? 'captain' : 'self';
-    const teamCount = Math.min(4, Math.max(2, Number(data.teamCount) || 4));
-    const letters = ['A', 'B', 'C', 'D'].slice(0, teamCount);
-    const teams = {}, captains = {};
-    letters.forEach(t => { teams[t] = []; captains[t] = null; });
+    const size = Math.min(6, Math.max(2, Number(data.teamSize) || 4));
     const signed = [me._id];
-    if (assignMode === 'self') teams.A.push(me._id);
     const added = await sessions.add({
-      data: { creatorOpenid: openid, assignMode, teams, captains, signed,
+      data: { creatorOpenid: openid, assignMode, teamSize: size, teams: {}, captains: {}, signed,
               matchIds: [], createdAt: new Date() }
     });
     const session = await getSession(added._id);
@@ -138,6 +150,7 @@ async function handle(action, data, openid) {
     if (session.assignMode !== 'self') fail('CAPTAIN_MODE_NO_SELF_JOIN');
     const t = data.team;
     if (!session.teams[t]) fail('BAD_TEAM');
+    if (session.teams[t].length >= teamSize(session) && session.teams[t].indexOf(me._id) < 0) fail('TEAM_FULL');
     teamKeys(session).forEach(k => {
       session.teams[k] = session.teams[k].filter(id => id !== me._id);
     });
@@ -195,6 +208,7 @@ async function handle(action, data, openid) {
     const id = data.playerId;
     if (action === 'captainPick') {
       if (session.signed.indexOf(id) < 0 || assignedIds(session).indexOf(id) >= 0) fail('NOT_IN_PENDING');
+      if (session.teams[myTeam].length >= teamSize(session)) fail('TEAM_FULL');
       session.teams[myTeam].push(id);
     } else {
       if (id === me._id) fail('CANNOT_REMOVE_CAPTAIN');
@@ -204,22 +218,57 @@ async function handle(action, data, openid) {
     return await loadSessionPayload(await getSession(session._id));
   }
 
+  if (action === 'createTeamsByCount' || action === 'createTeam' || action === 'addTeamMember') {
+    const session = await getSession(data.sessionId);
+    if (!isCreator(session, openid)) fail('NOT_CREATOR');
+    const size = teamSize(session);
+
+    if (action === 'createTeam') {
+      const key = nextTeamKey(session);
+      session.teams[key] = [];
+      session.captains[key] = null;
+    } else if (action === 'createTeamsByCount') {
+      const pending = pendingIds(session);
+      const count = Math.floor(pending.length / size);
+      if (count < 1) fail('NOT_ENOUGH_PLAYERS');
+      for (let i = 0; i < count; i++) {
+        const key = nextTeamKey(session);
+        const group = pending.slice(i * size, (i + 1) * size);
+        session.teams[key] = group;
+        session.captains[key] = session.assignMode === 'captain' ? group[0] : null;
+      }
+    } else if (action === 'addTeamMember') {
+      const t = data.team, id = data.playerId;
+      if (!session.teams[t]) fail('BAD_TEAM');
+      if (session.teams[t].length >= size) fail('TEAM_FULL');
+      if (session.signed.indexOf(id) < 0 || assignedIds(session).indexOf(id) >= 0) fail('NOT_IN_PENDING');
+      if (session.assignMode === 'captain' && t !== currentPicker(session)) fail('NOT_YOUR_TURN');
+      session.teams[t].push(id);
+    }
+    await sessions.doc(session._id).update({ data: { teams: session.teams, captains: session.captains } });
+    return await loadSessionPayload(await getSession(session._id));
+  }
+
   if (action === 'generateMatches' || action === 'addManualMatch') {
     const session = await getSession(data.sessionId);
     if (!isCreator(session, openid)) fail('NOT_CREATOR');
     let created = [];
     if (action === 'generateMatches') {
-      if (pendingIds(session).length) fail('PENDING_PLAYERS');
       const keys = teamKeys(session);
-      if (session.matchIds && session.matchIds.length) {
-        await matches.where({ _id: db.command.in(session.matchIds) }).remove();
+      const oldIds = session.matchIds || [];
+      let finishedIds = [];
+      if (oldIds.length) {
+        const old = (await matches.where({ _id: db.command.in(oldIds) }).get()).data;
+        finishedIds = old.filter(m => m.ended).map(m => m._id);
+        const unfinished = old.filter(m => !m.ended).map(m => m._id);
+        if (unfinished.length) await matches.where({ _id: db.command.in(unfinished) }).remove();
       }
       for (let i = 0; i < keys.length; i++) {
         for (let j = i + 1; j < keys.length; j++) {
           created.push((await matches.add({ data: makeMatch(session, keys[i], keys[j]) }))._id);
         }
       }
-      await sessions.doc(session._id).update({ data: { matchIds: created } });
+      await sessions.doc(session._id).update({ data: { matchIds: finishedIds.concat(created) } });
     } else {
       const a = data.a, b = data.b;
       if (!session.teams[a] || !session.teams[b] || a === b) fail('BAD_TEAM');

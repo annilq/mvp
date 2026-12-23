@@ -11,6 +11,7 @@
       你是 {{myCaptainTeam}} 队队长{{allCaptainsSet?'，当前轮到 '+currentPicker+' 队挑人（A→B→C→D→D→C→B→A）':''}}。
     </view>
     <view class="hint" wx:if="{{session.assignMode==='self'}}">队员自己选队，报名即分队。</view>
+    <view class="hint">每队 {{teamSize}} 人 · 已报名 {{session.signed.length}} 人 · 待选 {{pendingView.length}} 人 · 建议再建 {{suggestedTeamCount}} 队</view>
     <button class="share" open-type="share">分享到微信群邀请队员</button>
   </view>
 
@@ -45,13 +46,19 @@
     <view class="nm">{{item.name}}</view>
     <block wx:if="{{item.kind==='appoint'}}">
       <button class="mini" wx:if="{{item.canAppoint}}" data-id="{{item.id}}" bindtap="onAppoint">选为队长</button>
+      <button class="mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
+              data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
     </block>
     <block wx:elif="{{item.kind==='pick'}}">
       <button class="mini" wx:if="{{item.canPick}}" data-id="{{item.id}}" bindtap="onCaptainPick">挑进 {{item.team}} 队</button>
     </block>
     <block wx:elif="{{item.kind==='self'}}">
-      <button class="mini" wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
-              data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">{{t}}</button>
+      <block wx:if="{{item.isMe}}">
+        <button class="mini" wx:for="{{item.teams}}" wx:for-item="t" wx:key="*this"
+                data-team="{{t}}" data-id="{{item.id}}" bindtap="onJoinTeam">{{t}}</button>
+      </block>
+      <button class="mini" wx:for="{{item.addTargets}}" wx:for-item="t" wx:key="*this"
+              data-id="{{item.id}}" data-team="{{t}}" bindtap="onAddMember">加进 {{t}}</button>
     </block>
   </view>
 
@@ -63,6 +70,8 @@
   </view>
 
   <view class="bottom" wx:if="{{isCreator}}">
+    <button class="cta" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
+    <button class="cta ghost" bindtap="onCreateTeam">创建队伍</button>
     <button class="cta" wx:if="{{canGenerate}}" bindtap="onGenerate">一键生成交叉对阵</button>
     <button class="cta ghost" bindtap="onAddManual">手动加一场</button>
   </view>
