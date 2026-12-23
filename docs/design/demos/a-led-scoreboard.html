@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC",-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;background:#DCE1E6}
+.board{width:940px;padding:26px 30px 22px;background:#DCE1E6}
+.head{display:flex;align-items:baseline;gap:14px;margin-bottom:4px}
+.kicker{font:700 12px ui-monospace,SFMono-Regular,monospace;letter-spacing:.16em;color:#B45309}
+h1{font-size:24px;color:#0B1220;letter-spacing:-.02em}
+.sub{font-size:12px;color:#475569;margin-bottom:18px}
+.stage{display:flex;gap:34px}
+.phone{width:390px;height:844px;flex:none;background:#0B1220;border-radius:42px;border:9px solid #0A0F1A;box-shadow:0 18px 44px rgba(11,18,32,.28);overflow:hidden;position:relative;color:#F8FAFC}
+.screen{height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.status{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600;color:#E2E8F0;flex:none}
+.nav{height:42px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;letter-spacing:.02em;flex:none;border-bottom:1px solid #1E2B40}
+.capsule{position:absolute;right:14px;top:5px;width:76px;height:28px;border:1px solid #334155;border-radius:14px;display:flex;align-items:center;justify-content:space-evenly;color:#CBD5E1;font-size:13px}
+.rule{height:5px;background:#FF6A1A;flex:none}
+.body{flex:1;overflow:hidden;padding:16px 18px 0}
+.eyebrow{font:600 11px ui-monospace,SFMono-Regular,monospace;letter-spacing:.14em;color:#94A3B8;text-transform:uppercase}
+.bignum{font-family:ui-monospace,SFMono-Regular,"DIN Alternate",monospace;font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.04em;color:#F8FAFC;text-shadow:0 0 20px rgba(248,250,252,.28)}
+.score-panel{border:1px solid #22314A;background:linear-gradient(180deg,#121E33,#0E1728);padding:18px 18px 16px;margin-top:10px;border-radius:4px;position:relative}
+.score-panel:before{content:"";position:absolute;left:0;top:0;width:3px;height:100%;background:#FF6A1A;box-shadow:0 0 12px #FF6A1A}
+.rate-row{display:flex;align-items:flex-end;justify-content:space-between}
+.rate{font-size:68px;line-height:.95}
+.rate small{font-size:26px;color:#FF6A1A;margin-left:2px}
+.rate-cap{font-size:12px;color:#94A3B8;line-height:1.5;text-align:right}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;border-top:1px solid #22314A;padding-top:12px}
+.metric{border-right:1px solid #22314A;padding:0 10px}
+.metric:last-child{border:0}
+.metric b{display:block;font:700 24px ui-monospace,monospace;color:#F8FAFC}
+.metric span{font-size:11px;color:#94A3B8;letter-spacing:.06em}
+.sec{margin:20px 0 10px;display:flex;align-items:center;justify-content:space-between}
+.sec b{font-size:13px;color:#E2E8F0;letter-spacing:.04em}
+.sec span{font:600 10px ui-monospace,monospace;color:#64748B;letter-spacing:.1em}
+.live-card{border:1px solid #FF6A1A;background:#111C30;border-radius:4px;padding:14px;box-shadow:inset 0 0 26px rgba(255,106,26,.09)}
+.live-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#CBD5E1}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#FF6A1A;box-shadow:0 0 8px #FF6A1A;margin-right:6px}
+.live-score{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.team-a{color:#FF6A1A}.team-b{color:#60A5FA}
+.live-score b{font:800 42px ui-monospace,monospace;letter-spacing:-.04em}
+.live-score em{font-style:normal;color:#475569;font:700 22px ui-monospace,monospace}
+.stamp{display:inline-block;border:1px solid #F5B82E;color:#F5B82E;font:700 10px ui-monospace,monospace;padding:3px 7px;letter-spacing:.08em;border-radius:2px}
+.list-row{display:flex;align-items:center;justify-content:space-between;border:1px solid #1E2B40;background:#0E1728;padding:12px 14px;margin-top:8px;border-radius:3px}
+.list-row .t{font-size:13px;color:#E2E8F0}
+.list-row .s{font:700 15px ui-monospace,monospace;color:#94A3B8}
+.list-row.final{border-color:#2A364C}
+.tabbar{height:78px;flex:none;border-top:1px solid #1E2B40;background:#0D1626;display:flex;padding-bottom:16px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;color:#64748B}
+.tab.on{color:#FF6A1A}
+.tab i{width:18px;height:18px;display:block;border:1.5px solid currentColor;border-radius:3px}
+.tab.on i{background:#FF6A1A;box-shadow:0 0 10px rgba(255,106,26,.55)}
+/* match screen */
+.vs-wrap{display:grid;grid-template-columns:1fr 34px 1fr;background:#121E33;border:1px solid #22314A;padding:16px 14px;margin-top:12px;border-radius:4px}
+.vs-team{text-align:center}
+.vs-team .lab{font-size:12px;font-weight:700;letter-spacing:.08em}
+.vs-team .val{font:800 58px ui-monospace,monospace;line-height:1.1;letter-spacing:-.05em}
+.vs-team.a .lab,.vs-team.a .val{color:#FF6A1A;text-shadow:0 0 18px rgba(255,106,26,.5)}
+.vs-team.b .lab,.vs-team.b .val{color:#60A5FA;text-shadow:0 0 18px rgba(96,165,250,.45)}
+.vs-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#64748B;font:700 20px ui-monospace,monospace}
+.vs-mid small{font:600 9px ui-monospace,monospace;color:#F5B82E;border:1px solid #F5B82E;padding:2px 4px;letter-spacing:.06em}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.key{height:46px;border:1px solid #2B3B56;background:#132035;border-radius:3px;display:flex;align-items:center;justify-content:center;font:700 15px ui-monospace,monospace;color:#CBD5E1}
+.key.primary{border-color:#FF6A1A;background:#FF6A1A;color:#0B1220;box-shadow:0 0 14px rgba(255,106,26,.35)}
+.key.danger{border-color:#DC2626;color:#F87171}
+.roster-head{font:600 10px ui-monospace,monospace;letter-spacing:.14em;color:#64748B;margin:16px 0 8px;display:flex;justify-content:space-between}
+.prow{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #1E2B40;background:#0E1728;margin-bottom:6px;border-radius:3px;min-height:52px}
+.prow.active{border-color:#FF6A1A;background:#162238;box-shadow:inset 3px 0 0 #FF6A1A}
+.tag{font:700 10px ui-monospace,monospace;padding:2px 6px;border-radius:2px}
+.tag.a{background:rgba(255,106,26,.16);color:#FF8A4C}.tag.b{background:rgba(96,165,250,.16);color:#93C5FD}
+.pname{flex:1;font-size:14px;color:#E2E8F0}
+.ppts{font:800 20px ui-monospace,monospace;color:#F8FAFC;min-width:34px;text-align:right}
+.pfoul{font:600 11px ui-monospace,monospace;color:#94A3B8;min-width:32px;text-align:right}
+.prow.out{opacity:.55}
+.prow.out .pname{text-decoration:line-through}
+.bottom-bar{height:82px;flex:none;border-top:1px solid #1E2B40;background:#0D1626;padding:12px 18px 20px}
+.end-btn{width:100%;height:46px;border:1px solid #DC2626;color:#F87171;background:transparent;border-radius:3px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;letter-spacing:.06em}
+.foot{margin-top:14px;display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#64748B}
+</style></head><body><div class="board">
+<div class="head"><span class="kicker">DIRECTION A · ASSIGNED</span><h1>夜间球场 LED 记分牌</h1></div>
+<div class="sub">哑光深蓝黑场域 · 队色灯带 · 等宽发光数字 · 单手记分优先（示意数据）</div>
+<div class="stage">
+<div class="phone"><div class="screen"><div class="rule"></div>
+<div class="status"><span>20:30</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">首页<span class="capsule">··· │ ◉</span></div>
+<div class="body">
+<div class="eyebrow">THEMVPIS / 2026 赛季 / 阿哲</div>
+<div class="score-panel"><div class="rate-row"><div class="bignum rate">62.5<small>%</small></div><div class="rate-cap">赛季胜率<br>24 场 · 15 胜</div></div>
+<div class="metrics"><div class="metric"><b>186</b><span>总得分</span></div><div class="metric"><b>11</b><span>总犯规</span></div><div class="metric"><b>07</b><span>球局数</span></div></div></div>
+<div class="sec"><b>进行中的球局</b><span>LIVE · 1</span></div>
+<div class="live-card"><div class="live-top"><span><i class="dot"></i>周三晚场 · 队长选人</span><span>A/B/C/D 队</span></div>
+<div class="live-score"><span class="team-a bignum" style="font-size:40px">21</span><em>:</em><span class="team-b bignum" style="font-size:40px">18</span></div>
+<div class="live-top" style="margin-top:8px"><span>第 4 场 · A 队 vs B 队</span><span class="stamp">LIVE</span></div></div>
+<div class="sec"><b>近期球局</b><span>SEASON LOG</span></div>
+<div class="list-row final"><div><div class="t">周日午场 · 自选队伍</div><div style="font:10px ui-monospace,monospace;color:#64748B;margin-top:3px">4 队 · 6 场</div></div><div class="s">21 : 17</div></div>
+<div class="list-row final"><div><div class="t">上周五夜场 · 队长选人</div><div style="font:10px ui-monospace,monospace;color:#64748B;margin-top:3px">4 队 · 6 场</div></div><div class="s">18 : 20</div></div>
+</div>
+<div class="tabbar"><div class="tab on"><i></i>首页</div><div class="tab"><i></i>球局</div><div class="tab"><i></i>球友榜</div><div class="tab"><i></i>我的</div></div>
+</div></div>
+<div class="phone"><div class="screen"><div class="rule"></div>
+<div class="status"><span>20:30</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">A 队 vs B 队<span class="capsule">··· │ ◉</span></div>
+<div class="body">
+<div class="vs-wrap"><div class="vs-team a"><div class="lab">A 队</div><div class="val">21</div></div><div class="vs-mid"><span>:</span><small>第4场</small></div><div class="vs-team b"><div class="lab">B 队</div><div class="val">18</div></div></div>
+<div class="keys"><div class="key primary">+1</div><div class="key">+2</div><div class="key">+3</div><div class="key danger">犯规</div></div>
+<div class="roster-head"><span>参与记录 · 整行点按记分</span><span>A 4 / B 4</span></div>
+<div class="prow active"><span class="tag a">A</span><span class="pname">阿哲 ★</span><span class="ppts">08</span><span class="pfoul">2犯</span></div>
+<div class="prow"><span class="tag a">A</span><span class="pname">小陈</span><span class="ppts">05</span><span class="pfoul">1犯</span></div>
+<div class="prow"><span class="tag b">B</span><span class="pname">老周 ★</span><span class="ppts">09</span><span class="pfoul">1犯</span></div>
+<div class="prow"><span class="tag b">B</span><span class="pname">小林</span><span class="ppts">06</span><span class="pfoul">3犯</span></div>
+<div class="prow out"><span class="tag a">A</span><span class="pname">大壮（退出）</span><span class="ppts">08</span><span class="pfoul">0犯</span></div>
+</div>
+<div class="bottom-bar"><div class="end-btn">结束比赛 · FINAL</div></div>
+</div></div>
+</div>
+<div class="foot"><span>示意数据 · 非真实战绩 / 真实规则：退出保留得分、手动结束无目标分</span><span>themvpis · style A</span></div>
+</div></body></html>

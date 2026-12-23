@@ -16,6 +16,7 @@
   </view>
 
   <view class="err" wx:if="{{error}}">{{error}}</view>
+  <view class="hint" wx:if="{{error}}">点左上角返回首页重新进入</view>
 
   <view class="not-signed" wx:if="{{notSignedView.length}}">
     <view class="row">

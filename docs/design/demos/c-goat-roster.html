@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;background:#DCE1E6}
+.board{width:940px;padding:26px 30px 22px;background:#DCE1E6}
+.head{display:flex;align-items:baseline;gap:14px;margin-bottom:4px}
+.kicker{font:700 12px ui-monospace,monospace;letter-spacing:.16em;color:#C27803}
+h1{font-size:24px;color:#101A2E;letter-spacing:-.02em}
+.sub{font-size:12px;color:#475569;margin-bottom:18px}
+.stage{display:flex;gap:34px}
+.phone{width:390px;height:844px;flex:none;background:#101A2E;border-radius:42px;border:9px solid #0A1120;box-shadow:0 18px 44px rgba(16,26,46,.3);overflow:hidden;position:relative;color:#fff}
+.screen{height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden;background:#101A2E}
+.status{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600;flex:none;color:#E2E8F0}
+.nav{height:42px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;letter-spacing:.02em;flex:none;border-bottom:1px solid #243452}
+.capsule{position:absolute;right:14px;top:5px;width:76px;height:28px;border:1px solid #35496D;border-radius:14px;display:flex;align-items:center;justify-content:space-evenly;color:#93A6C4;font-size:13px}
+.jersey-ribbon{height:118px;background:#F26522;flex:none;position:relative;overflow:hidden;padding:16px 20px;display:flex;align-items:center;gap:14px}
+.jersey-ribbon:after{content:"";position:absolute;right:-30px;bottom:-60px;width:190px;height:190px;border:2px dashed rgba(255,255,255,.28);border-radius:50%}
+.goat{width:72px;height:72px;border-radius:16px;border:2px solid rgba(255,255,255,.7);object-fit:cover;position:relative;z-index:1}
+.ribbon-txt{position:relative;z-index:1}
+.ribbon-txt .k{font:700 10px ui-monospace,monospace;letter-spacing:.16em;color:rgba(255,255,255,.85)}
+.ribbon-txt .t{font-size:26px;font-weight:900;letter-spacing:-.03em;margin-top:2px}
+.ribbon-txt .s{font-size:11px;color:rgba(255,255,255,.9);margin-top:3px}
+.body{flex:1;overflow:hidden;padding:16px 18px 0;position:relative}
+.sparkle{position:absolute;color:#F5B82E;font-size:12px;opacity:.85}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.sec b{font-size:13px;font-weight:800;letter-spacing:.04em}
+.sec span{font:600 10px ui-monospace,monospace;color:#8FA3C2;letter-spacing:.1em}
+.cards{display:flex;flex-direction:column;gap:9px}
+.player-card{display:flex;align-items:center;gap:12px;border:1.5px solid #2B3D5E;background:#16233D;border-radius:16px;padding:11px 12px;min-height:78px}
+.player-card.hero{background:#F26522;border-color:#FF8A4C;box-shadow:0 6px 20px rgba(242,101,34,.28)}
+.jnum{font:900 30px "DIN Alternate",ui-monospace,monospace;width:48px;text-align:center;color:#F5B82E;letter-spacing:-.04em}
+.player-card.hero .jnum{color:#101A2E}
+.pinfo{flex:1;min-width:0}
+.pname{font-size:16px;font-weight:800}
+.pmeta{font-size:11px;color:#9FB2D0;margin-top:3px}
+.player-card.hero .pmeta{color:rgba(255,255,255,.88)}
+.stars{font-size:13px;color:#F5B82E;letter-spacing:1px;margin-top:4px}
+.player-card.hero .stars{color:#101A2E}
+.ribbons{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.rib{font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:#243452;color:#CBD8EC}
+.player-card.hero .rib{background:#101A2E;color:#F5B82E}
+.tabbar{height:78px;flex:none;border-top:1px solid #243452;background:#0D1629;display:flex;padding-bottom:16px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;color:#7C90B2}
+.tab.on{color:#F26522}
+.tab i{width:18px;height:18px;border:1.5px solid currentColor;border-radius:5px}
+.tab.on i{background:#F26522;box-shadow:0 0 10px rgba(242,101,34,.5)}
+/* right jersey card */
+.jersey-stage{margin:14px 18px 0;height:230px;background:radial-gradient(circle at 50% 30%,#243A60,#101A2E 72%);border:1px solid #2B3D5E;border-radius:18px;position:relative;display:flex;align-items:center;justify-content:center}
+.jersey{width:154px;height:172px;position:relative}
+.jersey svg{width:100%;height:100%;filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
+.jersey .num{position:absolute;left:0;right:0;top:56px;text-align:center;font:900 60px "DIN Alternate",ui-monospace,monospace;color:#101A2E;letter-spacing:-.05em}
+.badge{position:absolute;right:14px;top:14px;border:1px solid #F5B82E;color:#F5B82E;font:800 10px ui-monospace,monospace;padding:4px 8px;letter-spacing:.1em;border-radius:99px}
+.nameplate{margin:14px 18px 0;background:#fff;color:#101A2E;border-radius:99px;padding:10px 18px;display:flex;align-items:center;justify-content:space-between}
+.nameplate b{font-size:18px;font-weight:900}
+.nameplate span{font:700 12px ui-monospace,monospace;color:#B45309}
+.rate-box{margin:14px 18px 0;background:#16233D;border:1px solid #2B3D5E;border-radius:16px;padding:14px}
+.rate-box .lab{font-size:12px;font-weight:700;color:#CBD8EC;margin-bottom:10px}
+.star-row{display:flex;gap:8px}
+.slot{width:52px;height:52px;position:relative;font-size:44px;line-height:52px;color:#35496D}
+.slot .fill{position:absolute;left:0;top:0;overflow:hidden;white-space:nowrap;color:#F5B82E}
+.slot .fill.half{width:26px}
+.slot .fill.full{width:52px}
+.hint{font-size:10px;color:#8FA3C2;margin-top:8px}
+.tag-sec{margin:12px 18px 0}
+.tag-sec .lab{font-size:12px;font-weight:700;color:#CBD8EC;margin-bottom:8px}
+.rib-big{display:inline-block;font-size:12px;font-weight:800;padding:6px 12px;border-radius:99px;background:#243452;color:#CBD8EC;margin:0 6px 6px 0}
+.rib-big.mine{background:#F26522;color:#fff}
+.season-strip{margin:12px 18px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st{background:#16233D;border:1px solid #2B3D5E;border-radius:12px;padding:10px;text-align:center}
+.st b{display:block;font:800 20px ui-monospace,monospace;color:#fff}
+.st span{font-size:10px;color:#8FA3C2}
+.bottom-bar{height:80px;flex:none;border-top:1px solid #243452;background:#0D1629;padding:12px 18px 20px}
+.cta{height:46px;background:#F26522;color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900}
+.foot{margin-top:14px;display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#64748B}
+</style></head><body><div class="board">
+<div class="head"><span class="kicker">DIRECTION C · HONOR ROSTER</span><h1>GOAT 球衣荣誉陈列</h1></div>
+<div class="sub">橙 1 号球衣与星光延展 · 球衣号码作主视觉 · 星级与标签丝带（示意数据）</div>
+<div class="stage">
+<div class="phone"><div class="screen">
+<div class="status"><span>20:30</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">球友榜<span class="capsule">··· │ ◉</span></div>
+<div class="jersey-ribbon"><img class="goat" src="../../../icon.png" alt=""><div class="ribbon-txt"><div class="k">THEMVPIS · 2026 赛季</div><div class="t">群内球友榜</div><div class="s">按星级排名 · 共 18 位球员</div></div></div>
+<div class="body"><span class="sparkle" style="right:26px;top:8px">✦</span><span class="sparkle" style="left:24px;top:190px">✧</span>
+<div class="sec"><b>本周星光</b><span>TOP RATED</span></div>
+<div class="cards">
+<div class="player-card hero"><div class="jnum">01</div><div class="pinfo"><div class="pname">大壮</div><div class="stars">★★★★½ · 4.5（12 人）</div><div class="ribbons"><span class="rib">神射手 +7</span><span class="rib">稳 +4</span></div></div></div>
+<div class="player-card"><div class="jnum">23</div><div class="pinfo"><div class="pname">老周</div><div class="pmeta">★ 4.0 · 11 人评分</div><div class="ribbons"><span class="rib">好队长 +5</span><span class="rib">跑动 +3</span></div></div></div>
+<div class="player-card"><div class="jnum">07</div><div class="pinfo"><div class="pname">阿哲</div><div class="pmeta">★ 4.0 · 10 人评分</div><div class="ribbons"><span class="rib">防守硬 +6</span></div></div></div>
+<div class="player-card"><div class="jnum">11</div><div class="pinfo"><div class="pname">阿飞</div><div class="pmeta">★ 3.5 · 9 人评分</div><div class="ribbons"><span class="rib">三分准 +4</span></div></div></div>
+</div></div>
+<div class="tabbar"><div class="tab"><i></i>首页</div><div class="tab"><i></i>球局</div><div class="tab on"><i></i>球友榜</div><div class="tab"><i></i>我的</div></div>
+</div></div>
+<div class="phone"><div class="screen">
+<div class="status"><span>20:30</span><span>▮▮▮ 5G ▰</span></div>
+<div class="nav">球员档案<span class="capsule">··· │ ◉</span></div>
+<div class="jersey-stage"><div class="badge">GOAT · 01</div><div class="jersey"><svg viewBox="0 0 160 180"><path d="M32 14 L58 8 Q80 26 102 8 L128 14 L156 46 L134 70 L122 56 L122 166 Q80 174 38 166 L38 56 L26 70 L4 46 Z" fill="#F26522" stroke="#F5B82E" stroke-width="3"/><path d="M58 8 Q80 26 102 8" fill="none" stroke="#101A2E" stroke-width="6"/></svg><div class="num">1</div></div></div>
+<div class="nameplate"><b>大壮</b><span>★ 4.5 · 12 人</span></div>
+<div class="rate-box"><div class="lab">给他打分</div><div class="star-row"><div class="slot">★<div class="fill full">★</div></div><div class="slot">★<div class="fill full">★</div></div><div class="slot">★<div class="fill full">★</div></div><div class="slot">★<div class="fill full">★</div></div><div class="slot">★<div class="fill half">★</div></div></div><div class="hint">我的评分 4.5 · 点星槽左半给 0.5 分</div></div>
+<div class="tag-sec"><div class="lab">标签 · 点击加权重</div><div><span class="rib-big mine">神射手 +7</span><span class="rib-big">稳 +4</span><span class="rib-big">篮板强 +2</span></div></div>
+<div class="season-strip"><div class="st"><b>24</b><span>场次</span></div><div class="st"><b>15</b><span>胜场</span></div><div class="st"><b>62.5%</b><span>胜率</span></div></div>
+<div class="bottom-bar"><div class="cta">查看他的赛季出场</div></div>
+</div></div>
+</div>
+<div class="foot"><span>示意数据 · 非真实战绩 / 沿用 icon.png 吉祥物与橙 1 号球衣</span><span>themvpis · style C</span></div>
+</div></body></html>

@@ -126,7 +126,9 @@ Page({
         canKnockout, knockoutButtonText: s.knockoutRound ? '生成下一轮' : '生成淘汰赛',
         error: ''
       });
-    }).catch(e => this.setData({ error: e.message }));
+    }).catch(e => this.setData({
+      error: /does not exist/.test(e.message || '') ? '该球局不存在或已被删除，请返回首页' : e.message
+    }));
   },
 
   run(action, data) {
