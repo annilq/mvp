@@ -60,5 +60,9 @@
     <view class="bar" wx:if="{{isCreator && phase!=='ended'}}">
       <button class="cta end" bindtap="onEnd">结束比赛</button>
     </view>
+    <view class="bar" wx:if="{{phase==='ended'}}">
+      <button class="cta share" bindtap="onShareResult">生成战绩图分享到群</button>
+    </view>
   </block>
+  <canvas type="2d" id="poster" class="poster-canvas"></canvas>
 </view>

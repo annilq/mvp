@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const poster = require('../../utils/poster');
 
 function nameOf(id, playerMap) { return api.label(id, playerMap); }
 
@@ -62,6 +63,35 @@ Page({
       title: '结束比赛',
       content: '结束后名单定格并显示胜负，分数仍可改。确认结束？',
       success: res => { if (res.confirm) this.run('endMatch'); }
+    });
+  },
+
+  onShareResult() {
+    wx.showLoading({ title: '生成中' });
+    wx.createSelectorQuery().in(this).select('#poster').fields({ node: true, size: true }).exec(res => {
+      const node = res && res[0] && res[0].node;
+      if (!node) { wx.hideLoading(); wx.showToast({ title: '画布未就绪', icon: 'none' }); return; }
+      poster.render(node, this.data.match, this.data.playerMap)
+        .then(path => {
+          wx.hideLoading();
+          if (wx.showShareImageMenu) {
+            wx.showShareImageMenu({
+              path,
+              fail: () => wx.previewImage({ urls: [path] })
+            });
+          } else if (wx.shareImageMessage) {
+            wx.shareImageMessage({
+              imagePath: path,
+              fail: () => wx.previewImage({ urls: [path] })
+            });
+          } else {
+            wx.previewImage({ urls: [path] });
+          }
+        })
+        .catch(() => {
+          wx.hideLoading();
+          wx.showToast({ title: '生成图片失败', icon: 'none' });
+        });
     });
   }
 });

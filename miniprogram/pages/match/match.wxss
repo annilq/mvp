@@ -27,3 +27,5 @@
 .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 2rpx solid #e2e8f0; padding: 16rpx 24rpx; }
 .cta { background: #0f172a; color: #fff; font-size: 28rpx; border-radius: 14rpx; }
 .cta.end { background: #dc2626; }
+.cta.share { background: #2563eb; }
+.poster-canvas { position: fixed; left: -2000rpx; top: 0; width: 750rpx; height: 1600rpx; pointer-events: none; }
