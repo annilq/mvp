@@ -73,6 +73,5 @@
     <button class="cta" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
     <button class="cta ghost" bindtap="onCreateTeam">创建队伍</button>
     <button class="cta" wx:if="{{canGenerate}}" bindtap="onGenerate">一键生成交叉对阵</button>
-    <button class="cta ghost" bindtap="onAddManual">手动加一场</button>
   </view>
 </view>

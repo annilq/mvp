@@ -249,32 +249,25 @@ async function handle(action, data, openid) {
     return await loadSessionPayload(await getSession(session._id));
   }
 
-  if (action === 'generateMatches' || action === 'addManualMatch') {
+  if (action === 'generateMatches') {
     const session = await getSession(data.sessionId);
     if (!isCreator(session, openid)) fail('NOT_CREATOR');
     let created = [];
-    if (action === 'generateMatches') {
-      const keys = teamKeys(session);
-      const oldIds = session.matchIds || [];
-      let finishedIds = [];
-      if (oldIds.length) {
-        const old = (await matches.where({ _id: db.command.in(oldIds) }).get()).data;
-        finishedIds = old.filter(m => m.ended).map(m => m._id);
-        const unfinished = old.filter(m => !m.ended).map(m => m._id);
-        if (unfinished.length) await matches.where({ _id: db.command.in(unfinished) }).remove();
-      }
-      for (let i = 0; i < keys.length; i++) {
-        for (let j = i + 1; j < keys.length; j++) {
-          created.push((await matches.add({ data: makeMatch(session, keys[i], keys[j]) }))._id);
-        }
-      }
-      await sessions.doc(session._id).update({ data: { matchIds: finishedIds.concat(created) } });
-    } else {
-      const a = data.a, b = data.b;
-      if (!session.teams[a] || !session.teams[b] || a === b) fail('BAD_TEAM');
-      created.push((await matches.add({ data: makeMatch(session, a, b) }))._id);
-      await sessions.doc(session._id).update({ data: { matchIds: db.command.push(created[0]) } });
+    const keys = teamKeys(session);
+    const oldIds = session.matchIds || [];
+    let finishedIds = [];
+    if (oldIds.length) {
+      const old = (await matches.where({ _id: db.command.in(oldIds) }).get()).data;
+      finishedIds = old.filter(m => m.ended).map(m => m._id);
+      const unfinished = old.filter(m => !m.ended).map(m => m._id);
+      if (unfinished.length) await matches.where({ _id: db.command.in(unfinished) }).remove();
     }
+    for (let i = 0; i < keys.length; i++) {
+      for (let j = i + 1; j < keys.length; j++) {
+        created.push((await matches.add({ data: makeMatch(session, keys[i], keys[j]) }))._id);
+      }
+    }
+    await sessions.doc(session._id).update({ data: { matchIds: finishedIds.concat(created) } });
     return await loadSessionPayload(await getSession(session._id));
   }
 

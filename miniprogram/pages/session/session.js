@@ -109,16 +109,6 @@ Page({
   onCaptainPick(e) { this.run('captainPick', { playerId: e.currentTarget.dataset.id }); },
   onCaptainRemove(e) { this.run('captainRemove', { playerId: e.currentTarget.dataset.id }); },
   onGenerate() { this.run('generateMatches'); },
-  onAddManual() {
-    wx.showActionSheet({
-      itemList: ['A vs B', 'A vs C', 'A vs D', 'B vs C', 'B vs D', 'C vs D'],
-      success: res => {
-        const pairs = [['A','B'],['A','C'],['A','D'],['B','C'],['B','D'],['C','D']];
-        const p = pairs[res.tapIndex];
-        if (p) this.run('addManualMatch', { a: p[0], b: p[1] });
-      }
-    });
-  },
   onShareAppMessage() {
     return {
       title: '来加入这场篮球约球',
