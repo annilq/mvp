@@ -94,7 +94,10 @@ Page({
           if (wx.showShareImageMenu) {
             wx.showShareImageMenu({
               path,
-              fail: () => wx.previewImage({ urls: [path] })
+              fail: () => {
+                wx.previewImage({ urls: [path] });
+                wx.showToast({ title: '可长按图片保存后发群', icon: 'none', duration: 2500 });
+              }
             });
           } else if (wx.shareImageMessage) {
             wx.shareImageMessage({

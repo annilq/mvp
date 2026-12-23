@@ -138,6 +138,7 @@ async function handle(action, data, openid) {
     const me = await requirePlayer(openid);
     const nickName = typeof data.nickName === 'string' ? data.nickName.trim().slice(0, 20) : (me.nickName || '');
     const avatarUrl = typeof data.avatarUrl === 'string' ? data.avatarUrl : (me.avatarUrl || '');
+    if (avatarUrl.length > 200000) fail('AVATAR_TOO_LARGE');
     await players.doc(me._id).update({ data: { nickName, avatarUrl } });
     return { player: Object.assign({}, me, { nickName, avatarUrl }) };
   }

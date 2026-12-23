@@ -17,17 +17,18 @@ Component({
     onChooseAvatar(e) {
       const path = e.detail.avatarUrl;
       if (!path) return;
-      wx.showLoading({ title: '上传中' });
-      const ext = path.split('.').pop() || 'png';
-      wx.cloud.uploadFile({
-        cloudPath: 'avatars/' + getApp().globalData.openid + '-' + Date.now() + '.' + ext,
-        filePath: path
-      }).then(r => {
-        wx.hideLoading();
-        this.setData({ editingAvatar: r.fileID });
-      }).catch(() => {
-        wx.hideLoading();
-        wx.showToast({ title: '头像上传失败', icon: 'none' });
+      wx.showLoading({ title: '读取中' });
+      wx.getFileSystemManager().readFile({
+        filePath: path,
+        encoding: 'base64',
+        success: res => {
+          wx.hideLoading();
+          this.setData({ editingAvatar: 'data:image/png;base64,' + res.data });
+        },
+        fail: () => {
+          wx.hideLoading();
+          wx.showToast({ title: '读取头像失败', icon: 'none' });
+        }
       });
     },
     onNicknameInput(e) { this.setData({ editingName: e.detail.value }); },

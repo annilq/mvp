@@ -37,13 +37,13 @@ Page({
   },
 
   tryWechatProfile(player) {
-    if (player && player.nickName && player.avatarUrl) return;
+    if (player && player.nickName && player.avatarUrl && player.avatarUrl.indexOf('data:') === 0) return;
     if (!wx.getUserInfo) return;
     wx.getUserInfo({
       success: res => {
         const info = res.userInfo || {};
-        if (!info.nickName || info.nickName === '微信用户') return;
-        api.call('updateProfile', { nickName: info.nickName, avatarUrl: info.avatarUrl })
+        if (!info.nickName) return;
+        api.call('updateProfile', { nickName: info.nickName, avatarUrl: info.avatarUrl || '' })
           .then(r => this.setData({ profile: r.player }))
           .catch(() => {});
       },
