@@ -71,9 +71,11 @@ Page({
 
       const matchesView = (r.matches || []).map(m => {
         const sum = t => Object.keys(m.parts).reduce((v, id) => m.parts[id].team === t ? v + m.parts[id].points : v, 0);
+        const status = m.ended ? '已结束' : (m.startedAt ? '进行中' : '未开始');
         return {
           _id: m._id, title: m.a + ' 队 vs ' + m.b + ' 队',
-          scoreText: m.winner ? sum(m.a) + ' : ' + sum(m.b) : '未开始',
+          scoreText: m.winner ? sum(m.a) + ' : ' + sum(m.b) : (m.startedAt ? sum(m.a) + ' : ' + sum(m.b) : '未开始'),
+          statusText: status,
           winnerText: m.winner ? m.winner + ' 队胜' : ''
         };
       });

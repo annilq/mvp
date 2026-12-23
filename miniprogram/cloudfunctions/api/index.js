@@ -331,34 +331,50 @@ async function handle(action, data, openid) {
 
   if (['getMatch', 'startMatch', 'matchJoin', 'matchToggle', 'matchAdjust', 'endMatch'].indexOf(action) >= 0) {
     const m = await getMatch(data.matchId);
-    if (action !== 'getMatch') {
-      const session = await getSession(m.sessionId);
-      if (!isCreator(session, openid)) fail('NOT_CREATOR');
-    }
+    if (action !== 'getMatch') await requirePlayer(openid);
+    const _ = db.command;
     if (action === 'matchJoin') {
       const id = data.playerId, t = data.team;
       if (t !== m.a && t !== m.b) fail('BAD_TEAM');
-      m.parts[id] = { playerId: id, team: t, points: 0, fouls: 0, active: true };
-      await matches.doc(m._id).update({ data: { parts: m.parts } });
+      await matches.doc(m._id).update({
+        data: { ['parts.' + id]: { playerId: id, team: t, points: 0, fouls: 0, active: true } }
+      });
     } else if (action === 'matchToggle') {
       const p = m.parts[data.playerId];
       if (!p) fail('NO_PARTICIPATION');
-      p.active = !p.active;
-      await matches.doc(m._id).update({ data: { parts: m.parts } });
+      await matches.doc(m._id).update({
+        data: { ['parts.' + data.playerId + '.active']: !p.active }
+      });
     } else if (action === 'matchAdjust') {
       const p = m.parts[data.playerId];
       if (!p || !p.active) fail('NO_ACTIVE_PARTICIPATION');
       const mode = data.mode;
+      const path = 'parts.' + data.playerId + '.';
       if (mode === 'add' || mode === 'sub') {
         const v = Number(data.value);
         if (v !== 1 && v !== 2 && v !== 3) fail('BAD_VALUE');
-        p.points = mode === 'add' ? p.points + v : Math.max(0, p.points - v);
+        if (mode === 'add') {
+          await matches.doc(m._id).update({ data: { [path + 'points']: _.inc(v) } });
+        } else {
+          const r = await matches.where({ _id: m._id, [path + 'points']: _.gte(v) })
+            .update({ data: { [path + 'points']: _.inc(-v) } });
+          if (!r.stats || !r.stats.updated) {
+            await matches.doc(m._id).update({ data: { [path + 'points']: 0 } });
+          }
+        }
       } else if (mode === 'foul+') {
-        p.fouls += 1;
+        await matches.doc(m._id).update({ data: { [path + 'fouls']: _.inc(1) } });
       } else if (mode === 'foul-') {
-        p.fouls = Math.max(0, p.fouls - 1);
+        const r = await matches.where({ _id: m._id, [path + 'fouls']: _.gte(1) })
+          .update({ data: { [path + 'fouls']: _.inc(-1) } });
+        if (!r.stats || !r.stats.updated) {
+          await matches.doc(m._id).update({ data: { [path + 'fouls']: 0 } });
+        }
       } else fail('BAD_MODE');
-      await matches.doc(m._id).update({ data: { parts: m.parts } });
+    } else if (action === 'startMatch') {
+      if (!m.startedAt) {
+        await matches.doc(m._id).update({ data: { startedAt: new Date() } });
+      }
     } else if (action === 'endMatch') {
       const sum = t => Object.keys(m.parts).reduce((s, id) => m.parts[id].team === t ? s + m.parts[id].points : s, 0);
       const a = sum(m.a), b = sum(m.b);

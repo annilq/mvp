@@ -66,6 +66,7 @@
   <view class="row match" wx:for="{{matchesView}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch">
     <view class="nm">{{item.title}}</view>
     <view class="sc">{{item.scoreText}}</view>
+    <view class="win" wx:if="{{item.statusText!=='已结束'}}">{{item.statusText}}</view>
     <view class="win" wx:if="{{item.winnerText}}">{{item.winnerText}}</view>
   </view>
 

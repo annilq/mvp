@@ -20,15 +20,15 @@
     <view class="hint">名单已从球局队伍带入，可临时加人或退出，只改本场。</view>
     <view class="row" wx:for="{{rowsView}}" wx:key="id">
       <view class="nm">{{item.name}} <text class="tag {{item.inA?'a':'b'}}">{{item.team}}</text></view>
-      <button class="mini" wx:if="{{isCreator}}" data-id="{{item.id}}" bindtap="onToggle">{{item.active?'退出':'归队'}}</button>
+      <button class="mini" data-id="{{item.id}}" bindtap="onToggle">{{item.active?'退出':'归队'}}</button>
     </view>
-    <view class="sec" wx:if="{{extraView.length && isCreator}}">临时加入</view>
-    <view class="row" wx:for="{{extraView}}" wx:for-item="x" wx:key="id" wx:if="{{isCreator}}">
+    <view class="sec" wx:if="{{extraView.length}}">临时加入</view>
+    <view class="row" wx:for="{{extraView}}" wx:for-item="x" wx:key="id">
       <view class="nm">{{x.name}}</view>
       <button class="mini" wx:for="{{x.teams}}" wx:for-item="t" wx:key="*this"
               data-id="{{x.id}}" data-team="{{t}}" bindtap="onJoin">{{t}}</button>
     </view>
-    <view class="bar" wx:if="{{isCreator}}">
+    <view class="bar">
       <button class="cta" bindtap="onStart">开始比赛</button>
     </view>
   </block>
@@ -39,25 +39,25 @@
       <view class="sum b"><view>{{match.b}} 队</view><b>{{totalB}}</b></view>
     </view>
     <view class="winner" wx:if="{{phase==='ended'}}">{{winnerText}} · {{totalA}} : {{totalB}}</view>
-    <view class="modes" wx:if="{{isCreator}}">
+    <view class="modes">
       <view class="mode {{mode==='add'?'on':''}}" data-mode="add" bindtap="onMode">加分</view>
       <view class="mode {{mode==='sub'?'on':''}}" data-mode="sub" bindtap="onMode">减分</view>
       <view class="mode {{mode==='foul+'?'on':''}}" data-mode="foul+" bindtap="onMode">加犯</view>
       <view class="mode {{mode==='foul-'?'on':''}}" data-mode="foul-" bindtap="onMode">减犯</view>
     </view>
-    <view class="modes" wx:if="{{isCreator && (mode==='add' || mode==='sub')}}">
+    <view class="modes" wx:if="{{mode==='add' || mode==='sub'}}">
       <view class="mode {{value===1?'on':''}}" data-value="1" bindtap="onValue">1 分</view>
       <view class="mode {{value===2?'on':''}}" data-value="2" bindtap="onValue">2 分</view>
       <view class="mode {{value===3?'on':''}}" data-value="3" bindtap="onValue">3 分</view>
     </view>
     <view class="row {{item.active?'':'out'}}" wx:for="{{rowsView}}" wx:key="id"
-          data-id="{{item.id}}" bindtap="{{isCreator?'onScore':''}}">
+          data-id="{{item.id}}" bindtap="onScore">
       <view class="nm">{{item.name}}</view>
       <text class="tag {{item.inA?'a':'b'}}">{{item.team}}</text>
       <view class="pt">{{item.points}}</view>
       <view class="fl">{{item.fouls}}犯</view>
     </view>
-    <view class="bar" wx:if="{{isCreator && phase!=='ended'}}">
+    <view class="bar" wx:if="{{phase!=='ended'}}">
       <button class="cta end" bindtap="onEnd">结束比赛</button>
     </view>
     <view class="bar" wx:if="{{phase==='ended'}}">

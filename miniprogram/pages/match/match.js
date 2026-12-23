@@ -15,6 +15,20 @@ Page({
     this.refresh();
   },
 
+  onShow() {
+    if (this.data.matchId) {
+      this.stopPoll();
+      this.pollTimer = setInterval(() => this.refresh(), 3000);
+    }
+  },
+
+  onHide() { this.stopPoll(); },
+  onUnload() { this.stopPoll(); },
+
+  stopPoll() {
+    if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+  },
+
   refresh() {
     return api.call('getMatch', { matchId: this.data.matchId }).then(r => {
       const m = r.match, pm = r.playerMap || {};
@@ -49,7 +63,10 @@ Page({
       .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
   },
 
-  onStart() { this.setData({ phase: 'scoring' }); },
+  onStart() {
+    this.setData({ phase: 'scoring' });
+    this.run('startMatch');
+  },
   onMode(e) { this.setData({ mode: e.currentTarget.dataset.mode }); },
   onValue(e) { this.setData({ value: Number(e.currentTarget.dataset.value) }); },
   onScore(e) { this.run('matchAdjust', { playerId: e.currentTarget.dataset.id, mode: this.data.mode, value: this.data.value }); },
