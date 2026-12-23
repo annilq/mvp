@@ -4,7 +4,8 @@ Component({
   properties: {
     show: { type: Boolean, value: false },
     nickName: { type: String, value: '' },
-    avatarUrl: { type: String, value: '' }
+    avatarUrl: { type: String, value: '' },
+    profileStats: { type: Object, value: {} }
   },
   data: { editingName: '', editingAvatar: '' },
   observers: {
@@ -14,6 +15,7 @@ Component({
   },
   methods: {
     onClose() { this.triggerEvent('close'); },
+    onViewAll() { this.triggerEvent('viewall'); },
     onChooseAvatar(e) {
       const path = e.detail.avatarUrl;
       if (!path) return;

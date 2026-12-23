@@ -4,6 +4,7 @@ Page({
   data: {
     openid: '', error: '',
     profile: { nickName: '', avatarUrl: '' },
+    profileStats: {},
     drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
@@ -65,6 +66,7 @@ Page({
         }))
       });
       if (r.player) this.applyProfile(r.player);
+      if (r.profileStats) this.setData({ profileStats: r.profileStats });
     }).catch(e => this.setData({ error: e.message }));
   },
 
@@ -77,6 +79,10 @@ Page({
   onOpenDrawer() { this.setData({ drawerOpen: true }); },
   onCloseDrawer() { this.setData({ drawerOpen: false }); },
   onDrawerSaved() { this.loadDashboard(); },
+  onViewAll() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/evaluations/evaluations?id=' + getApp().globalData.playerId });
+  },
 
   onOpenCreate() { this.setData({ createOpen: true }); },
   onCloseCreate() { this.setData({ createOpen: false }); },

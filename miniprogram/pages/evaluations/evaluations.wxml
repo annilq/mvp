@@ -1,0 +1,67 @@
+<view class="page">
+  <view class="err" wx:if="{{error}}">{{error}}</view>
+
+  <block wx:if="{{mode==='list'}}">
+    <view class="hint">按星级排序，点开球员可打分、加标签</view>
+    <view class="card row" wx:for="{{players}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenPlayer">
+      <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+      <view wx:else class="avatar ph"></view>
+      <view class="main">
+        <view class="name">{{item.nickName}}</view>
+        <view class="sub">{{item.avgRating ? '★ ' + item.avgRating + ' (' + item.ratingCount + ' 人)' : '暂无评分'}}</view>
+        <view class="tags" wx:if="{{item.tagsView.length}}">
+          <text class="tag" wx:for="{{item.tagsView}}" wx:for-item="tv" wx:key="*this">{{tv}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="back" bindtap="onBack">‹ 返回球友列表</view>
+    <view class="card" wx:if="{{target}}">
+      <view class="who">
+        <image wx:if="{{target.avatarUrl}}" class="avatar big" src="{{target.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="avatar big ph"></view>
+        <view>
+          <view class="name">{{target.nickName}}</view>
+          <view class="sub">★ {{target.avgRating || '—'}} · {{target.ratingCount}} 人评分</view>
+        </view>
+      </view>
+
+      <view class="label">给他打分（1~5，0.5 一档）</view>
+      <view class="scores">
+        <view class="sc {{target.myScore===item?'on':''}}" wx:for="{{scores}}" wx:key="*this"
+              data-score="{{item}}" bindtap="onRate">{{item}}</view>
+      </view>
+
+      <view class="label">标签（点击加权重，再点取消）</view>
+      <view class="tags" wx:if="{{target.tags.length}}">
+        <text class="tag {{item.votedByMe?'mine':''}}" wx:for="{{target.tags}}" wx:key="_id"
+              data-id="{{item._id}}" bindtap="onVoteTag">{{item.text}}+{{item.count}}</text>
+      </view>
+      <view class="hint" wx:else>还没有标签</view>
+      <view class="addtag">
+        <input class="input" type="text" maxlength="10" placeholder="新增短标签，如 神射手" value="{{newTag}}" bindinput="onTagInput"/>
+        <button class="mini" bindtap="onAddTag">添加</button>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{target}}">
+      <view class="label">全部评分 ({{target.ratings.length}})</view>
+      <view class="hint" wx:if="{{!target.ratings.length}}">暂无评分</view>
+      <view class="line" wx:for="{{target.ratings}}" wx:key="fromId">
+        <view class="nm">{{item.fromName}}</view>
+        <view class="val">★ {{item.score}}</view>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{target}}">
+      <view class="label">全部标签 ({{target.tags.length}})</view>
+      <view class="hint" wx:if="{{!target.tags.length}}">暂无标签</view>
+      <view class="line" wx:for="{{target.tags}}" wx:key="_id">
+        <view class="nm">{{item.text}} +{{item.count}}</view>
+        <view class="voters">{{item.voters.length ? item.voters.join('、') : '暂无投票'}}</view>
+      </view>
+    </view>
+  </block>
+</view>

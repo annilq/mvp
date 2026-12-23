@@ -17,3 +17,8 @@
 .star-box { margin-top: 48rpx; padding: 28rpx; background: #f8fafc; border-radius: 16rpx; }
 .star-title { font-size: 26rpx; font-weight: 600; }
 .star-hint { font-size: 22rpx; color: #64748b; margin-top: 10rpx; }
+.score { color: #d97706; font-size: 34rpx; font-weight: 700; margin-left: 8rpx; }
+.cnt { color: #64748b; font-size: 22rpx; font-weight: 400; }
+.tags { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 16rpx; }
+.tag { padding: 8rpx 16rpx; background: #fef3c7; color: #92400e; border-radius: 999rpx; font-size: 22rpx; }
+.viewall { margin-top: 20rpx; font-size: 24rpx; color: #2563eb; }

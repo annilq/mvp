@@ -5,11 +5,13 @@ const db = cloud.database();
 const sessions = db.collection('sessions');
 const matches = db.collection('matches');
 const players = db.collection('players');
+const ratings = db.collection('ratings');
+const tags = db.collection('tags');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -26,6 +28,43 @@ async function requirePlayer(openid) {
   const p = await getPlayerByOpenid(openid);
   if (!p) fail('PLAYER_NOT_FOUND');
   return p;
+}
+
+async function summarizePlayer(playerId) {
+  const rs = (await ratings.where({ toPlayerId: playerId }).get()).data;
+  const ts = (await tags.where({ toPlayerId: playerId }).get()).data;
+  const avgRating = rs.length
+    ? Math.round((rs.reduce((s, r) => s + r.score, 0) / rs.length) * 10) / 10
+    : 0;
+  return {
+    avgRating,
+    ratingCount: rs.length,
+    tags: ts.map(t => ({ _id: t._id, text: t.text, count: (t.voters || []).length }))
+      .sort((x, y) => y.count - x.count)
+  };
+}
+
+async function playerProfile(targetId, meId) {
+  const rs = (await ratings.where({ toPlayerId: targetId }).get()).data;
+  const ts = (await tags.where({ toPlayerId: targetId }).get()).data;
+  const all = (await players.get()).data;
+  const pmap = {};
+  all.forEach(p => { pmap[p._id] = p.nickName || '微信用户'; });
+  const nameOf = id => pmap[id] || '微信用户';
+  const avgRating = rs.length
+    ? Math.round((rs.reduce((s, r) => s + r.score, 0) / rs.length) * 10) / 10
+    : 0;
+  return {
+    avgRating,
+    ratingCount: rs.length,
+    myScore: (rs.find(r => r.fromPlayerId === meId) || {}).score || 0,
+    ratings: rs.map(r => ({ fromId: r.fromPlayerId, fromName: nameOf(r.fromPlayerId), score: r.score })),
+    tags: ts.map(t => ({
+      _id: t._id, text: t.text, count: (t.voters || []).length,
+      votedByMe: (t.voters || []).indexOf(meId) >= 0,
+      voters: (t.voters || []).map(nameOf)
+    })).sort((x, y) => y.count - x.count)
+  };
 }
 
 async function getSession(id) {
@@ -170,6 +209,7 @@ async function handle(action, data, openid) {
     const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(50).get()).data;
     return {
       player: me,
+      profileStats: await summarizePlayer(me._id),
       years,
       stats: {
         period, year, month,
@@ -191,6 +231,79 @@ async function handle(action, data, openid) {
         myTeam: teamKeys(s).find(t => s.teams[t].indexOf(me._id) >= 0) || ''
       }))
     };
+  }
+
+  if (action === 'listPlayers') {
+    const me = await requirePlayer(openid);
+    const all = (await players.get()).data;
+    const out = [];
+    for (const p of all) {
+      const s = await summarizePlayer(p._id);
+      out.push(Object.assign({ _id: p._id, nickName: p.nickName || '微信用户', avatarUrl: p.avatarUrl || '' }, s));
+    }
+    out.sort((a, b) => b.avgRating - a.avgRating || b.ratingCount - a.ratingCount);
+    return { players: out, meId: me._id };
+  }
+
+  if (action === 'getPlayerProfile') {
+    const me = await requirePlayer(openid);
+    const targetId = data.playerId || me._id;
+    const target = await players.doc(targetId).get().catch(() => null);
+    if (!target || !target.data) fail('PLAYER_NOT_FOUND');
+    return {
+      player: Object.assign({ _id: target.data._id, nickName: target.data.nickName || '微信用户', avatarUrl: target.data.avatarUrl || '' },
+        await playerProfile(targetId, me._id))
+    };
+  }
+
+  if (action === 'ratePlayer') {
+    const me = await requirePlayer(openid);
+    const targetId = data.playerId;
+    if (!targetId || targetId === me._id) fail('BAD_TARGET');
+    const score = Number(data.score);
+    if (!(score >= 1 && score <= 5) || Math.round(score * 2) !== score * 2) fail('BAD_SCORE');
+    await players.doc(targetId).get().catch(() => fail('PLAYER_NOT_FOUND'));
+    const old = (await ratings.where({ fromPlayerId: me._id, toPlayerId: targetId }).get()).data;
+    if (old.length) {
+      await ratings.doc(old[0]._id).update({ data: { score, updatedAt: new Date() } });
+    } else {
+      await ratings.add({ data: { fromPlayerId: me._id, toPlayerId: targetId, score, updatedAt: new Date() } });
+    }
+    return { profile: await playerProfile(targetId, me._id) };
+  }
+
+  if (action === 'addTag' || action === 'voteTag') {
+    const me = await requirePlayer(openid);
+    const targetId = data.playerId;
+    if (!targetId || targetId === me._id) fail('BAD_TARGET');
+    await players.doc(targetId).get().catch(() => fail('PLAYER_NOT_FOUND'));
+    let tag;
+    let createdNew = false;
+    if (action === 'addTag') {
+      const text = typeof data.text === 'string' ? data.text.trim().slice(0, 10) : '';
+      if (!text) fail('BAD_TEXT');
+      const existing = (await tags.where({ toPlayerId: targetId, text }).get()).data;
+      const count = (await tags.where({ toPlayerId: targetId }).get()).data.length;
+      if (existing.length) {
+        tag = existing[0];
+      } else {
+        if (count >= 20) fail('TOO_MANY_TAGS');
+        const added = await tags.add({ data: { toPlayerId: targetId, text, voters: [me._id], createdBy: me._id, createdAt: new Date() } });
+        tag = { _id: added._id, text, voters: [me._id] };
+        createdNew = true;
+      }
+    } else {
+      const found = await tags.doc(data.tagId).get().catch(() => null);
+      if (!found || !found.data || found.data.toPlayerId !== targetId) fail('TAG_NOT_FOUND');
+      tag = found.data;
+    }
+    if (!createdNew) {
+      const voters = tag.voters || [];
+      const i = voters.indexOf(me._id);
+      if (i >= 0) voters.splice(i, 1); else voters.push(me._id);
+      await tags.doc(tag._id).update({ data: { voters } });
+    }
+    return { profile: await playerProfile(targetId, me._id) };
   }
 
   if (action === 'joinSession') {

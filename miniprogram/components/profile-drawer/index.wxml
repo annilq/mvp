@@ -15,8 +15,12 @@
     </view>
     <button class="cta" bindtap="onSave">保存</button>
     <view class="star-box">
-      <view class="star-title">星级评价</view>
-      <view class="star-hint">即将上线，可根据球友互评定档</view>
+      <view class="star-title">星级评价 <text class="score">{{profileStats.avgRating || '—'}}</text> <text class="cnt" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text></view>
+      <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">还没有球友给你评分</view>
+      <view class="tags" wx:if="{{profileStats.tags.length}}">
+        <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}+{{item.count}}</text>
+      </view>
+      <view class="viewall" bindtap="onViewAll">查看全部评价 ›</view>
     </view>
   </view>
 </view>

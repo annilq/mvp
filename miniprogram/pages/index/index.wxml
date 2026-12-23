@@ -70,5 +70,6 @@
   </view>
 
   <profile-drawer show="{{drawerOpen}}" nickName="{{profile.nickName}}" avatarUrl="{{profile.avatarUrl}}"
-                  bind:close="onCloseDrawer" bind:saved="onDrawerSaved"/>
+                  profileStats="{{profileStats}}"
+                  bind:close="onCloseDrawer" bind:saved="onDrawerSaved" bind:viewall="onViewAll"/>
 </view>
