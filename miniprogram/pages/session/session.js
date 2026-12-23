@@ -171,6 +171,10 @@ Page({
       const canKnockout = isCreator && s.format === 'groups_knockout' &&
         (s.knockoutRound ? (koDone && !r.champion) : groupDone);
       const maxAdvance = Math.max(1, Math.floor(keys.length / 2));
+      const scheduled = [];
+      (r.matches || []).forEach(m => { [m.a, m.b].forEach(t => { if (scheduled.indexOf(t) < 0) scheduled.push(t); }); });
+      const newTeamCount = keys.filter(t => scheduled.indexOf(t) < 0).length;
+      const koStarted = s.format === 'groups_knockout' && !!s.knockoutRound;
 
       const payload = {
         session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
@@ -179,6 +183,9 @@ Page({
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canGenerate: isCreator && keys.length >= 2 && !(r.matches || []).some(m => m.ended || m.startedAt),
         scheduleLocked: (r.matches || []).some(m => m.ended || m.startedAt),
+        canAppend: isCreator && newTeamCount > 0 && !koStarted,
+        newTeamCount,
+        appendBlocked: isCreator && newTeamCount > 0 && koStarted,
         format: s.format || 'round_robin', advanceCount: s.advanceCount || 2,
         advanceOptions: Array.from({ length: maxAdvance }, (_, i) => i + 1),
         standingsView, championText: r.champion ? r.champion + ' 队冠军' : '',
@@ -222,6 +229,7 @@ Page({
     this.setData({ formatModal: false });
     this.run('generateMatches', { format: this.data.format, advanceCount: this.data.advanceCount });
   },
+  onAppend() { this.run('appendTeamMatches'); },
   onGenerateKnockout() { this.run('generateKnockout'); },
   onShareAppMessage() {
     return {

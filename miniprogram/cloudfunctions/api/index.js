@@ -538,6 +538,52 @@ async function handle(action, data, openid) {
     return await loadSessionPayload(await getSession(session._id));
   }
 
+  if (action === 'appendTeamMatches') {
+    const session = await getSession(data.sessionId);
+    if (!isCreator(session, openid)) fail('NOT_CREATOR');
+    const oldIds = session.matchIds || [];
+    const old = oldIds.length
+      ? (await matches.where({ _id: db.command.in(oldIds) }).get()).data : [];
+    const scheduled = [];
+    old.forEach(m => { [m.a, m.b].forEach(t => { if (scheduled.indexOf(t) < 0) scheduled.push(t); }); });
+    const keys = teamKeys(session);
+    const newKeys = keys.filter(t => scheduled.indexOf(t) < 0);
+    if (!newKeys.length) fail('NO_NEW_TEAMS');
+
+    const created = [];
+    const update = {};
+    if (session.format === 'groups_knockout') {
+      if (session.knockoutRound) fail('KNOCKOUT_LOCKED');
+      if (!session.groups) fail('BAD_GROUPS');
+      for (const t of newKeys) {
+        const half = session.groups.G1.length < session.groups.G2.length ? 'G1'
+          : session.groups.G2.length < session.groups.G1.length ? 'G2'
+          : (Math.random() < 0.5 ? 'G1' : 'G2');
+        const list = session.groups[half];
+        for (const other of list) {
+          const m = makeMatch(session, t, other);
+          m.stage = 'group'; m.round = 1; m.group = half; m.slot = created.length;
+          created.push((await matches.add({ data: m }))._id);
+        }
+        list.push(t);
+      }
+      update.groups = session.groups;
+    } else {
+      const all = scheduled.concat(newKeys);
+      for (const t of newKeys) {
+        for (const other of all) {
+          if (other === t) continue;
+          const m = makeMatch(session, t, other);
+          m.stage = 'group'; m.round = 1; m.slot = created.length;
+          created.push((await matches.add({ data: m }))._id);
+        }
+      }
+    }
+    update.matchIds = oldIds.concat(created);
+    await sessions.doc(session._id).update({ data: update });
+    return await loadSessionPayload(await getSession(session._id));
+  }
+
   if (action === 'generateKnockout') {
     const session = await getSession(data.sessionId);
     if (!isCreator(session, openid)) fail('NOT_CREATOR');
