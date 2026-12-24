@@ -1,5 +1,5 @@
-.page { padding: 32rpx; padding-bottom: 180rpx;
-        padding-bottom: calc(180rpx + env(safe-area-inset-bottom)); position: relative; }
+.page { padding: 32rpx; padding-bottom: 260rpx;
+        padding-bottom: calc(260rpx + env(safe-area-inset-bottom)); position: relative; }
 .head { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 12rpx 20rpx; margin-bottom: var(--s2); position: relative; z-index: 1; }
 .avatar { width: 96rpx; height: 96rpx; border-radius: 50%; background: var(--paper); flex: none; }
 .placeholder { background: var(--paper-soft); }
@@ -38,8 +38,8 @@
 .row-title { font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
 .row-sub { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 6rpx; }
 
-.fab { position: fixed; right: var(--s4); bottom: 48rpx;
-       bottom: calc(48rpx + env(safe-area-inset-bottom)); width: 104rpx; height: 104rpx;
+.fab { position: fixed; right: var(--s4); bottom: 144rpx;
+       bottom: calc(144rpx + env(safe-area-inset-bottom)); width: 104rpx; height: 104rpx;
        border-radius: 50%; background: var(--ink); color: var(--on-color); font-size: 64rpx; line-height: 96rpx;
        text-align: center; box-shadow: 0 8rpx 24rpx rgba(31, 42, 51, .28); z-index: 60; transition: opacity .12s ease; }
 
@@ -60,3 +60,8 @@
         font-size: var(--fs-body); color: var(--ink); transition: opacity .12s ease; }
 .mode.on { background: var(--selected); color: var(--selected-ink); font-weight: 800; }
 .cta { margin-top: var(--s4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mask, .modal { transition: none; }
+  .modal { transform: translateY(-50%); }
+}

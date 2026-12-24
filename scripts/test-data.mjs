@@ -56,24 +56,29 @@ function readDocs(collection) {
 }
 
 const cmd = process.argv[2];
+const QA_TAG = 'mvpis-qa-local';
 if (cmd === 'reset') {
-  for (const c of ['matches', 'sessions']) {
-    console.log(c + ': ' + writeDoc(c, 'delete', {}, null, null).detail);
+  if (!process.argv.includes('--qa-only')) {
+    throw new Error('reset requires --qa-only: refuses to delete records without a QA tag');
   }
-  console.log('reset done');
+  for (const c of ['matches', 'sessions']) {
+    console.log(c + ': ' + writeDoc(c, 'delete', { qaTag: QA_TAG }, null, null).detail);
+  }
+  console.log('qa-only reset done');
 } else if (cmd === 'seed') {
   const count = Number(process.argv[3]) || 4;
   const now = Date.now();
   const docs = Array.from({ length: count }, (_, i) => ({
-    openid: 'seed_test_' + now + '_' + i,
+    openid: 'qa_local_' + now + '_' + i,
     nickName: '测试' + (i + 1),
     avatarUrl: '',
-    createdAt: { $date: now + i }
+    createdAt: { $date: now + i },
+    qaTag: QA_TAG
   }));
   writeDoc('players', 'insert', null, null, docs);
-  const players = readDocs('players').filter(p => p.openid.indexOf('seed_test_' + now + '_') === 0);
+  const players = readDocs('players').filter(p => p.openid.indexOf('qa_local_' + now + '_') === 0);
   const sessionId = 'seed_' + now;
-  const me = readDocs('players').find(p => p.openid.indexOf('seed_test_') !== 0);
+  const me = readDocs('players').find(p => p.openid.indexOf('qa_local_') !== 0 && !p.qaTag);
   const teams = {};
   const captains = {};
   players.forEach((p, i) => {
@@ -84,7 +89,7 @@ if (cmd === 'reset') {
   const session = {
     _id: sessionId, creatorOpenid: me.openid, assignMode: 'self', teamSize: 4,
     teams, captains, signed: [me._id].concat(players.map(p => p._id)),
-    matchIds: [], createdAt: { $date: now }
+    matchIds: [], createdAt: { $date: now }, qaTag: QA_TAG
   };
   writeDoc('sessions', 'insert', null, null, [session]);
   console.log('seeded sessionId=' + sessionId + ' players=' + players.length);

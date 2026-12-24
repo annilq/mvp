@@ -29,7 +29,7 @@
   <view class="not-signed" wx:if="{{notSignedView.length}}">
     <view class="join-banner">
       <view class="nm">你还没报名参加本次约球</view>
-      <button class="u-btn u-btn-primary" bindtap="onJoinSession">参加球局</button>
+      <button class="u-btn u-btn-primary" bindtap="onJoinSession">{{session.assignMode==='self'?'参加并选择队伍':'参加球局'}}</button>
     </view>
   </view>
 
@@ -134,9 +134,11 @@
       <view class="modes" aria-role="group" aria-label="赛制">
         <view class="mode {{format==='round_robin'?'on':''}}" data-format="round_robin" bindtap="onFormat"
               hover-class="u-tap-hover" aria-role="button" aria-selected="{{format==='round_robin'}}">单循环</view>
-        <view class="mode {{format==='groups_knockout'?'on':''}}" data-format="groups_knockout" bindtap="onFormat"
+        <view class="mode {{format==='groups_knockout'?'on':''}} {{canGroupsKnockout?'':'disabled'}}"
+              data-format="groups_knockout" bindtap="onFormat"
               hover-class="u-tap-hover" aria-role="button" aria-selected="{{format==='groups_knockout'}}">两半区+淘汰赛</view>
       </view>
+      <view class="u-hint" wx:if="{{!canGroupsKnockout}}">至少 4 队可选两半区+淘汰赛</view>
       <block wx:if="{{format==='groups_knockout'}}">
         <view class="label">每半区出线队伍数（默认 2）</view>
         <view class="modes" aria-role="group" aria-label="每半区出线队伍数">

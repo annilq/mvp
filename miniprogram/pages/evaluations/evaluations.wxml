@@ -14,7 +14,7 @@
         <view class="u-jersey" aria-hidden="true">★</view>
         <view class="u-marker-title">球友榜</view>
       </view>
-      <view class="u-hint intro">按星级排序，点开球友可打分、加标签</view>
+      <view class="u-hint intro">只显示与你参加过同一球局的人，按星级排序；自己不可给自己评分或加标签</view>
     </view>
     <view class="u-card row" wx:for="{{players}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenPlayer"
           hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
@@ -22,7 +22,7 @@
       <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
       <view wx:else class="avatar ph" aria-hidden="true"></view>
       <view class="main">
-        <view class="name">{{item.nickName}}</view>
+        <view class="name">{{item.nickName}}<text wx:if="{{item._id === meId}}" class="me-tag">我</text></view>
         <view class="sub">
           <text class="rating-pill u-num" wx:if="{{item.avgRating}}">★ {{item.avgRating}}</text>
           <text class="u-num" wx:if="{{item.avgRating}}"> · {{item.ratingCount}} 人</text>
@@ -50,7 +50,7 @@
       </view>
 
       <block wx:if="{{!isSelf}}">
-      <view class="u-marker-title section-title">给他打分 <text class="my-score u-num" wx:if="{{target.myScore}}">{{target.myScore}} 分</text></view>
+      <view class="u-marker-title section-title">给 TA 评分 <text class="my-score u-num" wx:if="{{target.myScore}}">{{target.myScore}} 分</text></view>
       <view class="stars" aria-hidden="true">
         <view class="star-slot" wx:for="{{starSlots}}" wx:key="*this">
           <view class="star-ink" aria-hidden="true">

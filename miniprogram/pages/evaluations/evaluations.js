@@ -54,8 +54,15 @@ Page({
 
   loadDetail(id) {
     this.setData({ mode: 'detail', targetId: id });
-    return api.call('getPlayerProfile', { playerId: id }).then(r => {
-      const me = this.data.meId || (getApp().globalData && getApp().globalData.playerId) || '';
+    const ensureMe = this.data.meId || (getApp().globalData && getApp().globalData.playerId)
+      ? Promise.resolve(this.data.meId || getApp().globalData.playerId)
+      : wx.cloud.callFunction({ name: 'login' }).then(res => {
+        const me = (res.result && res.result.player && res.result.player._id) || '';
+        getApp().globalData.playerId = me;
+        this.setData({ meId: me });
+        return me;
+      });
+    return Promise.all([ensureMe, api.call('getPlayerProfile', { playerId: id })]).then(([me, r]) => {
       this.setData({ mode: 'detail', targetId: id, target: r.player, isSelf: !!me && id === me, error: '', loading: false });
       return api.resolveAvatar(r.player.avatarUrl).then(url => {
         if (this.data.targetId === id) this.setData({ 'target.avatarUrl': url });
@@ -75,7 +82,8 @@ Page({
 
   onStep(e) {
     const delta = Number(e.currentTarget.dataset.delta);
-    const cur = Number(this.data.target && this.data.target.myScore) || 1;
+    const cur = Number(this.data.target && this.data.target.myScore) || 0;
+    if (delta < 0 && cur === 0) return;
     const score = Math.min(5, Math.max(1, Math.round((cur + delta) * 2) / 2));
     this.submitScore(score);
   },

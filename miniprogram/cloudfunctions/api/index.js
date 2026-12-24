@@ -32,8 +32,8 @@ async function requirePlayer(openid) {
 }
 
 async function summarizePlayer(playerId) {
-  const rs = (await ratings.where({ toPlayerId: playerId }).get()).data;
-  const ts = (await tags.where({ toPlayerId: playerId }).get()).data;
+    const rs = (await ratings.where({ toPlayerId: playerId }).limit(1000).get()).data;
+    const ts = (await tags.where({ toPlayerId: playerId }).limit(1000).get()).data;
   const avgRating = rs.length
     ? Math.round((rs.reduce((s, r) => s + r.score, 0) / rs.length) * 10) / 10
     : 0;
@@ -46,8 +46,8 @@ async function summarizePlayer(playerId) {
 }
 
 async function playerProfile(targetId, meId) {
-  const rs = (await ratings.where({ toPlayerId: targetId }).get()).data;
-  const ts = (await tags.where({ toPlayerId: targetId }).get()).data;
+  const rs = (await ratings.where({ toPlayerId: targetId }).limit(1000).get()).data;
+  const ts = (await tags.where({ toPlayerId: targetId }).limit(1000).get()).data;
   const nameIds = Array.from(new Set(rs.map(r => r.fromPlayerId).concat(ts.reduce((a, t) => a.concat(t.voters || []), []))));
   const all = nameIds.length
     ? (await players.where({ _id: _.in(nameIds) }).field({ _id: true, nickName: true }).limit(1000).get()).data
@@ -176,12 +176,12 @@ function rankTeams(matchList, teamKeys) {
 async function loadSessionPayload(session) {
   const ids = session.signed.slice();
   const list = session.matchIds && session.matchIds.length
-    ? (await matches.where({ _id: db.command.in(session.matchIds) }).get()).data
+    ? (await matches.where({ _id: db.command.in(session.matchIds) }).limit(1000).get()).data
     : [];
   list.forEach(m => Object.keys(m.parts).forEach(id => { if (ids.indexOf(id) < 0) ids.push(id); }));
   const playerMap = {};
   if (ids.length) {
-    const found = await players.where({ _id: db.command.in(ids) }).get();
+    const found = await players.where({ _id: db.command.in(ids) }).limit(1000).get();
     found.data.forEach(p => { playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' }; });
   }
   const sorted = list.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
@@ -264,7 +264,10 @@ async function handle(action, data, openid) {
       const p = m.parts && m.parts[me._id];
       return p && (p.active || p.points > 0 || p.fouls > 0);
     });
-    const years = Array.from(new Set(mine.map(m => dateOf(m).getFullYear()).concat(now.getFullYear()))).sort((a, b) => b - a);
+    const allEnded = (await matches.where({ ended: true }).limit(1000).get()).data;
+    const years = Array.from(new Set(
+      allEnded.filter(m => m.parts && m.parts[me._id]).map(m => dateOf(m).getFullYear()).concat(now.getFullYear())
+    )).sort((a, b) => b - a);
     const inRange = mine.filter(m => {
       if (period === 'all') return true;
       const d = dateOf(m);
@@ -302,7 +305,14 @@ async function handle(action, data, openid) {
 
   if (action === 'listPlayers') {
     const me = await requirePlayer(openid);
-    const all = (await players.limit(1000).get()).data;
+    const mySessions = (await sessions.where({ signed: me._id }).limit(1000).get()).data;
+    const peerIds = [me._id];
+    mySessions.forEach(s => (s.signed || []).forEach(id => {
+      if (peerIds.indexOf(id) < 0) peerIds.push(id);
+    }));
+    const all = peerIds.length
+      ? (await players.where({ _id: _.in(peerIds) }).limit(1000).get()).data
+      : [];
     const ids = all.map(p => p._id);
     const [rs, ts] = ids.length ? await Promise.all([
       ratings.where({ toPlayerId: _.in(ids) }).limit(1000).get(),
@@ -645,10 +655,12 @@ async function handle(action, data, openid) {
   if (['getMatch', 'startMatch', 'matchJoin', 'matchToggle', 'matchAdjust', 'endMatch'].indexOf(action) >= 0) {
     const m = await getMatch(data.matchId);
     if (action !== 'getMatch') await requirePlayer(openid);
+    if (m.ended && action !== 'getMatch') fail('MATCH_ENDED');
     const _ = db.command;
     if (action === 'matchJoin') {
       const id = data.playerId, t = data.team;
       if (t !== m.a && t !== m.b) fail('BAD_TEAM');
+      await players.doc(id).get().catch(() => fail('PLAYER_NOT_FOUND'));
       await matches.doc(m._id).update({
         data: { ['parts.' + id]: { playerId: id, team: t, points: 0, fouls: 0, active: true } }
       });
@@ -699,12 +711,15 @@ async function handle(action, data, openid) {
     }
     const fresh = await getMatch(m._id);
     const pids = Object.keys(fresh.parts);
-    const found = pids.length ? (await players.where({ _id: db.command.in(pids) }).get()).data : [];
+    const found = pids.length ? (await players.where({ _id: db.command.in(pids) }).limit(1000).get()).data : [];
     const playerMap = {};
     found.forEach(p => { playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' }; });
     let allPlayers = [];
     if (action === 'getMatch') {
-      allPlayers = (await players.field({ _id: true }).limit(1000).get()).data.map(p => ({ _id: p._id }));
+      allPlayers = (await players.field({ _id: true, nickName: true, avatarUrl: true }).limit(1000).get()).data;
+      allPlayers.forEach(p => {
+        if (!playerMap[p._id]) playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' };
+      });
     }
     return { match: fresh, playerMap, allPlayers };
   }

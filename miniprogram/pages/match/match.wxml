@@ -89,28 +89,30 @@
       <view class="sheet-label">加分</view>
       <view class="sheet-group {{scoreTarget.active?'':'inactive'}}" aria-role="group" aria-label="加分">
         <view class="sheet-btn plus" data-mode="add" data-value="1" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="加 1 分">+1</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="加 1 分">+1</view>
         <view class="sheet-btn plus" data-mode="add" data-value="2" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="加 2 分">+2</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="加 2 分">+2</view>
         <view class="sheet-btn plus" data-mode="add" data-value="3" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="加 3 分">+3</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="加 3 分">+3</view>
       </view>
       <view class="sheet-label">减分</view>
       <view class="sheet-group {{scoreTarget.active?'':'inactive'}}" aria-role="group" aria-label="减分">
         <view class="sheet-btn" data-mode="sub" data-value="1" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="减 1 分">−1</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="减 1 分">−1</view>
         <view class="sheet-btn" data-mode="sub" data-value="2" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="减 2 分">−2</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="减 2 分">−2</view>
         <view class="sheet-btn" data-mode="sub" data-value="3" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="减 3 分">−3</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="减 3 分">−3</view>
       </view>
       <view class="sheet-label">犯规</view>
       <view class="sheet-group {{scoreTarget.active?'':'inactive'}}" aria-role="group" aria-label="犯规">
         <view class="sheet-btn foul" data-mode="foul+" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="加 1 次犯规">+ 犯规</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="加 1 次犯规">+ 犯规</view>
         <view class="sheet-btn foul" data-mode="foul-" bindtap="onAdjust"
-              hover-class="u-tap-hover" aria-role="button" aria-label="减 1 次犯规">− 犯规</view>
+              hover-class="u-tap-hover" aria-role="button" aria-disabled="{{!scoreTarget.active}}" aria-label="减 1 次犯规">− 犯规</view>
       </view>
+      <view class="sheet-undo" wx:if="{{undoText}}" bindtap="onUndo" hover-class="u-tap-hover"
+            aria-role="button" aria-label="{{undoText}}">{{undoText}}</view>
       <view class="sheet-done" bindtap="onCloseSheet" hover-class="u-tap-hover"
             aria-role="button" aria-label="完成记分">完成</view>
     </view>

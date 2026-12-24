@@ -36,9 +36,7 @@ Page({
 
   startSync() {
     if (!this.data.matchId) return;
-    realtime.start(this, () => this.refresh(), {
-      watch: { collection: 'matches', docId: this.data.matchId }
-    });
+    realtime.start(this, () => this.refresh());
   },
 
   stopSync() { realtime.stop(this); },
@@ -70,6 +68,10 @@ Page({
       const sig = JSON.stringify(payload);
       if (sig !== this._lastSig) { this._lastSig = sig; this.setData(payload); }
       else if (this.data.error) this.setData({ error: '' });
+      if (this.data.sheetOpen && this.data.scoreTarget) {
+        const fresh = rowsView.find(r => r.id === this.data.scoreTarget.id);
+        if (fresh) this.setData({ scoreTarget: fresh });
+      }
       if (m.ended && this.data.lastAction) this.setData({ lastAction: null, undoText: '' });
     }).catch(e => this.setData({ loading: false, error: e.message }));
   },
@@ -78,8 +80,8 @@ Page({
     realtime.markActivity(this);
     wx.showLoading({ title: '处理中' });
     return api.call(action, Object.assign({ matchId: this.data.matchId }, data || {}))
-      .then(() => { wx.hideLoading(); if (after) after(); return this.refresh(); })
-      .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+      .then(() => { wx.hideLoading(); if (after) after(); return this.refresh().then(() => true); })
+      .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); return false; });
   },
 
   onStart() {
@@ -120,7 +122,9 @@ Page({
     });
     setTimeout(() => this.setData({ bumpId: id }), 0);
     setTimeout(() => this.setData({ bumpId: '' }), 240);
-    this.run('matchAdjust', { playerId: id, mode, value });
+    this.run('matchAdjust', { playerId: id, mode, value }).then(ok => {
+      if (!ok) this.setData({ lastAction: null, undoText: '', scoreTarget: target });
+    });
   },
   onUndo() {
     const a = this.data.lastAction;
@@ -136,7 +140,7 @@ Page({
   onEnd() {
     wx.showModal({
       title: '结束比赛',
-      content: '结束后名单定格并显示胜负，分数仍可改。确认结束？',
+      content: '结束后名单与分数定格，胜负不可修改。确认结束？',
       success: res => { if (res.confirm) this.run('endMatch'); }
     });
   },

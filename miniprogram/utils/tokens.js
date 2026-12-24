@@ -1,6 +1,7 @@
 // canvas 海报与 app.wxss 的语义色保持一致（T1 · 柠檬 GOAT 标准版）
 module.exports = {
-  board: '#e66c1f',
+  courtFloor: '#e66c1f',
+  board: '#fff6ee',
   paper: '#ffffff',
   court: '#ffffff',
   ink: '#1b2733',

@@ -41,3 +41,7 @@
        border-radius: var(--radius-magnet); font-size: var(--fs-sm); font-weight: 700; }
 .viewall { display: flex; align-items: center; min-height: var(--tap); margin-top: var(--s2);
            font-size: var(--fs-body); font-weight: 800; color: var(--marker-ink); transition: opacity .12s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mask, .panel { transition: none; }
+}

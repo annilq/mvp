@@ -46,25 +46,9 @@ Page({
         getApp().globalData.playerId = r.player && r.player._id;
         this.setData({ openid: r.openid, profile: r.player || {}, loading: false }, () => {
           this.loadDashboard();
-          this.tryWechatProfile(r.player);
         });
       })
       .catch(() => this.setData({ loading: false, error: '云函数调用失败，请检查云开发环境' }));
-  },
-
-  tryWechatProfile(player) {
-    if (player && player.nickName && player.avatarUrl) return;
-    if (!wx.getUserInfo) return;
-    wx.getUserInfo({
-      success: res => {
-        const info = res.userInfo || {};
-        if (!info.nickName) return;
-        api.call('updateProfile', { nickName: info.nickName, avatarUrl: info.avatarUrl || '' })
-          .then(r => this.applyProfile(r.player))
-          .catch(() => {});
-      },
-      fail: () => {}
-    });
   },
 
   loadDashboard() {

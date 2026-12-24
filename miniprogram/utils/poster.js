@@ -24,6 +24,7 @@ function rows(m, team, playerMap) {
 
 function courtLines(ctx, W, H) {
   ctx.save();
+  ctx.globalAlpha = .35;
   ctx.strokeStyle = T.court;
   ctx.lineWidth = 2;
   ctx.strokeRect(20, 20, W - 40, H - 40);
@@ -52,19 +53,17 @@ function render(canvas, match, playerMap) {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  ctx.fillStyle = T.board;
+  ctx.fillStyle = T.courtFloor;
   ctx.fillRect(0, 0, W, H);
   courtLines(ctx, W, H);
-
-  ctx.fillStyle = T.marker;
-  ctx.fillRect(0, 0, W, 10);
 
   // 白板纸面
   ctx.fillStyle = T.paper;
   ctx.fillRect(34, 34, W - 68, H - 68);
-  ctx.strokeStyle = T.line;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(34, 34, W - 68, H - 68);
+  ctx.fillStyle = T.board;
+  ctx.fillRect(30, 38, W - 60, H - 72);
+  ctx.fillStyle = T.paper;
+  ctx.fillRect(34, 34, W - 68, H - 68);
 
   ctx.fillStyle = T.ink2;
   ctx.font = '24px sans-serif';
@@ -101,11 +100,11 @@ function render(canvas, match, playerMap) {
   ctx.restore();
 
   // 胜方盖章
-  ctx.fillStyle = T.selected;
+  ctx.fillStyle = match.winner ? T.selected : T.board;
   ctx.fillRect(W / 2 - 170, 338, 340, 56);
-  ctx.fillStyle = T.selectedInk;
+  ctx.fillStyle = match.winner ? T.selectedInk : T.ink;
   ctx.font = 'bold 32px sans-serif';
-  ctx.fillText(match.winner + ' 队胜', W / 2, 377);
+  ctx.fillText(match.winner ? match.winner + ' 队胜' : '比赛进行中', W / 2, 377);
 
   ctx.strokeStyle = T.line;
   ctx.beginPath();

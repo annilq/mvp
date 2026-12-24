@@ -7,7 +7,7 @@
   ],
   "window": {
     "navigationBarTitleText": "themvpis",
-    "navigationBarBackgroundColor": "#17212b",
+    "navigationBarBackgroundColor": "#1b2733",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#e66c1f",
     "backgroundTextStyle": "dark",
@@ -15,10 +15,10 @@
   },
   "tabBar": {
     "custom": true,
-    "color": "#5d6b64",
-    "selectedColor": "#17212b",
-    "backgroundColor": "#fff6ee",
-    "borderStyle": "black",
+    "color": "#cbd5e1",
+    "selectedColor": "#ffffff",
+    "backgroundColor": "#1b2733",
+    "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/index/index",

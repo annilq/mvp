@@ -1,38 +1,39 @@
 .tab-bar {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  height: 108rpx;
-  padding-bottom: env(safe-area-inset-bottom);
-  background: #e66c1f;
-  box-shadow: 0 -6rpx 20rpx rgba(31, 42, 51, .08);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  background: #1b2733;
+  box-shadow: 0 -8rpx 24rpx rgba(27, 39, 51, .22);
   display: flex;
-  align-items: center;
-  z-index: 80;
+  align-items: stretch;
 }
 .tab {
+  box-sizing: border-box;
   flex: 1;
-  height: 108rpx;
+  height: 100%;
+  padding-top: 16rpx;
+  padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  color: #ffffff;
+  color: #cbd5e1;
 }
 .tab.on { color: #ffffff; }
-.label { font-size: 22rpx; font-weight: 700; }
+.label { font-size: 20rpx; font-weight: 700; line-height: 1.2; }
 .tab.on .label { font-weight: 800; }
 
 /* 战绩柱形图标：纯几何，无描边 */
-.icon-stats { width: 40rpx; height: 40rpx; display: flex; align-items: flex-end; justify-content: center; gap: 5rpx; }
-.col { width: 8rpx; border-radius: 3rpx; background: rgba(255, 255, 255, .8); }
-.c1 { height: 20rpx; } .c2 { height: 34rpx; } .c3 { height: 26rpx; }
+.icon-stats { width: 30rpx; height: 30rpx; display: flex; align-items: flex-end; justify-content: center; gap: 4rpx; }
+.col { width: 7rpx; border-radius: 3rpx; background: #9fb0bd; }
+.c1 { height: 15rpx; } .c2 { height: 26rpx; } .c3 { height: 19rpx; }
 .tab.on .col { background: #ffe14d; }
 .tab.on .c2 { background: #ffffff; }
 
 /* 星级图标：几何多边形 */
 .icon-star {
-  width: 40rpx; height: 40rpx; background: rgba(255, 255, 255, .8);
+  width: 30rpx; height: 30rpx; background: #9fb0bd;
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
 .tab.on .icon-star { background: #ffe14d; }

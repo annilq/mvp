@@ -12,6 +12,8 @@ page {
   /* 笔墨 */
   --ink: #1b2733;
   --ink-2: #5b6b76;
+  --disabled-ink: #5b6b76;
+  --disabled-bg: #f1f4f8;
 
   /* 选中态：亮柠檬黄 + 墨字 12.21:1 */
   --selected: #ffe14d;
@@ -100,10 +102,15 @@ view, text, button, input {
 }
 
 .u-sec {
+  display: inline-block;
   font-size: var(--fs-lg);
   font-weight: 800;
   line-height: 1.4;
-  color: #ffffff;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 8rpx 20rpx;
+  border-radius: var(--radius-ctl);
+  box-shadow: 0 4rpx 14rpx rgba(31, 42, 51, .06);
   margin: var(--s4) 0 var(--s2);
 }
 

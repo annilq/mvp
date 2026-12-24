@@ -15,6 +15,6 @@
     <view class="shadow" aria-hidden="true"></view>
     <view class="floor-line" aria-hidden="true"></view>
   </view>
-  <view class="loading-text">正在加载球局…</view>
+  <view class="loading-text">正在加载…</view>
   </view>
 </view>

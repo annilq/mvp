@@ -1,5 +1,6 @@
 .page { padding: 32rpx; padding-bottom: 140rpx;
         padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); position: relative; }
+.me-tag { font-size: 20rpx; background: #fef3c7; color: #92400e; padding: 2rpx 10rpx; border-radius: 999rpx; margin-left: 10rpx; }
 .retry { min-height: var(--tap); display: flex; align-items: center; padding: 0 var(--s2); font-weight: 800; }
 .back-on-error { margin-bottom: var(--s2); }
 .list-hero { padding: 20rpx 24rpx; }

@@ -41,7 +41,7 @@
       </picker>
     </view>
     <view class="grid">
-      <view class="cell"><view class="v u-num">{{stats.matches}}</view><view class="k">场次</view></view>
+      <view class="cell"><view class="v u-num">{{stats.matches}}</view><view class="k">比赛数</view></view>
       <view class="cell"><view class="v u-num">{{stats.wins}}</view><view class="k">胜场</view></view>
       <view class="cell"><view class="v u-num">{{stats.winRate}}%</view><view class="k">胜率</view></view>
       <view class="cell"><view class="v u-num">{{stats.points}}</view><view class="k">总得分</view></view>

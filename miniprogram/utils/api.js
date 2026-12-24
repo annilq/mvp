@@ -19,6 +19,7 @@ function friendlyError(raw) {
     [/BAD_TARGET/i, '不能给自己评分或加标签'],
     [/BAD_SCORE/i, '评分需在 1 到 5 星之间，且以 0.5 为一档'],
     [/NO_ACTIVE_PARTICIPATION/i, '该球员已退出本场，请先归队'],
+    [/MATCH_ENDED/i, '本场比赛已结束，名单与分数已定格'],
     [/CAPTAINS_FULL|CAPTAINS_NOT_FULL/i, '队长人数不符，请先调整队长'],
     [/NOT_CAPTAIN/i, '只有本队队长可以挑人'],
     [/NOT_IN_PENDING/i, '该球员不在待选名单中'],

@@ -1,0 +1,289 @@
+const cloud = require('wx-server-sdk');
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const db = cloud.database();
+const _ = db.command;
+
+const TAG = 'mvpis-qa-20261223';
+const NAMES = [
+  '阿哲', '老周', '阿明', '阿飞', '小陈', '大壮', '小林', '胖虎',
+  '阿凯', '栋栋', '亮亮', '大鹏', '老钱', '小宇', '铁柱'
+];
+
+function part(playerId, team, points, fouls, active) {
+  return { playerId, team, points, fouls, active: active !== false };
+}
+
+function matchDoc(sessionId, a, b, parts, ended, date, stage, extra) {
+  const ts = new Date(date).getTime();
+  const doc = {
+    sessionId, a, b, parts,
+    winner: null, ended: !!ended,
+    createdAt: new Date(ts),
+    stage: stage || 'group',
+    round: 1,
+    qaTag: TAG
+  };
+  if (ended) {
+    const sum = t => Object.keys(parts).reduce((s, id) => parts[id].team === t ? s + parts[id].points : s, 0);
+    const sa = sum(a), sb = sum(b);
+    if (sa === sb) throw new Error('DRAW_NOT_ALLOWED: ' + a + ' vs ' + b + ' ' + sa + ':' + sb);
+    doc.winner = sa > sb ? a : b;
+    doc.startedAt = new Date(ts - 3600000);
+    doc.endedAt = new Date(ts);
+  }
+  return Object.assign(doc, extra || {});
+}
+
+const add = (col, doc) => db.collection(col).add({ data: doc }).then(r => r._id);
+
+async function cleanup() {
+  const qaPlayers = (await db.collection('players').where({ qaTag: TAG }).get()).data;
+  const qaIds = qaPlayers.map(p => p._id);
+  const cols = ['ratings', 'tags', 'matches', 'sessions', 'players'];
+  const results = await Promise.all(cols.map(col => {
+    const cond = (col === 'players' || col === 'sessions' || col === 'matches')
+      ? { qaTag: TAG }
+      : _.or([{ qaTag: TAG }, { fromPlayerId: _.in(qaIds) }, { toPlayerId: _.in(qaIds) }]);
+    return db.collection(col).where(cond).remove()
+      .then(r => [col, (r.stats && r.stats.removed) || 0]);
+  }));
+  return { ok: true, action: 'cleanup', tag: TAG, removed: Object.fromEntries(results) };
+}
+
+async function seed() {
+  const existing = (await db.collection('players').limit(20).get()).data;
+  const me = existing.find(p => !p.qaTag);
+  if (!me) throw new Error('NO_REAL_PLAYER_FOUND');
+  await cleanup();
+
+  const meId = me._id;
+  const ids = await Promise.all(NAMES.map((_, i) => add('players', {
+    openid: 'qa_openid_' + (i + 1),
+    nickName: NAMES[i],
+    avatarUrl: '',
+    createdAt: new Date('2025-08-01T10:00:00Z'),
+    qaTag: TAG
+  })));
+  const P = {};
+  ids.forEach((id, i) => { P[i + 1] = id; });
+
+  // 1) 2026 赛季 · 自选 · 4 队单循环 · 6 场已结束（含退出留分、3分、犯规）
+  const s1Promise = add('sessions', {
+    creatorOpenid: me.openid, assignMode: 'self', teamSize: 4,
+    teams: {}, captains: { A: null, B: null, C: null, D: null },
+    signed: [], matchIds: [], format: 'round_robin',
+    createdAt: new Date('2026-11-15T12:00:00Z'), qaTag: TAG
+  });
+  // 2) 队长选人 · 进行中 · 蛇形到 D 队
+  const s2Promise = add('sessions', {
+    creatorOpenid: me.openid, assignMode: 'captain', teamSize: 4,
+    teams: { A: [meId, P[4]], B: [P[1], P[5]], C: [P[2], P[6]], D: [P[3], P[7]] },
+    captains: { A: meId, B: P[1], C: P[2], D: P[3] },
+    signed: [meId, P[1], P[2], P[3], P[4], P[5], P[6], P[7], P[8], P[9], P[10], P[11], P[12], P[13]],
+    matchIds: [], createdAt: new Date('2026-12-22T12:00:00Z'), qaTag: TAG
+  });
+  // 3) 两半区+淘汰赛 · 已决出冠军 A
+  const s3Promise = add('sessions', {
+    creatorOpenid: 'qa_openid_1', assignMode: 'self', teamSize: 4,
+    teams: {}, captains: { A: null, B: null, C: null, D: null },
+    signed: [], matchIds: [], format: 'groups_knockout',
+    groups: { G1: ['A', 'B'], G2: ['C', 'D'] },
+    advanceCount: 2, knockoutRound: 2, knockoutBye: null,
+    createdAt: new Date('2026-12-10T11:00:00Z'), qaTag: TAG
+  });
+  // 4) 已报名待分队
+  const s4Promise = add('sessions', {
+    creatorOpenid: me.openid, assignMode: 'self', teamSize: 4,
+    teams: {}, captains: {},
+    signed: [meId, P[1], P[2], P[3], P[4], P[5], P[6], P[7], P[8], P[9]],
+    matchIds: [], createdAt: new Date('2026-12-23T09:00:00Z'), qaTag: TAG
+  });
+  // 5) 2025 上赛季历史球局
+  const s5Promise = add('sessions', {
+    creatorOpenid: 'qa_openid_4', assignMode: 'self', teamSize: 4,
+    teams: {}, captains: { A: null, B: null },
+    signed: [], matchIds: [], format: 'round_robin',
+    createdAt: new Date('2025-11-20T12:00:00Z'), qaTag: TAG
+  });
+  // 6) 进行中比赛 · 现场记分页
+  const s6Promise = add('sessions', {
+    creatorOpenid: me.openid, assignMode: 'self', teamSize: 4,
+    teams: {}, captains: { A: null, B: null },
+    signed: [], matchIds: [], format: 'round_robin',
+    createdAt: new Date('2026-12-23T14:00:00Z'), qaTag: TAG
+  });
+
+  const [s1, , s3, , s5, s6] = await Promise.all([s1Promise, s2Promise, s3Promise, s4Promise, s5Promise, s6Promise]);
+
+  const t1 = {
+    A: [meId, P[1], P[2], P[3]], B: [P[4], P[5], P[6], P[7]],
+    C: [P[8], P[9], P[10], P[11]], D: [P[12], P[13], P[14], P[15]]
+  };
+  const t3 = {
+    A: [meId, P[1], P[2], P[3]], B: [P[4], P[5], P[6], P[7]],
+    C: [P[8], P[9], P[10], P[11]], D: [P[12], P[13], P[14], P[15]]
+  };
+  const t5 = { A: [meId, P[1], P[2], P[3]], B: [P[4], P[5], P[6], P[7]] };
+  const t6 = { A: [meId, P[1], P[2], P[3]], B: [P[4], P[5], P[6], P[7]] };
+  function koParts(teamMap, a, b, pa, pb) {
+    const parts = {};
+    teamMap[a].forEach((id, i) => { parts[id] = part(id, a, pa[i], i % 3); });
+    teamMap[b].forEach((id, i) => { parts[id] = part(id, b, pb[i], i % 2); });
+    return parts;
+  }
+
+  const m1 = [
+    matchDoc(s1, 'A', 'B', {
+      [meId]: part(meId, 'A', 8, 2), [P[1]]: part(P[1], 'A', 6, 1),
+      [P[2]]: part(P[2], 'A', 2, 3), [P[3]]: part(P[3], 'A', 5, 0, false),
+      [P[4]]: part(P[4], 'B', 7, 1), [P[5]]: part(P[5], 'B', 5, 2),
+      [P[6]]: part(P[6], 'B', 4, 0), [P[7]]: part(P[7], 'B', 2, 1)
+    }, true, '2026-11-15T13:00:00Z', 'group', { slot: 0 }),
+    matchDoc(s1, 'A', 'C', {
+      [meId]: part(meId, 'A', 6, 1), [P[1]]: part(P[1], 'A', 4, 2),
+      [P[2]]: part(P[2], 'A', 3, 0), [P[3]]: part(P[3], 'A', 2, 1),
+      [P[8]]: part(P[8], 'C', 8, 0), [P[9]]: part(P[9], 'C', 6, 2),
+      [P[10]]: part(P[10], 'C', 4, 1), [P[11]]: part(P[11], 'C', 3, 1)
+    }, true, '2026-11-29T13:00:00Z', 'group', { slot: 1 }),
+    matchDoc(s1, 'A', 'D', {
+      [meId]: part(meId, 'A', 10, 3), [P[1]]: part(P[1], 'A', 5, 1),
+      [P[2]]: part(P[2], 'A', 4, 0), [P[3]]: part(P[3], 'A', 3, 2),
+      [P[12]]: part(P[12], 'D', 6, 1), [P[13]]: part(P[13], 'D', 5, 2),
+      [P[14]]: part(P[14], 'D', 4, 1), [P[15]]: part(P[15], 'D', 4, 0)
+    }, true, '2026-12-06T13:00:00Z', 'group', { slot: 2 }),
+    matchDoc(s1, 'B', 'C', {
+      [P[4]]: part(P[4], 'B', 6, 1), [P[5]]: part(P[5], 'B', 5, 0),
+      [P[6]]: part(P[6], 'B', 4, 2), [P[7]]: part(P[7], 'B', 4, 1),
+      [P[8]]: part(P[8], 'C', 5, 1), [P[9]]: part(P[9], 'C', 4, 2),
+      [P[10]]: part(P[10], 'C', 4, 0), [P[11]]: part(P[11], 'C', 4, 1)
+    }, true, '2026-12-13T13:00:00Z', 'group', { slot: 3 }),
+    matchDoc(s1, 'B', 'D', {
+      [P[4]]: part(P[4], 'B', 7, 1), [P[5]]: part(P[5], 'B', 5, 2),
+      [P[6]]: part(P[6], 'B', 4, 0), [P[7]]: part(P[7], 'B', 4, 1),
+      [P[12]]: part(P[12], 'D', 5, 1), [P[13]]: part(P[13], 'D', 4, 0),
+      [P[14]]: part(P[14], 'D', 3, 2), [P[15]]: part(P[15], 'D', 2, 1)
+    }, true, '2026-12-19T13:00:00Z', 'group', { slot: 4 }),
+    matchDoc(s1, 'C', 'D', {
+      [P[8]]: part(P[8], 'C', 7, 1), [P[9]]: part(P[9], 'C', 6, 0),
+      [P[10]]: part(P[10], 'C', 5, 1), [P[11]]: part(P[11], 'C', 3, 2),
+      [P[12]]: part(P[12], 'D', 5, 2), [P[13]]: part(P[13], 'D', 4, 1),
+      [P[14]]: part(P[14], 'D', 4, 0), [P[15]]: part(P[15], 'D', 3, 1)
+    }, true, '2026-12-21T13:00:00Z', 'group', { slot: 5 })
+  ];
+  const m3 = [
+    matchDoc(s3, 'A', 'B', koParts(t3, 'A', 'B', [8, 6, 4, 3], [7, 5, 3, 2]), true, '2026-12-10T13:00:00Z', 'group', { group: 'G1', slot: 0 }),
+    matchDoc(s3, 'C', 'D', koParts(t3, 'C', 'D', [7, 6, 5, 3], [5, 4, 3, 2]), true, '2026-12-10T15:00:00Z', 'group', { group: 'G2', slot: 1 }),
+    matchDoc(s3, 'A', 'D', koParts(t3, 'A', 'D', [9, 6, 4, 2], [6, 5, 4, 3]), true, '2026-12-17T13:00:00Z', 'knockout', { round: 1, slot: 0 }),
+    matchDoc(s3, 'B', 'C', koParts(t3, 'B', 'C', [8, 6, 5, 2], [7, 5, 4, 2]), true, '2026-12-17T15:00:00Z', 'knockout', { round: 1, slot: 1 }),
+    matchDoc(s3, 'A', 'B', koParts(t3, 'A', 'B', [10, 7, 5, 3], [8, 6, 4, 2]), true, '2026-12-23T13:00:00Z', 'knockout', { round: 2, slot: 0 })
+  ];
+  const m5 = matchDoc(s5, 'A', 'B', {
+    [meId]: part(meId, 'A', 9, 1), [P[1]]: part(P[1], 'A', 5, 2),
+    [P[2]]: part(P[2], 'A', 3, 0), [P[3]]: part(P[3], 'A', 2, 1, false),
+    [P[4]]: part(P[4], 'B', 8, 1), [P[5]]: part(P[5], 'B', 6, 0),
+    [P[6]]: part(P[6], 'B', 4, 2), [P[7]]: part(P[7], 'B', 3, 1)
+  }, true, '2025-11-20T13:00:00Z', 'group');
+  const m6 = matchDoc(s6, 'A', 'B', {
+    [meId]: part(meId, 'A', 6, 1), [P[1]]: part(P[1], 'A', 4, 2),
+    [P[2]]: part(P[2], 'A', 3, 0), [P[3]]: part(P[3], 'A', 3, 1, false),
+    [P[4]]: part(P[4], 'B', 5, 1), [P[5]]: part(P[5], 'B', 4, 0),
+    [P[6]]: part(P[6], 'B', 3, 2), [P[7]]: part(P[7], 'B', 2, 1)
+  }, false, '2026-12-23T14:00:00Z', 'group');
+  m6.startedAt = new Date('2026-12-23T14:05:00Z');
+
+  const allMatchDocs = m1.concat(m3, [m5, m6]);
+  const matchIds = await Promise.all(allMatchDocs.map(m => add('matches', m)));
+  const m1Ids = matchIds.slice(0, m1.length);
+  const m3Ids = matchIds.slice(m1.length, m1.length + m3.length);
+  const m5Id = matchIds[matchIds.length - 2];
+  const m6Id = matchIds[matchIds.length - 1];
+
+  await Promise.all([
+    db.collection('sessions').doc(s1).update({ data: { teams: t1, signed: [].concat(t1.A, t1.B, t1.C, t1.D), matchIds: m1Ids } }),
+    db.collection('sessions').doc(s3).update({ data: { teams: t3, signed: [].concat(t3.A, t3.B, t3.C, t3.D), matchIds: m3Ids } }),
+    db.collection('sessions').doc(s5).update({ data: { teams: t5, signed: [].concat(t5.A, t5.B), matchIds: [m5Id] } }),
+    db.collection('sessions').doc(s6).update({ data: { teams: t6, signed: [].concat(t6.A, t6.B), matchIds: [m6Id] } })
+  ]);
+
+  const ratingPairs = [
+    [P[1], meId, 4.5], [P[2], meId, 5], [P[3], meId, 3.5],
+    [meId, P[1], 5], [meId, P[2], 4.5], [P[3], P[1], 4],
+    [P[5], P[2], 3.5], [P[6], P[2], 2], [P[1], P[3], 4.5],
+    [P[8], P[4], 3], [P[9], P[5], 2.5], [P[10], P[6], 1.5]
+  ];
+  const tagDefs = [
+    [meId, '神射手', [P[1], P[2], P[3]]],
+    [meId, '防守硬', [P[1], P[5]]],
+    [meId, '靠谱队友', [P[3]]],
+    [P[1], '速度怪', [meId, P[2], P[4], P[6]]],
+    [P[1], '好队长', [meId, P[3]]],
+    [P[2], '篮板王', [P[1], P[5], P[8]]],
+    [P[2], '爱摸鱼', [P[6]]],
+    [P[3], '三分准', [meId, P[9]]],
+    [P[4], '全场最拼的男人', [P[8]]]
+  ];
+  await Promise.all([
+    ...ratingPairs.map(([from, to, score]) => add('ratings', {
+      fromPlayerId: from, toPlayerId: to, score,
+      updatedAt: new Date('2026-12-22T10:00:00Z'), qaTag: TAG
+    })),
+    ...tagDefs.map(([to, text, voters]) => add('tags', {
+      toPlayerId: to, text, voters,
+      createdBy: voters[0], createdAt: new Date('2026-12-20T10:00:00Z'), qaTag: TAG
+    }))
+  ]);
+
+  return {
+    ok: true, action: 'seed', tag: TAG,
+    counts: {
+      players: NAMES.length, sessions: 6, matches: allMatchDocs.length,
+      ratings: ratingPairs.length, tags: tagDefs.length
+    },
+    meId, meName: me.nickName,
+    ids: { s1, s3, s5, s6, m6: m6Id }
+  };
+}
+
+exports.main = async (event) => {
+  const action = (event && event.action) || 'seed';
+  try {
+    if (action === 'seed') return await seed();
+    if (action === 'cleanup') return await cleanup();
+    if (action === 'listRecent') {
+      const since = new Date('2026-12-23T10:00:00Z');
+      const data = (await db.collection('sessions').where({ createdAt: _.gte(since) }).limit(50).get()).data;
+      return { ok: true, sessions: data.map(s => ({ _id: s._id, qaTag: s.qaTag || '', createdAt: s.createdAt, teamCount: Object.keys(s.teams || {}).length, matchCount: (s.matchIds || []).length, signed: (s.signed || []).length })) };
+    }
+    if (action === 'deleteById') {
+      const id = event.sessionId;
+      if (!id) return { ok: false, error: 'NO_ID' };
+      const r = await db.collection('sessions').doc(id).remove();
+      return { ok: true, removed: (r.stats && r.stats.removed) || 0, id };
+    }
+    if (action === 'counts') {
+      const res = {};
+      for (const c of ['players', 'sessions', 'matches', 'ratings', 'tags']) {
+        res[c] = (await db.collection(c).limit(1000).get()).data.length;
+      }
+      return { ok: true, counts: res };
+    }
+    if (action === 'createUnsignedSelfSession') {
+      const qaPlayers = (await db.collection('players').where({ qaTag: TAG }).limit(20).get()).data;
+      if (qaPlayers.length < 4) return { ok: false, error: 'NEED_QA_PLAYERS' };
+      const picks = qaPlayers.slice(0, 8);
+      const half = event && event.half === true ? 2 : 4;
+      const a = picks.slice(0, half).map(p => p._id);
+      const b = picks.slice(half, half * 2).map(p => p._id);
+      const id = await add('sessions', {
+        creatorOpenid: 'qa_openid_1', assignMode: 'self', teamSize: 4,
+        teams: { A: a, B: b }, captains: { A: null, B: null },
+        signed: a.concat(b), matchIds: [], format: 'round_robin',
+        createdAt: new Date(), qaTag: TAG
+      });
+      return { ok: true, sessionId: id };
+    }
+    return { ok: false, error: 'UNKNOWN_ACTION' };
+  } catch (e) {
+    return { ok: false, action, error: e.message || String(e) };
+  }
+};

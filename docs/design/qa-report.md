@@ -55,7 +55,6 @@
 ```bash
 tcb fn invoke qa-seed -e whoismvp-d5gv7x9b78f2ed337 --data '{"action":"cleanup"}'
 tcb fn delete qa-seed -e whoismvp-d5gv7x9b78f2ed337
-rm -rf /tmp/mvp-qa-seed
 ```
 
-清理动作是幂等的，可重复执行；`qa-seed` 云函数本身也是临时的，清理后一并删除，线上仅保留 `api` 与 `login`。
+清理动作是幂等的，可重复执行；`qa-seed` 云函数的完整源码与 `qaTag` 清理谓词已入库 [scripts/qa-seed/index.js](../scripts/qa-seed/index.js)，部署后清理，线上仅保留 `api` 与 `login`。`scripts/test-data.mjs reset` 现已强制 `--qa-only` 并只删 `qaTag: mvpis-qa-local` 的记录。

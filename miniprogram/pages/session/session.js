@@ -16,15 +16,13 @@ Page({
 
   onLoad(options) {
     this.setData({ sessionId: options.id });
-    this.ensureMe().then(() => this.refresh());
+    this.ensureMe().then(() => this.refresh()).catch(e => {
+      this.setData({ loading: false, error: e.message || '获取身份失败，请重试' });
+    });
   },
 
   onShow() {
-    if (this.data.sessionId) {
-      realtime.start(this, () => this.refresh(), {
-        watch: { collection: 'sessions', docId: this.data.sessionId }
-      });
-    }
+    if (this.data.sessionId) realtime.start(this, () => this.refresh());
   },
 
   onHide() { realtime.stop(this); },
@@ -35,7 +33,14 @@ Page({
   },
 
   onRefresh() { realtime.markActivity(this); this.refresh(); },
-  onRetry() { this.setData({ error: '' }, () => this.refresh()); },
+  onRetry() {
+    this.setData({ error: '', loading: true }, () => {
+      if (!this.data.me) this.ensureMe().then(() => this.refresh()).catch(e => {
+        this.setData({ loading: false, error: e.message || '获取身份失败，请重试' });
+      });
+      else this.refresh();
+    });
+  },
 
   ensureMe() {
     return wx.cloud.callFunction({ name: 'login' }).then(res => {
@@ -98,8 +103,11 @@ Page({
         })
       }));
 
-      const snakeView = keys.concat(keys.slice().reverse()).map((t, idx) => ({
-        idx, team: t, active: t === picker || (!picker && t === nextCaptainTeam)
+      const activeKeys = keys.filter(t => s.teams[t].length < size);
+      const snakeKeys = activeKeys.concat(activeKeys.slice().reverse());
+      const activeIdx = snakeKeys.indexOf(picker);
+      const snakeView = snakeKeys.map((t, idx) => ({
+        idx, team: t, active: activeIdx >= 0 ? idx === activeIdx : (idx === 0 && !picker)
       }));
       const teamChoices = keys.map((t, idx) => ({
         key: t, tone: TONES[idx % TONES.length],
@@ -130,15 +138,16 @@ Page({
         })) : [];
       }
 
-      const notSignedView = s.assignMode === 'captain' && s.signed.indexOf(me) < 0
-        ? [{ id: me, name: nameOf(me, pm) }] : [];
+      const notSignedView = s.signed.indexOf(me) < 0
+        ? [{ id: me, name: nameOf(me, pm), initial: nameOf(me, pm).slice(0, 1),
+             avatarUrl: pm[me] && pm[me].avatarUrl ? pm[me].avatarUrl : '' }] : [];
 
       const matchesView = (r.matches || []).map(m => {
         const sum = t => Object.keys(m.parts).reduce((v, id) => m.parts[id].team === t ? v + m.parts[id].points : v, 0);
         const status = m.ended ? '已结束' : (m.startedAt ? '进行中' : '未开始');
         const stageLabel = m.stage === 'knockout'
           ? '淘汰赛 第' + m.round + '轮'
-          : (m.group ? m.group + ' 小组赛' : '单循环');
+          : (m.group ? m.group + ' 半区赛' : '单循环');
         return {
           _id: m._id, title: m.a + ' 队 vs ' + m.b + ' 队',
           scoreText: m.winner ? sum(m.a) + ' : ' + sum(m.b) : (m.startedAt ? sum(m.a) + ' : ' + sum(m.b) : '未开始'),
@@ -193,6 +202,7 @@ Page({
         newTeamCount,
         appendBlocked: isCreator && hasMatches && newTeamCount > 0 && koStarted,
         format: s.format || 'round_robin', advanceCount: s.advanceCount || 2,
+        canGroupsKnockout: keys.length >= 4,
         advanceOptions: Array.from({ length: maxAdvance }, (_, i) => i + 1),
         standingsView, championText: r.champion ? r.champion + ' 队冠军' : '',
         canKnockout, knockoutButtonText: s.knockoutRound ? '生成下一轮' : '生成淘汰赛',
@@ -211,7 +221,14 @@ Page({
       .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
   },
 
-  onJoinSession() { this.run('joinSession'); },
+  onJoinSession() {
+    if (this.data.session && this.data.session.assignMode === 'self') {
+      const me = this.data.notSignedView[0];
+      if (me) this.setData({ assignTarget: Object.assign({}, me, { isMe: true }), assignSheetOpen: true });
+      return;
+    }
+    this.run('joinSession');
+  },
   onJoinTeam(e) { this.run('joinTeam', { team: e.currentTarget.dataset.team }); },
   onAppoint(e) { this.run('appointCaptain', { playerId: e.currentTarget.dataset.id }); },
   onCreateTeamsByCount() { this.run('createTeamsByCount'); },
@@ -234,9 +251,11 @@ Page({
     if (!target || !team) return;
     const choice = this.data.teamChoices.find(c => c.key === team);
     if (choice && choice.full) { wx.showToast({ title: '这支队伍已满员', icon: 'none' }); return; }
-    this.setData({ assignSheetOpen: false, assignTarget: null });
-    if (target.isMe) this.run('joinTeam', { team });
-    else this.run('addTeamMember', { playerId: target.id, team });
+    const action = target.isMe ? 'joinTeam' : 'addTeamMember';
+    const data = target.isMe ? { team } : { playerId: target.id, team };
+    this.run(action, data).then(() => {
+      if (!this.data.error) this.setData({ assignSheetOpen: false, assignTarget: null });
+    });
   },
   onRemoveCaptain(e) { this.run('removeCaptain', { team: e.currentTarget.dataset.team }); },
   onMemberTap(e) {
