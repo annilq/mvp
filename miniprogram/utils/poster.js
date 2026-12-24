@@ -151,4 +151,111 @@ function render(canvas, match, playerMap) {
   });
 }
 
-module.exports = { render };
+
+function renderSessionSummary(canvas, summary) {
+  const rank = summary.rankView || [];
+  const players = summary.playerStats || [];
+  const W = 750;
+  const H = 290 + 40 + Math.max(rank.length, 1) * 62 + 24 + 40 + 34 + Math.max(players.length, 1) * 52 + 70;
+
+  const dpr = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).pixelRatio || 2;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = T.courtFloor;
+  ctx.fillRect(0, 0, W, H);
+  courtLines(ctx, W, H);
+
+  // 白板纸面
+  ctx.fillStyle = T.paper;
+  ctx.fillRect(34, 34, W - 68, H - 68);
+
+  ctx.fillStyle = T.ink2;
+  ctx.font = '24px sans-serif';
+  ctx.fillText(T.brand + ' · 球局总结', 60, 84);
+
+  // 记号笔标题
+  ctx.fillStyle = T.ink;
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText('球局排名 · ' + summary.teamCount + ' 队 ' + summary.matchCount + ' 场', 60, 146);
+  ctx.fillStyle = T.marker;
+  ctx.fillRect(60, 158, 300, 6);
+
+  // 冠军
+  if (summary.champion) {
+    ctx.fillStyle = T.selected;
+    ctx.fillRect(60, 180, W - 120, 68);
+    ctx.fillStyle = T.selectedInk;
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('冠军 · ' + summary.champion + ' 队', W / 2, 224);
+    ctx.textAlign = 'left';
+  }
+
+  // 球队排名
+  let y = 290;
+  ctx.fillStyle = T.ink2;
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('队伍排名（胜率 → 胜负关系）', 60, y);
+  y += 40;
+  rank.forEach((r, i) => {
+    ctx.fillStyle = i === 0 ? T.selected : T.paper;
+    ctx.fillRect(54, y - 38, W - 108, 52);
+    ctx.fillStyle = T.ink;
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText((r.rank) + '. ' + r.team + ' 队', 74, y - 2);
+    ctx.font = '24px sans-serif';
+    ctx.fillStyle = T.ink2;
+    ctx.fillText(r.wins + '胜 ' + r.games + '场 · ' + r.winRate + '%', 300, y - 2);
+    ctx.textAlign = 'right';
+    ctx.fillText(r.points + '分 (' + (r.diff >= 0 ? '+' : '') + r.diff + ')', W - 74, y - 2);
+    ctx.textAlign = 'left';
+    y += 62;
+  });
+
+  // 个人数据
+  y += 24;
+  ctx.fillStyle = T.ink2;
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('个人数据', 60, y);
+  y += 40;
+  ctx.fillStyle = T.ink2;
+  ctx.font = '22px sans-serif';
+  ctx.fillText('球员', 74, y);
+  ctx.fillText('场次', 380, y);
+  ctx.fillText('胜率', 470, y);
+  ctx.fillText('得分', 580, y);
+  ctx.fillText('犯规', 640, y);
+  y += 34;
+  players.forEach(p => {
+    ctx.fillStyle = T.ink;
+    ctx.font = '24px sans-serif';
+    ctx.fillText(p.name.slice(0, 8), 74, y);
+    ctx.fillStyle = T.ink2;
+    ctx.fillText(String(p.games), 380, y);
+    ctx.fillText(p.winRate + '%', 470, y);
+    ctx.fillText(String(p.points), 580, y);
+    ctx.fillText(String(p.fouls), 640, y);
+    y += 52;
+  });
+
+  ctx.fillStyle = T.ink2;
+  ctx.font = '22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(T.brand + ' · 每周一起打球', W * 0.5, H - 48);
+  ctx.textAlign = 'left';
+
+  return new Promise((resolve, reject) => {
+    wx.canvasToTempFilePath({
+      canvas,
+      x: 0, y: 0, width: W, height: H, destWidth: W * dpr, destHeight: H * dpr,
+      success: r => resolve(r.tempFilePath),
+      fail: reject
+    });
+  });
+}
+
+module.exports = { render, renderSessionSummary };
+

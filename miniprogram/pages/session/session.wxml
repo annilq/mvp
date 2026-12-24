@@ -150,6 +150,9 @@
     <view class="u-hint" wx:if="{{appendBlocked}}">淘汰赛已开始，不能再追加新队伍</view>
     <button class="u-btn u-btn-primary" wx:if="{{canKnockout}}" bindtap="onGenerateKnockout">{{knockoutButtonText}}</button>
   </view>
+  <view class="bottom u-safe-bottom summary-actions" wx:if="{{allEnded}}">
+    <button class="u-btn u-btn-ink" bindtap="onShareSummary">生成本次球局总结图（排名 + 个人数据）</button>
+  </view>
 
   <view class="modal-root {{formatModal?'open':''}}">
     <view class="mask" bindtap="onCloseFormat" aria-hidden="true"></view>
@@ -204,4 +207,5 @@
     </view>
   </view>
   </block>
+  <canvas type="2d" id="poster" class="poster-canvas" aria-hidden="true"></canvas>
 </view>

@@ -159,3 +159,4 @@
 .match.ended .win { color: var(--ink-2); }
 .match.ended .sc { color: var(--ink-2); }
 .scorers { width: 100%; font-size: var(--fs-sm); color: var(--ink-2); }
+.poster-canvas { position: fixed; left: -2000rpx; top: 0; width: 750rpx; height: 2400rpx; pointer-events: none; }

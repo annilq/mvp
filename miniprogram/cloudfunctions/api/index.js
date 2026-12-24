@@ -228,6 +228,72 @@ async function handle(action, data, openid) {
     return await loadSessionPayload(session);
   }
 
+  if (action === 'getSessionSummary') {
+    const me = await requirePlayer(openid);
+    await requirePlayer(openid);
+    const session = await getSession(data.sessionId);
+    const payload = await loadSessionPayload(session);
+    const matches = payload.matches || [];
+    if (!matches.length || matches.some(m => !m.ended)) fail('SESSION_NOT_ENDED');
+
+    const keys = teamKeys(session);
+    const st = {};
+    keys.forEach(t => { st[t] = { team: t, wins: 0, games: 0, points: 0, against: 0 }; });
+    matches.forEach(m => {
+      [m.a, m.b].forEach(t => { if (st[t]) st[t].games += 1; });
+      const sa = Object.keys(m.parts).reduce((x, id) => m.parts[id].team === m.a ? x + m.parts[id].points : x, 0);
+      const sb = Object.keys(m.parts).reduce((x, id) => m.parts[id].team === m.b ? x + m.parts[id].points : x, 0);
+      if (st[m.a]) { st[m.a].points += sa; st[m.a].against += sb; }
+      if (st[m.b]) { st[m.b].points += sb; st[m.b].against += sa; }
+      if (st[m.winner]) st[m.winner].wins += 1;
+    });
+    const ranked = keys.slice().sort((x, y) => {
+      const wx = st[x].games ? st[x].wins / st[x].games : 0;
+      const wy = st[y].games ? st[y].wins / st[y].games : 0;
+      if (wy !== wx) return wy - wx;
+      const h = matches.find(m => (m.a === x && m.b === y) || (m.a === y && m.b === x));
+      if (h) return h.winner === y ? 1 : -1;
+      if (st[y].points !== st[x].points) return st[y].points - st[x].points;
+      return x.localeCompare(y);
+    });
+    const rankView = ranked.map((t, i) => ({
+      rank: i + 1, team: t, games: st[t].games, wins: st[t].wins,
+      winRate: st[t].games ? Math.round(st[t].wins / st[t].games * 1000) / 10 : 0,
+      points: st[t].points, against: st[t].against,
+      diff: st[t].points - st[t].against
+    }));
+
+    const byPlayer = {};
+    matches.forEach(m => Object.keys(m.parts).forEach(id => {
+      const p = m.parts[id];
+      if (!byPlayer[id]) byPlayer[id] = { playerId: id, games: 0, wins: 0, points: 0, fouls: 0, team: p.team };
+      if (!p.active && !(p.points > 0) && !(p.fouls > 0)) return;
+      byPlayer[id].games += 1;
+      if (p.team === m.winner) byPlayer[id].wins += 1;
+      byPlayer[id].points += p.points || 0;
+      byPlayer[id].fouls += p.fouls || 0;
+    }));
+    const playerStats = Object.keys(byPlayer).map(id => {
+      const ps = byPlayer[id];
+      return Object.assign({}, ps, {
+        name: (payload.playerMap[id] && payload.playerMap[id].nickName) || ('球员' + id.slice(-4)),
+        winRate: ps.games ? Math.round(ps.wins / ps.games * 1000) / 10 : 0
+      });
+    }).sort((a, b) => b.winRate - a.winRate || b.points - a.points || a.name.localeCompare(b.name));
+
+    return {
+      summary: {
+        sessionId: session._id,
+        teamCount: keys.length,
+        matchCount: matches.length,
+        champion: payload.champion || (rankView[0] ? rankView[0].team : ''),
+        rankView,
+        playerStats,
+        playerMap: payload.playerMap
+      }
+    };
+  }
+
   if (action === 'listSessions') {
     const me = await requirePlayer(openid);
     const res = await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(20).get();

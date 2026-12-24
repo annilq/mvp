@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const poster = require('../../utils/poster');
 const realtime = require('../../utils/realtime');
 
 function nameOf(id, playerMap) { return api.label(id, playerMap); }
@@ -215,6 +216,7 @@ Page({
         advanceOptions: Array.from({ length: maxAdvance }, (_, i) => i + 1),
         standingsView, championText: r.champion ? r.champion + ' 队冠军' : '',
         canKnockout, knockoutButtonText: s.knockoutRound ? '生成下一轮' : '生成淘汰赛',
+        allEnded: hasMatches && (r.matches || []).every(m => m.ended),
         error: '', loading: false
       };
       const sig = JSON.stringify(payload);
@@ -283,6 +285,27 @@ Page({
   },
   onAppend() { this.run('appendTeamMatches'); },
   onGenerateKnockout() { this.run('generateKnockout'); },
+  onShareSummary() {
+    wx.showLoading({ title: '生成中' });
+    api.call('getSessionSummary', { sessionId: this.data.sessionId }).then(r => {
+      return new Promise((resolve, reject) => {
+        wx.createSelectorQuery().in(this).select('#poster').fields({ node: true, size: true }).exec(res => {
+          const node = res && res[0] && res[0].node;
+          if (!node) { wx.hideLoading(); wx.showToast({ title: '画布未就绪', icon: 'none' }); resolve(null); return; }
+          poster.renderSessionSummary(node, r.summary).then(path => {
+            wx.hideLoading();
+            if (wx.showShareImageMenu) {
+              wx.showShareImageMenu({ path, fail: () => {
+                wx.previewImage({ urls: [path] });
+                wx.showToast({ title: '可长按图片保存后发群', icon: 'none', duration: 2500 });
+              }});
+            } else if (wx.previewImage) wx.previewImage({ urls: [path] });
+            resolve(null);
+          }).catch(() => { wx.hideLoading(); wx.showToast({ title: '生成图片失败', icon: 'none' }); resolve(null); });
+        });
+      });
+    }).catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+  },
   onShareAppMessage() {
     return {
       title: 'themvpis · 来加入这场篮球约球',

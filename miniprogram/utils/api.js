@@ -33,6 +33,7 @@ function friendlyError(raw) {
     [/TOO_FEW_TEAMS/i, '至少需要 4 支队伍才能分半区'],
     [/NOT_ENOUGH_PLAYERS/i, '待选人数不足，无法按每队人数建队'],
     [/BAD_TEAM/i, '队伍不存在或两队相同'],
+    [/SESSION_NOT_ENDED/i, '还有比赛没结束，全部结束后才能生成球局总结'],
     [/REQUEST_FAILED/i, '请求未完成，请稍后重试']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
