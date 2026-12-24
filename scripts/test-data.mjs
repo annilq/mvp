@@ -70,6 +70,7 @@ if (cmd === 'reset') {
   console.log('qa-only reset done');
 } else if (cmd === 'seed') {
   const count = Number(process.argv[3]) || 4;
+  const teamSize = 4;
   const now = Date.now();
   const docs = Array.from({ length: count }, (_, i) => ({
     openid: 'qa_local_' + now + '_' + i,
@@ -85,8 +86,10 @@ if (cmd === 'reset') {
   const teams = {};
   const captains = {};
   players.forEach((p, i) => {
-    const key = String.fromCharCode(65 + i);
-    teams[key] = [p._id];
+    const t = Math.floor(i / teamSize);
+    const key = String.fromCharCode(65 + t);
+    if (!teams[key]) teams[key] = [];
+    teams[key].push(p._id);
     captains[key] = null;
   });
   const session = {

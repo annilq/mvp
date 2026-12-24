@@ -156,19 +156,31 @@ function renderSessionSummary(canvas, summary) {
   const rank = summary.rankView || [];
   const players = summary.playerStats || [];
   const W = 750;
-  const H = 290 + 40 + Math.max(rank.length, 1) * 62 + 24 + 40 + 34 + Math.max(players.length, 1) * 52 + 70;
+
+  // 个人数据按两列排，20 人只有 10 行；人数再多就继续加列并把整张图压到高度上限内。
+  const COLS_BY_COUNT = players.length <= 8 ? 1 : players.length <= 24 ? 2 : 3;
+  const cols = COLS_BY_COUNT;
+  const colW = (W - 120) / cols;
+  const rowH = 52;
+  const playerRows = Math.ceil(players.length / cols);
+  const rankH = Math.max(rank.length, 1) * 62;
+  const playerH = playerRows * rowH;
+  const H = 290 + 40 + rankH + 24 + 40 + 34 + playerH + 70;
+  // 单张图高度上限；超过就按比例缩小字号与行高由调用方决定不处理（20 人在 2 列下约 1100）。
+  const MAX_H = 2200;
 
   const dpr = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).pixelRatio || 2;
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
+  const scale = H > MAX_H ? MAX_H / H : 1;
+  const cw = Math.round(W * dpr), ch = Math.round(H * scale * dpr);
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
+  ctx.scale(dpr * scale, dpr * scale);
 
   ctx.fillStyle = T.courtFloor;
   ctx.fillRect(0, 0, W, H);
   courtLines(ctx, W, H);
 
-  // 白板纸面
   ctx.fillStyle = T.paper;
   ctx.fillRect(34, 34, W - 68, H - 68);
 
@@ -176,14 +188,12 @@ function renderSessionSummary(canvas, summary) {
   ctx.font = '24px sans-serif';
   ctx.fillText(T.brand + ' · 球局总结', 60, 84);
 
-  // 记号笔标题
   ctx.fillStyle = T.ink;
   ctx.font = 'bold 40px sans-serif';
   ctx.fillText('球局排名 · ' + summary.teamCount + ' 队 ' + summary.matchCount + ' 场', 60, 146);
   ctx.fillStyle = T.marker;
   ctx.fillRect(60, 158, 300, 6);
 
-  // 冠军
   if (summary.champion) {
     ctx.fillStyle = T.selected;
     ctx.fillRect(60, 180, W - 120, 68);
@@ -194,7 +204,6 @@ function renderSessionSummary(canvas, summary) {
     ctx.textAlign = 'left';
   }
 
-  // 球队排名
   let y = 290;
   ctx.fillStyle = T.ink2;
   ctx.font = 'bold 26px sans-serif';
@@ -219,27 +228,41 @@ function renderSessionSummary(canvas, summary) {
   y += 24;
   ctx.fillStyle = T.ink2;
   ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('个人数据', 60, y);
+  ctx.fillText('个人数据（' + players.length + ' 人）', 60, y);
   y += 40;
-  ctx.fillStyle = T.ink2;
-  ctx.font = '22px sans-serif';
-  ctx.fillText('球员', 74, y);
-  ctx.fillText('场次', 380, y);
-  ctx.fillText('胜率', 470, y);
-  ctx.fillText('得分', 580, y);
-  ctx.fillText('犯规', 640, y);
+  const headerY = y;
+  for (let c = 0; c < cols; c++) {
+    const ox = 60 + c * colW;
+    ctx.fillStyle = T.ink2;
+    ctx.font = '20px sans-serif';
+    ctx.fillText('球员', ox + 10, headerY);
+    ctx.fillText('场', ox + colW - 118, headerY);
+    ctx.fillText('胜率', ox + colW - 82, headerY);
+    ctx.fillText('分', ox + colW - 26, headerY);
+    if (c > 0) {
+      ctx.strokeStyle = T.line;
+      ctx.beginPath();
+      ctx.moveTo(ox - 8, headerY - 20);
+      ctx.lineTo(ox - 8, headerY + 32 + playerRows * rowH - 8);
+      ctx.stroke();
+    }
+  }
   y += 34;
-  players.forEach(p => {
+  players.forEach((p, i) => {
+    const c = Math.floor(i / playerRows);
+    const r2 = i % playerRows;
+    const ox = 60 + c * colW;
+    const ry = y + r2 * rowH;
     ctx.fillStyle = T.ink;
     ctx.font = '24px sans-serif';
-    ctx.fillText(p.name.slice(0, 8), 74, y);
+    ctx.fillText(p.name.slice(0, 8), ox + 10, ry);
     ctx.fillStyle = T.ink2;
-    ctx.fillText(String(p.games), 380, y);
-    ctx.fillText(p.winRate + '%', 470, y);
-    ctx.fillText(String(p.points), 580, y);
-    ctx.fillText(String(p.fouls), 640, y);
-    y += 52;
+    ctx.font = '22px sans-serif';
+    ctx.fillText(String(p.games), ox + colW - 118, ry);
+    ctx.fillText(p.winRate + '%', ox + colW - 82, ry);
+    ctx.fillText(String(p.points), ox + colW - 26, ry);
   });
+  y += playerH;
 
   ctx.fillStyle = T.ink2;
   ctx.font = '22px sans-serif';
@@ -250,7 +273,7 @@ function renderSessionSummary(canvas, summary) {
   return new Promise((resolve, reject) => {
     wx.canvasToTempFilePath({
       canvas,
-      x: 0, y: 0, width: W, height: H, destWidth: W * dpr, destHeight: H * dpr,
+      x: 0, y: 0, width: W, height: H * scale, destWidth: cw, destHeight: ch,
       success: r => resolve(r.tempFilePath),
       fail: reject
     });
