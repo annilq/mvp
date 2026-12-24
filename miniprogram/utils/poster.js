@@ -230,17 +230,26 @@ function renderSessionSummary(canvas, summary) {
   ctx.font = 'bold 26px sans-serif';
   ctx.fillText('个人数据（' + players.length + ' 人）', 60, y);
   y += 40;
+  // 表格：姓名 ｜ 三分 ｜ 两分 ｜ 总分；两列并排以容纳 32 人
   const headerY = y;
+  const x3 = colW - 105, x2 = colW - 55, xT = colW - 10;
   for (let c = 0; c < cols; c++) {
     const ox = 60 + c * colW;
     ctx.fillStyle = T.ink2;
-    ctx.font = '20px sans-serif';
-    ctx.fillText('球员', ox + 10, headerY);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('姓名', ox + 10, headerY);
     ctx.textAlign = 'right';
-    ctx.fillText('总分(三分,两分)', ox + colW - 10, headerY);
+    ctx.fillText('三分', ox + x3, headerY);
+    ctx.fillText('两分', ox + x2, headerY);
+    ctx.fillText('总分', ox + xT, headerY);
     ctx.textAlign = 'left';
+    // 表头分隔线
+    ctx.strokeStyle = T.line;
+    ctx.beginPath();
+    ctx.moveTo(ox + 6, headerY + 12);
+    ctx.lineTo(ox + colW - 6, headerY + 12);
+    ctx.stroke();
     if (c > 0) {
-      ctx.strokeStyle = T.line;
       ctx.beginPath();
       ctx.moveTo(ox - 8, headerY - 20);
       ctx.lineTo(ox - 8, headerY + 32 + playerRows * rowH - 8);
@@ -254,12 +263,15 @@ function renderSessionSummary(canvas, summary) {
     const ox = 60 + c * colW;
     const ry = y + r2 * rowH;
     ctx.fillStyle = T.ink;
-    ctx.font = '24px sans-serif';
+    ctx.font = '22px sans-serif';
     ctx.fillText(p.name.slice(0, cols === 2 ? 5 : 8), ox + 10, ry);
     ctx.fillStyle = T.ink2;
-    ctx.font = '20px sans-serif';
+    ctx.font = '22px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(p.points + '(三分:' + (p.pts3 || 0) + ',两分:' + (p.pts2 || 0) + ')', ox + colW - 10, ry);
+    ctx.fillText(String(p.pts3 || 0), ox + x3, ry);
+    ctx.fillText(String(p.pts2 || 0), ox + x2, ry);
+    ctx.fillStyle = T.ink;
+    ctx.fillText(String(p.points), ox + xT, ry);
     ctx.textAlign = 'left';
   });
   y += playerH;
