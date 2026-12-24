@@ -166,7 +166,7 @@ function renderSessionSummary(canvas, summary) {
   const playerRows = Math.ceil(players.length / cols);
   const rankH = Math.max(rank.length, 1) * 62;
   const playerH = playerRows * rowH;
-  const H = 290 + 40 + rankH + 24 + 40 + 34 + playerH + 70;
+  const H = 290 + 40 + rankH + 24 + 40 + 54 + playerH + 70;
   // 单张图高度上限；超过就按比例缩小字号与行高由调用方决定不处理（20 人在 2 列下约 1100）。
   const MAX_H = 2200;
 
@@ -247,17 +247,17 @@ function renderSessionSummary(canvas, summary) {
     // 表头分隔线
     ctx.strokeStyle = T.line;
     ctx.beginPath();
-    ctx.moveTo(ox + 6, headerY + 12);
-    ctx.lineTo(ox + colW - 6, headerY + 12);
+    ctx.moveTo(ox + 6, headerY + 16);
+    ctx.lineTo(ox + colW - 6, headerY + 16);
     ctx.stroke();
     if (c > 0) {
       ctx.beginPath();
       ctx.moveTo(ox - gap / 2, headerY - 20);
-      ctx.lineTo(ox - gap / 2, headerY + 32 + playerRows * rowH - 8);
+      ctx.lineTo(ox - gap / 2, headerY + 54 + playerRows * rowH - 8);
       ctx.stroke();
     }
   }
-  y += 34;
+  y += 54;
   players.forEach((p, i) => {
     const c = Math.floor(i / playerRows);
     const r2 = i % playerRows;
