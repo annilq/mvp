@@ -157,8 +157,8 @@ function renderSessionSummary(canvas, summary) {
   const players = summary.playerStats || [];
   const W = 750;
 
-  // 个人数据按两列排，20 人只有 10 行；人数再多就继续加列并把整张图压到高度上限内。
-  const COLS_BY_COUNT = players.length <= 8 ? 1 : players.length <= 24 ? 2 : 3;
+  // 个人数据最多两列：8 人内单列，32 人双列 16 行；高度超 MAX_H 时整图按比例缩小。
+  const COLS_BY_COUNT = players.length <= 8 ? 1 : 2;
   const cols = COLS_BY_COUNT;
   const colW = (W - 120) / cols;
   const rowH = 52;
