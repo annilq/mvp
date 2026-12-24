@@ -166,7 +166,7 @@ function renderSessionSummary(canvas, summary) {
   const playerRows = Math.ceil(players.length / cols);
   const rankH = Math.max(rank.length, 1) * 62;
   const playerH = playerRows * rowH;
-  const H = 290 + 40 + rankH + 24 + 40 + 54 + playerH + 70;
+  const H = 290 + 72 + rankH + 24 + 40 + 54 + playerH + 70;
   // 单张图高度上限；超过就按比例缩小字号与行高由调用方决定不处理（20 人在 2 列下约 1100）。
   const MAX_H = 2200;
 
@@ -209,7 +209,7 @@ function renderSessionSummary(canvas, summary) {
   ctx.fillStyle = T.ink2;
   ctx.font = 'bold 26px sans-serif';
   ctx.fillText('队伍排名（胜率 → 胜负关系）', 60, y);
-  y += 40;
+  y += 72;
   rank.forEach((r, i) => {
     ctx.fillStyle = i === 0 ? T.selected : T.paper;
     ctx.fillRect(54, y - 38, W - 108, 52);
