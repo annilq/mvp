@@ -3,7 +3,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 
-const TAG = 'mvpis-qa-20261223';
+const { qaTag: TAG } = require('./qa-tag.json');
 const NAMES = [
   '阿哲', '老周', '阿明', '阿飞', '小陈', '大壮', '小林', '胖虎',
   '阿凯', '栋栋', '亮亮', '大鹏', '老钱', '小宇', '铁柱'

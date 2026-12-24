@@ -236,9 +236,9 @@ function renderSessionSummary(canvas, summary) {
     ctx.fillStyle = T.ink2;
     ctx.font = '20px sans-serif';
     ctx.fillText('球员', ox + 10, headerY);
-    ctx.fillText('场', ox + colW - 118, headerY);
-    ctx.fillText('胜率', ox + colW - 82, headerY);
-    ctx.fillText('分', ox + colW - 26, headerY);
+    ctx.textAlign = 'right';
+    ctx.fillText('总分(三分,两分)', ox + colW - 10, headerY);
+    ctx.textAlign = 'left';
     if (c > 0) {
       ctx.strokeStyle = T.line;
       ctx.beginPath();
@@ -255,12 +255,12 @@ function renderSessionSummary(canvas, summary) {
     const ry = y + r2 * rowH;
     ctx.fillStyle = T.ink;
     ctx.font = '24px sans-serif';
-    ctx.fillText(p.name.slice(0, 8), ox + 10, ry);
+    ctx.fillText(p.name.slice(0, cols === 2 ? 5 : 8), ox + 10, ry);
     ctx.fillStyle = T.ink2;
-    ctx.font = '22px sans-serif';
-    ctx.fillText(String(p.games), ox + colW - 118, ry);
-    ctx.fillText(p.winRate + '%', ox + colW - 82, ry);
-    ctx.fillText(String(p.points), ox + colW - 26, ry);
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(p.points + '(三分:' + (p.pts3 || 0) + ',两分:' + (p.pts2 || 0) + ')', ox + colW - 10, ry);
+    ctx.textAlign = 'left';
   });
   y += playerH;
 
@@ -281,4 +281,3 @@ function renderSessionSummary(canvas, summary) {
 }
 
 module.exports = { render, renderSessionSummary };
-

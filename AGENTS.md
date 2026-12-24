@@ -14,4 +14,4 @@ Single-context layout: `GLOSSARY.md` at the root and ADRs under `docs/adr/`. See
 
 ### Cloud functions and WeChat cloud ops
 
-When editing `miniprogram/cloudfunctions`, deploying cloud functions, changing cloud DB collections or storage, or debugging avatar/realtime sync, read `docs/agents/cloud-ops.md` first.
+When editing `miniprogram/cloudfunctions`, deploying cloud functions, changing cloud DB collections or storage, writing test-data scripts or QA tags, or debugging avatar/realtime sync, read `docs/agents/cloud-ops.md` first.

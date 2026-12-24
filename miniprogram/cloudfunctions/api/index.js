@@ -127,7 +127,7 @@ function makeMatch(session, a, b) {
   const parts = {};
   session.teams[a].concat(session.teams[b]).forEach(id => {
     parts[id] = { playerId: id, team: session.teams[a].indexOf(id) >= 0 ? a : b,
-                  points: 0, fouls: 0, active: true };
+                  points: 0, pts3: 0, pts2: 0, fouls: 0, active: true };
   });
   return { sessionId: session._id, a, b, parts, winner: null, ended: false, createdAt: new Date() };
 }
@@ -266,11 +266,13 @@ async function handle(action, data, openid) {
     const byPlayer = {};
     matches.forEach(m => Object.keys(m.parts).forEach(id => {
       const p = m.parts[id];
-      if (!byPlayer[id]) byPlayer[id] = { playerId: id, games: 0, wins: 0, points: 0, fouls: 0, team: p.team };
+      if (!byPlayer[id]) byPlayer[id] = { playerId: id, games: 0, wins: 0, points: 0, pts3: 0, pts2: 0, fouls: 0, team: p.team };
       if (!p.active && !(p.points > 0) && !(p.fouls > 0)) return;
       byPlayer[id].games += 1;
       if (p.team === m.winner) byPlayer[id].wins += 1;
       byPlayer[id].points += p.points || 0;
+      byPlayer[id].pts3 += p.pts3 || 0;
+      byPlayer[id].pts2 += p.pts2 || 0;
       byPlayer[id].fouls += p.fouls || 0;
     }));
     const playerStats = Object.keys(byPlayer).map(id => {
@@ -279,7 +281,7 @@ async function handle(action, data, openid) {
         name: (payload.playerMap[id] && payload.playerMap[id].nickName) || ('球员' + id.slice(-4)),
         winRate: ps.games ? Math.round(ps.wins / ps.games * 1000) / 10 : 0
       });
-    }).sort((a, b) => b.winRate - a.winRate || b.points - a.points || a.name.localeCompare(b.name));
+    }).sort((a, b) => b.points - a.points || b.pts3 - a.pts3 || a.name.localeCompare(b.name));
 
     return {
       summary: {
@@ -728,7 +730,7 @@ async function handle(action, data, openid) {
       if (t !== m.a && t !== m.b) fail('BAD_TEAM');
       await players.doc(id).get().catch(() => fail('PLAYER_NOT_FOUND'));
       await matches.doc(m._id).update({
-        data: { ['parts.' + id]: { playerId: id, team: t, points: 0, fouls: 0, active: true } }
+        data: { ['parts.' + id]: { playerId: id, team: t, points: 0, pts3: 0, pts2: 0, fouls: 0, active: true } }
       });
     } else if (action === 'matchToggle') {
       const p = m.parts[data.playerId];
@@ -744,13 +746,23 @@ async function handle(action, data, openid) {
       if (mode === 'add' || mode === 'sub') {
         const v = Number(data.value);
         if (v !== 1 && v !== 2 && v !== 3) fail('BAD_VALUE');
+        const bucket = v === 3 ? 'pts3' : v === 2 ? 'pts2' : null;
         if (mode === 'add') {
-          await matches.doc(m._id).update({ data: { [path + 'points']: _.inc(v) } });
+          const u = { [path + 'points']: _.inc(v) };
+          if (bucket) u[path + bucket] = _.inc(1);
+          await matches.doc(m._id).update({ data: u });
         } else {
-          const r = await matches.where({ _id: m._id, [path + 'points']: _.gte(v) })
-            .update({ data: { [path + 'points']: _.inc(-v) } });
-          if (!r.stats || !r.stats.updated) {
-            await matches.doc(m._id).update({ data: { [path + 'points']: 0 } });
+          let r = null;
+          if (bucket) {
+            r = await matches.where({ _id: m._id, [path + 'points']: _.gte(v), [path + bucket]: _.gte(1) })
+              .update({ data: { [path + 'points']: _.inc(-v), [path + bucket]: _.inc(-1) } });
+          }
+          if (!r || !r.stats || !r.stats.updated) {
+            r = await matches.where({ _id: m._id, [path + 'points']: _.gte(v) })
+              .update({ data: { [path + 'points']: _.inc(-v) } });
+            if (!r.stats || !r.stats.updated) {
+              await matches.doc(m._id).update({ data: { [path + 'points']: 0 } });
+            }
           }
         }
       } else if (mode === 'foul+') {

@@ -10,6 +10,5 @@
 - `11-ended-frozen.png`：已结束比赛，名单/分数定格（P0-2）
 - `12-scoring-sheet-88.png`：88rpx 8 键记分面板（P1）
 - `13-scoring-undo-inside-sheet.png`：面板内置撤销上一笔（P1）
-- `14-after-cleanup.png`：qaTag 清理后首页
 
 `03-session-captain.png` / `04-match-scoring.png` / `05-scoring-sheet.png` / `07-evaluation-detail.png` 为早期迭代截图，仅作历史参考，已被 08–13 替代。

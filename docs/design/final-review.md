@@ -12,11 +12,14 @@ Method: 4-track parallel (视觉 agent-11 · 交互 agent-12 · 无障碍 agent-
 | 性能、技术实现与业务闭环 | 2/4 | 领域规则集中、渲染精简；结束比赛可变更、测试数据清理无守卫、实时方案与 ADR 冲突 |
 | **合计** | **9/16（56%）** | **Acceptable — 上线前仍有 3 个 P0 与若干 P1 需处理** |
 
+> 本表为 2026-12-23 基线评分；P0/P1 修复与验证进展见 [qa-report.md](qa-report.md) 第 3、5 节与 [DESIGN.md](../../DESIGN.md)「验证状态」。
+
 ## P0（上线阻断）
 
 1. **自选模式未报名球员无法加入球局**：`session.js:133` `notSignedView` 仅队长模式；分享链接进入的自选模式球员没有任何参加入口。
 2. **结束比赛后仍可被改分但胜方不重算**：`cloudfunctions/api/index.js:645-699` 五个动作无 `m.ended` 守卫；`match.js:139` 文案「分数仍可改」与 UI 隐藏记分、后端允许改分三方矛盾；可产生「A 队胜 · 12:20」与错误的赛季统计/海报。
 3. **测试数据清理无守卫且不可从仓库复现**：`scripts/test-data.mjs:59-63` `reset` 用空查询删除所有 sessions/matches；`qa-seed` 仅在 `/tmp/mvp-qa-seed`，`qaTag: mvpis-qa-20261223` 清理谓词未入库。
+   - **已修复**：`qa-seed` 完整源码与 `cleanup` 谓词已入库（`scripts/qa-seed/index.js`），`test-data.mjs reset` 强制 `--qa-only` 并只删带 `qaTag` 的记录；规范见 [cloud-ops.md](../agents/cloud-ops.md)「Test data tagging」与 [qa-report.md](qa-report.md) 第 5 节。
 
 ## P1（按影响排序）
 

@@ -1,6 +1,6 @@
 # themvpis · 测试数据与流程验证报告
 
-> 数据批次标记：`mvpis-qa-20261223`。所有测试数据均带此 `qaTag`，上线前可一键定向清除，不触碰真实注册的球员（刘强）。
+> 数据批次标记：`mvpis-qa-20261223`。本报告涉及的云端造数记录（5 个集合）均带此 `qaTag`，上线前可一键定向清除，不触碰真实注册的球员（刘强）。本地脚本 `scripts/test-data.mjs` 共用同一标记（统一存放于 `scripts/qa-seed/qa-tag.json`），规范见 [cloud-ops.md](../agents/cloud-ops.md)「Test data tagging」。
 
 ## 1. 测试数据设计（按业务流程铺排）
 
@@ -50,11 +50,11 @@
 
 ## 5. 上线前统一清数据
 
-测试数据全部带 `qaTag: "mvpis-qa-20261223"`，清理只删除带该标记的记录及与其关联的评分/标签，真实球员及其资料不受影响：
+测试数据全部带 `qaTag: "mvpis-qa-20261223"`。`cleanup` 对 `players` / `sessions` / `matches` 按 `{ qaTag }` 删除，对 `ratings` / `tags` 按 `{ qaTag }` 或关联到已标记球员的 `fromPlayerId` / `toPlayerId` 删除，真实球员及其资料不受影响：
 
 ```bash
 tcb fn invoke qa-seed -e whoismvp-d5gv7x9b78f2ed337 --data '{"action":"cleanup"}'
 tcb fn delete qa-seed -e whoismvp-d5gv7x9b78f2ed337
 ```
 
-清理动作是幂等的，可重复执行；`qa-seed` 云函数的完整源码与 `qaTag` 清理谓词已入库 [scripts/qa-seed/index.js](../scripts/qa-seed/index.js)，部署后清理，线上仅保留 `api` 与 `login`。`scripts/test-data.mjs reset` 现已强制 `--qa-only` 并只删 `qaTag: mvpis-qa-local` 的记录。
+清理动作是幂等的，可重复执行；`qa-seed` 云函数的完整源码与 `qaTag` 清理谓词已入库 [scripts/qa-seed/index.js](../scripts/qa-seed/index.js)（与 `qa-tag.json` 一同部署），部署后清理，线上仅保留 `api` 与 `login`。`scripts/test-data.mjs reset --qa-only` 共用 `qaTag: mvpis-qa-20261223`，按 5 个集合的标记及相关 ID 定向删除，并兼容旧 `mvpis-qa-local` 记录。

@@ -24,10 +24,25 @@ Runtime must be `Nodejs24.11`. `Nodejs16.13` and `Nodejs20.19` crash before user
 - `db.collection(...).watch()` is unavailable in database_v2 (`EC_ERR_SYSTEM empty addr`). Both session and match pages use `utils/realtime.js` 4s active / 15s idle backoff polling (ADR 0008).
 - `cloud_db_write_struct` `updateCollection` with `CreateIndexes` reports success but `listIndexes` still shows only the default `_id_` and `_openid_1` indexes in this pgdoc environment. Prefer pushing date filters into the query (`getDashboard` uses `endedAt: _.gte(start)`) and batching reads/writes over relying on custom indexes.
 
+## Test data tagging
+
+Test data is identified by a `qaTag` string field on the document. There is no collection schema or `isTestData` column: the five collections (`players`, `sessions`, `matches`, `ratings`, `tags`) are schemaless, and the `api` / `login` cloud functions never read or write `qaTag`. Records created by real users therefore have no `qaTag`.
+
+Both test-data scripts read the single batch tag from [scripts/qa-seed/qa-tag.json](../../scripts/qa-seed/qa-tag.json) (`mvpis-qa-20261223`). When deploying `qa-seed`, deploy the whole `scripts/qa-seed` directory so the JSON file is included.
+
+Every test-data script must stamp every document it inserts with its batch `qaTag`, and every cleanup must be scoped to that tag or to records associated with tagged players/sessions. Never delete with an empty query.
+
+| Script | `qaTag` | Tagged collections | Cleanup |
+|---|---|---|---|
+| [scripts/qa-seed/index.js](../../scripts/qa-seed/index.js) | `mvpis-qa-20261223` | `players`, `sessions`, `matches`, `ratings`, `tags` | `cleanup` action, idempotent: `{ qaTag }` on `players` / `sessions` / `matches`; on `ratings` / `tags`, `{ qaTag }` OR `fromPlayerId` / `toPlayerId` in the tagged player IDs |
+| [scripts/test-data.mjs](../../scripts/test-data.mjs) | `mvpis-qa-20261223` (shared) | `players`, `sessions`, `matches` (when ≥2 teams), `ratings`, `tags` | `reset --qa-only` (flag mandatory): deletes `matches` by `sessionId` of QA sessions, then all five collections by `{ qaTag }`, plus `ratings` / `tags` associated with tagged players |
+
+Legacy data written before the tag unification (`qaTag: mvpis-qa-local`, `openid` starting with `qa_local_`, `_id` starting with `seed_`) is still recognized by `reset --qa-only` so existing local test data can be removed.
+
 ## Verification
 
 - `bash scripts/check.sh` (or `npm run check` in `miniprogram/`) runs JS syntax, page/component file presence, and WXML tag balance. `scripts/install-hooks.sh` installs it as a pre-commit hook.
-- `node scripts/test-data.mjs seed` creates a reusable test session; `node scripts/test-data.mjs reset` clears `sessions` and `matches`. Both confirmations happen in DevTools.
+- `node scripts/test-data.mjs seed [teamCount]` creates a reusable QA-tagged test session; `node scripts/test-data.mjs reset --qa-only` deletes only QA-tagged records and refuses to run without `--qa-only`. Both confirmations happen in DevTools.
 
 ## Simulator automation quirks
 
