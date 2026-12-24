@@ -160,7 +160,8 @@ function renderSessionSummary(canvas, summary) {
   // 个人数据最多两列：8 人内单列，32 人双列 16 行；高度超 MAX_H 时整图按比例缩小。
   const COLS_BY_COUNT = players.length <= 8 ? 1 : 2;
   const cols = COLS_BY_COUNT;
-  const colW = (W - 120) / cols;
+  const gap = cols > 1 ? 40 : 0;
+  const colW = (W - 120 - gap * (cols - 1)) / cols;
   const rowH = 52;
   const playerRows = Math.ceil(players.length / cols);
   const rankH = Math.max(rank.length, 1) * 62;
@@ -234,7 +235,7 @@ function renderSessionSummary(canvas, summary) {
   const headerY = y;
   const x3 = colW - 105, x2 = colW - 55, xT = colW - 10;
   for (let c = 0; c < cols; c++) {
-    const ox = 60 + c * colW;
+    const ox = 60 + c * (colW + gap);
     ctx.fillStyle = T.ink2;
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText('姓名', ox + 10, headerY);
@@ -251,8 +252,8 @@ function renderSessionSummary(canvas, summary) {
     ctx.stroke();
     if (c > 0) {
       ctx.beginPath();
-      ctx.moveTo(ox - 8, headerY - 20);
-      ctx.lineTo(ox - 8, headerY + 32 + playerRows * rowH - 8);
+      ctx.moveTo(ox - gap / 2, headerY - 20);
+      ctx.lineTo(ox - gap / 2, headerY + 32 + playerRows * rowH - 8);
       ctx.stroke();
     }
   }
@@ -260,7 +261,7 @@ function renderSessionSummary(canvas, summary) {
   players.forEach((p, i) => {
     const c = Math.floor(i / playerRows);
     const r2 = i % playerRows;
-    const ox = 60 + c * colW;
+    const ox = 60 + c * (colW + gap);
     const ry = y + r2 * rowH;
     ctx.fillStyle = T.ink;
     ctx.font = '22px sans-serif';
