@@ -95,6 +95,43 @@
   <view class="u-sec">比赛 ({{matchesView.length}})</view>
   <view class="winner" wx:if="{{championText}}">{{championText}}</view>
   <view class="u-empty" wx:if="{{!matchesView.length}}">还没有生成比赛，分队完成后由创建者生成赛程</view>
+
+  <block wx:if="{{liveMatches.length}}">
+    <view class="u-sec sub-sec live-head">进行中 ({{liveMatches.length}})</view>
+    <view class="row match live" wx:for="{{liveMatches}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch"
+          hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+          aria-label="{{item.title}}，{{item.scoreText}}，{{item.statusText}}">
+      <view class="stage">{{item.stageLabel}}</view>
+      <view class="nm">{{item.title}}</view>
+      <view class="sc u-num">{{item.scoreText}}</view>
+      <view class="status live">{{item.statusText}}</view>
+    </view>
+  </block>
+
+  <block wx:if="{{pendingMatches.length}}">
+    <view class="u-sec sub-sec">未开始 ({{pendingMatches.length}})</view>
+    <view class="row match" wx:for="{{pendingMatches}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch"
+          hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+          aria-label="{{item.title}}，未开始">
+      <view class="stage">{{item.stageLabel}}</view>
+      <view class="nm">{{item.title}}</view>
+      <view class="sc u-num">未开始</view>
+    </view>
+  </block>
+
+  <block wx:if="{{endedMatches.length}}">
+    <view class="u-sec sub-sec">已结束 ({{endedMatches.length}})</view>
+    <view class="row match ended" wx:for="{{endedMatches}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch"
+          hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+          aria-label="{{item.title}}，{{item.resultText}}，已结束">
+      <view class="stage">{{item.stageLabel}}</view>
+      <view class="nm">{{item.title}}</view>
+      <view class="sc u-num">{{item.scoreText}}</view>
+      <view class="win" wx:if="{{item.resultText}}">{{item.resultText}}</view>
+      <view class="scorers" wx:if="{{item.scorers}}">{{item.scorers}}</view>
+    </view>
+  </block>
+
   <view class="u-sec sub-sec" wx:if="{{standingsView.length}}">半区排名</view>
   <view class="u-card" wx:for="{{standingsView}}" wx:key="group">
     <view class="sec-title">{{item.group == 'G1' ? '上半区' : '下半区'}}</view>
@@ -102,15 +139,6 @@
       <view class="nm">{{row.rank}}. {{row.team}} 队 <text wx:if="{{row.qualified}}" class="q">出线</text></view>
       <view class="sc u-num">{{row.wins}}胜/{{row.games}}场 · {{row.winRate}}%</view>
     </view>
-  </view>
-  <view class="row match" wx:for="{{matchesView}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenMatch"
-        hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
-        aria-label="{{item.title}}，{{item.scoreText}}，{{item.statusText}}">
-    <view class="stage">{{item.stageLabel}}</view>
-    <view class="nm">{{item.title}}</view>
-    <view class="sc u-num">{{item.scoreText}}</view>
-    <view class="status {{item.ended?'done':'live'}}" wx:if="{{item.statusText}}">{{item.statusText}}</view>
-    <view class="win" wx:if="{{item.winnerText}}">{{item.winnerText}}</view>
   </view>
 
   <view class="bottom u-safe-bottom" wx:if="{{isCreator}}">

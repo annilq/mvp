@@ -61,9 +61,12 @@ if (cmd === 'reset') {
   if (!process.argv.includes('--qa-only')) {
     throw new Error('reset requires --qa-only: refuses to delete records without a QA tag');
   }
-  for (const c of ['matches', 'sessions']) {
-    console.log(c + ': ' + writeDoc(c, 'delete', { qaTag: QA_TAG }, null, null).detail);
+  const qaSessions = readDocs('sessions').filter(s => s.qaTag === QA_TAG || (s._id || '').indexOf('seed_') === 0);
+  for (const s of qaSessions) {
+    console.log('matches of ' + s._id + ': ' + writeDoc('matches', 'delete', { sessionId: s._id }, null, null).detail);
   }
+  console.log('sessions: ' + writeDoc('sessions', 'delete', { qaTag: QA_TAG }, null, null).detail);
+  console.log('players: ' + writeDoc('players', 'delete', { qaTag: QA_TAG }, null, null).detail);
   console.log('qa-only reset done');
 } else if (cmd === 'seed') {
   const count = Number(process.argv[3]) || 4;

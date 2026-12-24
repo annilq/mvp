@@ -144,19 +144,28 @@ Page({
 
       const matchesView = (r.matches || []).map(m => {
         const sum = t => Object.keys(m.parts).reduce((v, id) => m.parts[id].team === t ? v + m.parts[id].points : v, 0);
+        const sa = sum(m.a), sb = sum(m.b);
         const status = m.ended ? '已结束' : (m.startedAt ? '进行中' : '未开始');
         const stageLabel = m.stage === 'knockout'
           ? '淘汰赛 第' + m.round + '轮'
           : (m.group ? m.group + ' 半区赛' : '单循环');
+        const scoreText = m.ended || m.startedAt ? sa + ' : ' + sb : '未开始';
+        const resultText = m.ended && m.winner ? m.winner + ' 队胜 · ' + sa + ' : ' + sb : '';
+        const scorers = m.ended ? Object.keys(m.parts)
+          .filter(id => m.parts[id].points > 0)
+          .sort((x, y) => m.parts[y].points - m.parts[x].points)
+          .map(id => nameOf(id, pm) + ' ' + m.parts[id].points + '分').join(' · ') : '';
         return {
           _id: m._id, title: m.a + ' 队 vs ' + m.b + ' 队',
-          scoreText: m.winner ? sum(m.a) + ' : ' + sum(m.b) : (m.startedAt ? sum(m.a) + ' : ' + sum(m.b) : '未开始'),
-          statusText: status,
-          ended: !!m.ended,
+          scoreText, statusText: status, ended: !!m.ended, live: !!m.startedAt && !m.ended,
           stageLabel,
+          resultText, scorers,
           winnerText: m.winner ? m.winner + ' 队胜' : ''
         };
       });
+      const liveMatches = matchesView.filter(m => m.live);
+      const endedMatches = matchesView.slice().filter(m => m.ended).reverse();
+      const pendingMatches = matchesView.filter(m => !m.live && !m.ended);
 
       const standingsView = r.standings ? ['G1', 'G2'].map(g => ({
         group: g,
@@ -192,7 +201,7 @@ Page({
       const hasMatches = (r.matches || []).length > 0;
 
       const payload = {
-        session: s, playerMap: pm, matchesView, teamsView, pendingView, notSignedView,
+        session: s, playerMap: pm, matchesView, liveMatches, endedMatches, pendingMatches, teamsView, pendingView, notSignedView,
         snakeView, teamChoices,
         isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,

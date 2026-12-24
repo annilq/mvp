@@ -153,3 +153,9 @@
   .mask, .modal, .sheet-mask, .assign-sheet { transition: none; }
   .modal { transform: translateY(-50%); }
 }
+
+.live-head { color: var(--marker-ink); }
+.match.live { border-left: 8rpx solid var(--marker); }
+.match.ended .win { color: var(--ink-2); }
+.match.ended .sc { color: var(--ink-2); }
+.scorers { width: 100%; font-size: var(--fs-sm); color: var(--ink-2); }
