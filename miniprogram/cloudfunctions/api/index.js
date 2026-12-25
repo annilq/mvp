@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const meta = require('./session-meta');
 
 const db = cloud.database();
 const _ = db.command;
@@ -214,9 +215,10 @@ async function handle(action, data, openid) {
     const assignMode = data.assignMode === 'captain' ? 'captain' : 'self';
     const size = Math.min(6, Math.max(2, Number(data.teamSize) || 4));
     const signed = [me._id];
+    const details = meta.buildDetailsPatch(data, {});
     const added = await sessions.add({
-      data: { creatorOpenid: openid, assignMode, teamSize: size, teams: {}, captains: {}, signed,
-              matchIds: [], createdAt: new Date() }
+      data: Object.assign({ creatorOpenid: openid, assignMode, teamSize: size, teams: {}, captains: {}, signed,
+              matchIds: [], createdAt: new Date() }, details)
     });
     const session = await getSession(added._id);
     return await loadSessionPayload(session);
@@ -226,6 +228,15 @@ async function handle(action, data, openid) {
     const me = await requirePlayer(openid);
     const session = await getSession(data.sessionId);
     return await loadSessionPayload(session);
+  }
+
+  if (action === 'updateSessionDetails') {
+    await requirePlayer(openid);
+    const session = await getSession(data.sessionId);
+    if (!isCreator(session, openid)) fail('NOT_CREATOR');
+    const patch = meta.buildDetailsPatch(data, session);
+    if (Object.keys(patch).length) await sessions.doc(session._id).update({ data: patch });
+    return await loadSessionPayload(await getSession(session._id));
   }
 
   if (action === 'getSessionSummary') {
@@ -291,7 +302,8 @@ async function handle(action, data, openid) {
         champion: payload.champion || (rankView[0] ? rankView[0].team : ''),
         rankView,
         playerStats,
-        playerMap: payload.playerMap
+        playerMap: payload.playerMap,
+        ...meta.sessionDetailsView(session)
       }
     };
   }
@@ -366,7 +378,8 @@ async function handle(action, data, openid) {
         teamCount: teamKeys(s).length,
         matchCount: (s.matchIds || []).length,
         createdAt: s.createdAt,
-        myTeam: teamKeys(s).find(t => s.teams[t].indexOf(me._id) >= 0) || ''
+        myTeam: teamKeys(s).find(t => s.teams[t].indexOf(me._id) >= 0) || '',
+        ...meta.sessionDetailsView(s)
       }))
     };
   }

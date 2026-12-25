@@ -13,6 +13,8 @@ function friendlyError(raw) {
     [/does not exist|NO_MATCH|PLAYER_NOT_FOUND/i, '找不到这位球员，可能已退出或被删除'],
     [/NETWORK|TIMEOUT|timeout|网络/i, '网络不稳定，请稍后重试'],
     [/NOT_CREATOR/i, '只有球局创建者可以执行此操作'],
+    [/BAD_TIME/i, '时间格式不对，请重新选择日期和时间'],
+    [/BAD_LOCATION/i, '地点不能超过 40 个字'],
     [/NOT_YOUR_TURN/i, '还没轮到你的队伍挑人'],
     [/TEAM_FULL/i, '这支队伍已满员'],
     [/DRAW_NOT_ALLOWED/i, '两队不能打平，请继续记分后再结束'],
