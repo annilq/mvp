@@ -3,7 +3,9 @@
     "pages/index/index",
     "pages/session/session",
     "pages/match/match",
-    "pages/evaluations/evaluations"
+    "pages/evaluations/evaluations",
+    "pages/feedback/feedback",
+    "pages/feedback-list/feedback-list"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",

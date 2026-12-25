@@ -16,7 +16,7 @@ Page({
     snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: [],
     canEditDetails: false, setupLocked: false, canEditSetup: false,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
-    metaLine: '', editModal: false,
+    metaLine: '', editModal: false, gone: false,
     metaDraft: { date: '', clock: '19:00', location: '', assignMode: 'captain', teamSize: 4 }
   },
 
@@ -28,7 +28,7 @@ Page({
   },
 
   onShow() {
-    if (this.data.sessionId) realtime.start(this, () => this.refresh());
+    if (this.data.sessionId && !this.data.gone) realtime.start(this, () => this.refresh());
   },
 
   onHide() { realtime.stop(this); },
@@ -38,8 +38,10 @@ Page({
     this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
-  onRefresh() { realtime.markActivity(this); this.refresh(); },
+  onRefresh() { if (this.data.gone) return; realtime.markActivity(this); this.refresh(); },
+  onBackHome() { wx.switchTab({ url: '/pages/index/index' }); },
   onRetry() {
+    if (this.data.gone) return;
     this.setData({ error: '', loading: true }, () => {
       if (!this.data.me) this.ensureMe().then(() => this.refresh()).catch(e => {
         this.setData({ loading: false, error: e.message || '获取身份失败，请重试' });
@@ -68,10 +70,14 @@ Page({
         });
         this.renderSession(r, s, pm, me);
       });
-    }).catch(e => this.setData({
-      loading: false,
-      error: /does not exist/.test(e.message || '') ? '该球局不存在或已被删除，请返回首页' : e.message
-    }));
+    }).catch(e => {
+      if (e.code === 'NOT_FOUND') {
+        realtime.stop(this);
+        this.setData({ loading: false, gone: true, error: '该球局已不存在或已被删除，请返回首页' });
+        return;
+      }
+      this.setData({ loading: false, error: e.message });
+    });
   },
 
   renderSession(r, s, pm, me) {

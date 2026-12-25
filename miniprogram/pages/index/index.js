@@ -6,6 +6,7 @@ Page({
     openid: '', error: '', loading: true,
     profile: { nickName: '', avatarUrl: '' },
     profileStats: {},
+    isOperator: false,
     drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
@@ -13,8 +14,12 @@ Page({
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
-    sessions: []
+    sessions: [],
+    showAllSessions: false,
+    sessionsTruncated: false
   },
+
+  allSessions: [],
 
   onLoad() {
     const y = new Date().getFullYear();
@@ -51,27 +56,43 @@ Page({
           this.loadDashboard();
         });
       })
-      .catch(() => this.setData({ loading: false, error: '云函数调用失败，请检查云开发环境' }));
+      .catch(() => {
+        this._healed = false;
+        this.setData({ loading: false, error: '云函数调用失败，请检查云开发环境' });
+      });
   },
 
   loadDashboard() {
-    api.call('getDashboard', {
+    return api.call('getDashboard', {
       period: this.data.period,
       year: this.data.period === 'all' ? 0 : this.data.year,
       month: this.data.period === 'month' ? this.data.month : 0
     }).then(r => {
+      this._healed = false;
+      this.allSessions = (r.sessions || []).map(s => Object.assign({}, s, {
+        createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN'),
+        timeText: meta.formatTimeShort(s.time),
+        locationText: meta.normalizeLocation(s.location)
+      }));
       this.setData({
         stats: r.stats,
+        isOperator: !!r.isOperator,
         years: r.years && r.years.length ? r.years : this.data.years,
-        sessions: (r.sessions || []).map(s => Object.assign({}, s, {
-          createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN'),
-          timeText: meta.formatTimeShort(s.time),
-          locationText: meta.normalizeLocation(s.location)
-        }))
+        sessions: this.allSessions.slice(0, 3),
+        sessionsTruncated: !!r.sessionsTruncated
       });
       if (r.player) this.applyProfile(r.player);
       if (r.profileStats) this.setData({ profileStats: r.profileStats });
-    }).catch(e => this.setData({ error: e.message }));
+    }).catch(e => {
+      if (e.code === 'PLAYER_NOT_FOUND' && !this._healed) {
+        this._healed = true;
+        this.setData({ error: '' });
+        this.login();
+        return;
+      }
+      this._healed = false;
+      this.setData({ error: e.message });
+    });
   },
 
   applyProfile(player) {
@@ -86,6 +107,14 @@ Page({
   onViewAll() {
     this.setData({ drawerOpen: false });
     wx.switchTab({ url: '/pages/evaluations/evaluations' });
+  },
+  onDrawerFeedback() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/feedback/feedback' });
+  },
+  onViewFeedback() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/feedback-list/feedback-list' });
   },
 
   onOpenCreate() { this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '' }); },
@@ -125,5 +154,13 @@ Page({
 
   onOpenSession(e) {
     wx.navigateTo({ url: '/pages/session/session?id=' + e.currentTarget.dataset.id });
+  },
+
+  onToggleAllSessions() {
+    const showAllSessions = !this.data.showAllSessions;
+    this.setData({
+      showAllSessions,
+      sessions: showAllSessions ? this.allSessions : this.allSessions.slice(0, 3)
+    });
   }
 });

@@ -1,0 +1,23 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-empty" wx:if="{{!feedbacks.length && !loading && !error}}">暂无意见反馈</view>
+  <view class="card u-card" wx:for="{{feedbacks}}" wx:key="_id">
+    <view class="time u-hint u-num">{{item.createdAtText}}</view>
+    <view class="content">{{item.content}}</view>
+    <view class="contact u-hint" wx:if="{{item.wechatId}}">联系方式：{{item.wechatId}}</view>
+    <view class="thumbs" wx:if="{{item.attachmentUrls.length}}">
+      <view class="thumb" wx:for="{{item.attachmentUrls}}" wx:for-item="url" wx:for-index="idx" wx:key="*this"
+            data-urls="{{item.attachmentUrls}}" data-current="{{url}}"
+            bindtap="onPreviewImage" hover-class="u-tap-hover" aria-role="button"
+            aria-label="预览第 {{idx+1}} 张图片">
+        <image class="thumb-img" src="{{url}}" mode="aspectFill" aria-hidden="true"></image>
+      </view>
+    </view>
+  </view>
+  <view class="u-hint note" wx:if="{{truncated}}">仅显示最近 100 条意见反馈</view>
+</view>

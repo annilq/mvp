@@ -53,7 +53,11 @@
   </view>
 
   <view class="u-card" wx:if="{{openid}}">
-    <view class="u-marker-title">我参加的球局</view>
+    <view class="card-head">
+      <view class="u-marker-title">我参加的球局</view>
+      <view class="all-btn" bindtap="onToggleAllSessions" hover-class="u-tap-hover"
+            aria-role="button" aria-label="{{showAllSessions ? '收起球局列表' : '查看全部球局'}}">{{showAllSessions ? '收起' : '查看全部'}}</view>
+    </view>
     <view class="u-empty" wx:if="{{!sessions.length}}">
       <view>还没有参加任何球局</view>
       <button class="u-btn u-btn-primary empty-cta" bindtap="onOpenCreate">创建球局</button>
@@ -68,6 +72,7 @@
       </view>
       <view class="chevron" aria-hidden="true">›</view>
     </view>
+    <view class="u-hint note" wx:if="{{sessionsTruncated}}">历史球局超过 1000 条，仅显示最近 1000 次</view>
   </view>
 
   <view class="fab" wx:if="{{openid}}" bindtap="onOpenCreate" hover-class="u-tap-hover" hover-stay-time="60"
@@ -102,13 +107,15 @@
         </picker>
       </view>
       <view class="label">地点（选填）</view>
-      <input class="u-input" type="text" maxlength="40" value="{{location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onLocation" confirm-type="done" aria-label="球局地点"/>
+      <!-- input 是原生组件，visibility/opacity 无法可靠隐藏 placeholder，关闭弹层时从渲染树移除 -->
+      <input wx:if="{{createOpen}}" class="u-input" type="text" maxlength="40" value="{{location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onLocation" confirm-type="done" aria-label="球局地点"/>
       <view class="u-hint u-field">时间和地点会显示在微信群分享卡片上，创建后也可以修改</view>
       <button class="u-btn u-btn-primary cta" bindtap="onCreate">创建球局</button>
     </view>
   </view>
 
-  <profile-drawer show="{{drawerOpen}}" nickName="{{profile.nickName}}" avatarUrl="{{profile.avatarUrl}}"
-                  profileStats="{{profileStats}}"
-                  bind:close="onCloseDrawer" bind:saved="onDrawerSaved" bind:viewall="onViewAll"/>
+  <profile-drawer id="profileDrawer" show="{{drawerOpen}}" nickName="{{profile.nickName}}" avatarUrl="{{profile.avatarUrl}}"
+                  profileStats="{{profileStats}}" stats="{{stats}}" isOperator="{{isOperator}}"
+                  bind:close="onCloseDrawer" bind:saved="onDrawerSaved" bind:viewall="onViewAll"
+                  bind:feedback="onDrawerFeedback" bind:viewfeedback="onViewFeedback"/>
 </view>

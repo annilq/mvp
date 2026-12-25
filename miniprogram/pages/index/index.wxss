@@ -27,6 +27,9 @@
 .k { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 8rpx; }
 .note { margin-top: var(--s2); }
 .empty-cta { margin-top: var(--s3); font-size: var(--fs-body); }
+.all-btn { min-height: var(--tap); display: flex; align-items: center; justify-content: center;
+           padding: 0 12rpx; background: transparent; border: none;
+           color: var(--marker-ink); font-size: var(--fs-sm); font-weight: 800; }
 
 .row { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 18rpx 12rpx;
        border-radius: var(--radius-ctl); }

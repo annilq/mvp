@@ -3,7 +3,8 @@
   <goat-loading wx:if="{{loading && !error}}"/>
   <view class="u-err" wx:if="{{error}}">
     <text>{{error}}</text>
-    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    <view class="retry" wx:if="{{!gone}}" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    <view class="retry" wx:else bindtap="onBackHome" hover-class="u-tap-hover" aria-role="button" aria-label="返回首页">返回首页</view>
   </view>
 
   <block wx:if="{{match}}">

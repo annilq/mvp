@@ -5,43 +5,55 @@ Component({
     show: { type: Boolean, value: false },
     nickName: { type: String, value: '' },
     avatarUrl: { type: String, value: '' },
-    profileStats: { type: Object, value: {} }
+    profileStats: { type: Object, value: {} },
+    stats: { type: Object, value: {} },
+    isOperator: { type: Boolean, value: false }
   },
-  data: { editingName: '', editingAvatar: '' },
+  data: { editingName: '', nameDirty: false },
   observers: {
-    'show, nickName, avatarUrl': function (show, nickName, avatarUrl) {
-      if (show) this.setData({ editingName: nickName || '', editingAvatar: avatarUrl || '' });
+    'show, nickName': function (show, nickName) {
+      if (show) this.setData({ editingName: nickName || '', nameDirty: false });
     }
   },
   methods: {
     onClose() { this.triggerEvent('close'); },
     onViewAll() { this.triggerEvent('viewall'); },
+    onFeedback() { this.triggerEvent('feedback'); },
+    onViewFeedback() { this.triggerEvent('viewfeedback'); },
     onChooseAvatar(e) {
       const path = e.detail.avatarUrl;
       if (!path) return;
-      wx.showLoading({ title: '上传中' });
+      wx.showLoading({ title: '上传中', mask: true });
       const ext = path.split('.').pop() || 'png';
       wx.cloud.uploadFile({
         cloudPath: 'avatars/' + getApp().globalData.openid + '-' + Date.now() + '.' + ext,
         filePath: path
+      }).catch(() => { throw new Error('上传头像失败'); })
+        .then(r => {
+        return api.call('updateProfile', { avatarUrl: r.fileID });
       }).then(r => {
         wx.hideLoading();
-        this.setData({ editingAvatar: r.fileID });
-      }).catch(() => {
+        this.triggerEvent('saved', { player: r.player });
+      }).catch(e => {
         wx.hideLoading();
-        wx.showToast({ title: '上传头像失败', icon: 'none' });
+        wx.showToast({ title: e.message, icon: 'none' });
       });
     },
-    onNicknameInput(e) { this.setData({ editingName: e.detail.value }); },
+    onNicknameInput(e) {
+      const editingName = e.detail.value;
+      this.setData({ editingName, nameDirty: editingName.trim() !== (this.data.nickName || '') });
+    },
     onSave() {
-      if (!this.data.editingName.trim()) {
+      const nickName = this.data.editingName.trim();
+      if (!nickName) {
         wx.showToast({ title: '请填写昵称', icon: 'none' });
         return;
       }
-      wx.showLoading({ title: '保存中' });
-      api.call('updateProfile', { nickName: this.data.editingName, avatarUrl: this.data.editingAvatar })
+      wx.showLoading({ title: '保存中', mask: true });
+      api.call('updateProfile', { nickName })
         .then(r => {
           wx.hideLoading();
+          this.setData({ nameDirty: false });
           this.triggerEvent('saved', { player: r.player });
           this.onClose();
         })

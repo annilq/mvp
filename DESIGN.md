@@ -44,7 +44,7 @@
 
 2 项文字+图标 **自定义 tabBar**（`custom-tab-bar/`），深墨 dock `#1b2733` 与顶部导航呼应，白图标白标签、选中柠檬黄图标，纯几何 CSS 绘制；`height: 100%` 填满微信原生栏位，`padding-top: 16rpx` + `env(safe-area-inset-bottom)` 垂直居中；`app.json` 回退栏位同步深墨。首页深墨 FAB 位于 `144rpx + safe-area`，与 dock 和列表末行均留呼吸空间。81×81 原生图标见 [assets-provenance.md](docs/design/assets-provenance.md)。
 
-**GOAT 拍篮球加载**：`components/goat-loading` 全屏橘地板 + 居中白色贴纸卡，原 `icon.png` 山羊上下轻弹、112rpx 白色缝线篮球带挤压形变拍地并联动阴影，文案「正在加载…」；reduced-motion 下静止。
+**篮球弹跳加载**：`components/goat-loading` 全屏橘地板 + 居中白色贴纸卡，仅保留一颗 120rpx 白色缝线篮球在地面线上做重力弹跳（加速下落、触地压扁贴地、减速回弹），地面影子同步缩放深浅，共用 1s 周期；文案「正在加载…」；reduced-motion 下静止定格在触地瞬间。品牌 GOAT 形象由 `icon.png` 与 `u-jersey` 承载，不进入加载态。
 
 ## 交互契约
 

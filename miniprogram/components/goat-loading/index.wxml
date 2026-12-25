@@ -1,20 +1,17 @@
-<view class="loading-overlay" aria-role="status" aria-label="正在加载，山羊拍篮球">
+<view class="loading-overlay" aria-role="status" aria-label="正在加载，篮球弹跳">
   <view class="scene-card">
-  <view class="scene">
-    <view class="goat-bob">
-      <image class="goat" src="/assets/goat.png" mode="aspectFit" aria-hidden="true"></image>
-    </view>
-    <view class="ball-wrap" aria-hidden="true">
-      <view class="ball">
-        <view class="seam-v"></view>
-        <view class="seam-h"></view>
-        <view class="seam-arc left"></view>
-        <view class="seam-arc right"></view>
+    <view class="scene">
+      <view class="shadow" aria-hidden="true"></view>
+      <view class="floor-line" aria-hidden="true"></view>
+      <view class="ball-wrap" aria-hidden="true">
+        <view class="ball">
+          <view class="seam-v"></view>
+          <view class="seam-h"></view>
+          <view class="seam-arc left"></view>
+          <view class="seam-arc right"></view>
+        </view>
       </view>
     </view>
-    <view class="shadow" aria-hidden="true"></view>
-    <view class="floor-line" aria-hidden="true"></view>
-  </view>
-  <view class="loading-text">正在加载…</view>
+    <view class="loading-text">正在加载…</view>
   </view>
 </view>

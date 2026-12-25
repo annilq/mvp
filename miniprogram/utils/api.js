@@ -1,8 +1,19 @@
+function errorCode(raw) {
+  const msg = String(raw || 'REQUEST_FAILED');
+  if (/PLAYER_NOT_FOUND/i.test(msg)) return 'PLAYER_NOT_FOUND';
+  if (/does not exist|NO_MATCH/i.test(msg)) return 'NOT_FOUND';
+  return 'REQUEST_FAILED';
+}
+
 function call(action, data) {
   return wx.cloud.callFunction({ name: 'api', data: { action, data: data || {} } })
     .then(res => {
       const r = res.result || {};
-      if (!r.ok) throw new Error(friendlyError(r.error));
+      if (!r.ok) {
+        const err = new Error(friendlyError(r.error));
+        err.code = errorCode(r.error);
+        throw err;
+      }
       return r;
     });
 }
@@ -10,11 +21,18 @@ function call(action, data) {
 function friendlyError(raw) {
   const msg = String(raw || 'REQUEST_FAILED');
   const rules = [
-    [/does not exist|NO_MATCH|PLAYER_NOT_FOUND/i, '找不到这位球员，可能已退出或被删除'],
+    [/PLAYER_NOT_FOUND/i, '未找到球员档案，请重新进入首页'],
+    [/does not exist|NO_MATCH/i, '该球局或比赛已不存在'],
     [/NETWORK|TIMEOUT|timeout|网络/i, '网络不稳定，请稍后重试'],
     [/NOT_CREATOR/i, '只有球局创建者可以执行此操作'],
     [/BAD_TIME/i, '时间格式不对，请重新选择日期和时间'],
     [/BAD_LOCATION/i, '地点不能超过 40 个字'],
+    [/BAD_CONTENT/i, '请填写反馈内容'],
+    [/TOO_MANY_ATTACHMENTS/i, '最多上传 3 张图片'],
+    [/BAD_ATTACHMENT/i, '图片上传失败，请重新选择'],
+    [/BAD_WECHAT_ID/i, '微信号不能超过 40 个字'],
+    [/NOT_OPERATOR/i, '只有运营人员可以查看意见反馈'],
+    [/UPLOAD_FAILED|STORAGE_PERMISSION_DENIED|uploadFile/i, '图片上传失败，请稍后重试'],
     [/NOT_YOUR_TURN/i, '还没轮到你的队伍挑人'],
     [/TEAM_FULL/i, '这支队伍已满员'],
     [/DRAW_NOT_ALLOWED/i, '两队不能打平，请继续记分后再结束'],
@@ -88,4 +106,33 @@ function resolveAvatar(url) {
   return resolveAvatars([url]).then(map => map[url] || url);
 }
 
-module.exports = { call, label, resolveAvatar, resolveAvatars };
+const MAX_FEEDBACK_IMAGES = 3;
+const FEEDBACK_UPLOAD_PREFIX = 'avatars/feedback/';
+
+function submitFeedback(input) {
+  const data = input || {};
+  const content = typeof data.content === 'string' ? data.content.trim() : '';
+  if (!content || content.length > 1000) throw new Error(friendlyError('BAD_CONTENT'));
+  const wechatId = typeof data.wechatId === 'string' ? data.wechatId.trim() : '';
+  if (wechatId.length > 40) throw new Error(friendlyError('BAD_WECHAT_ID'));
+  const imagePaths = Array.isArray(data.imagePaths) ? data.imagePaths : [];
+  if (imagePaths.length > MAX_FEEDBACK_IMAGES) throw new Error(friendlyError('TOO_MANY_ATTACHMENTS'));
+
+  const attachment = [];
+  return imagePaths.reduce((chain, path, i) => chain.then(() => {
+    const ext = (String(path).split('.').pop() || 'png').replace(/[^a-zA-Z0-9]/g, '') || 'png';
+    const cloudPath = FEEDBACK_UPLOAD_PREFIX + (getApp().globalData.openid || 'unknown')
+      + '-' + Date.now() + '-' + i + '.' + ext;
+    return wx.cloud.uploadFile({ cloudPath, filePath: path })
+      .then(r => { attachment.push(r.fileID); })
+      .catch(() => { throw new Error(friendlyError('UPLOAD_FAILED')); });
+  }), Promise.resolve())
+    .then(() => call('submitFeedback', { content, wechatId, attachment }))
+    .then(res => ({ feedbackId: res.feedbackId }))
+    .catch(e => {
+      if (attachment.length) wx.cloud.deleteFile({ fileList: attachment }).catch(() => {});
+      throw e;
+    });
+}
+
+module.exports = { call, label, resolveAvatar, resolveAvatars, errorCode, submitFeedback };

@@ -1,0 +1,24 @@
+<view class="page">
+  <court-lines/>
+  <view class="u-card">
+    <view class="u-marker-title">意见反馈</view>
+    <view class="u-hint intro">欢迎写下建议或遇到的问题，我们会尽快查看</view>
+    <textarea class="textarea" maxlength="1000" placeholder="说说你的想法或遇到的问题"
+              placeholder-class="u-placeholder" bindinput="onContentInput" aria-label="反馈内容"/>
+    <view class="thumbs">
+      <view class="thumb" wx:for="{{imagePaths}}" wx:key="*this" data-index="{{index}}"
+            bindtap="onRemoveImage" hover-class="u-tap-hover" aria-role="button"
+            aria-label="移除第 {{index+1}} 张图片">
+        <image class="thumb-img" src="{{item}}" mode="aspectFill" aria-hidden="true"></image>
+        <view class="thumb-remove" aria-hidden="true">×</view>
+      </view>
+      <view class="plus" wx:if="{{imagePaths.length < 3}}" bindtap="onAddImage"
+            hover-class="u-tap-hover" hover-stay-time="60" aria-role="button" aria-label="选择图片">+</view>
+    </view>
+    <view class="u-hint count">{{imagePaths.length}}/3 张，点击图片可移除</view>
+    <view class="label">联系方式（微信号）</view>
+    <input class="u-input" type="text" maxlength="40" placeholder="选填，方便我们回复你"
+           placeholder-class="u-placeholder" bindinput="onWechatIdInput" aria-label="联系方式微信号"/>
+    <button class="u-btn u-btn-primary submit" disabled="{{submitting}}" bindtap="onSubmit">提交反馈</button>
+  </view>
+</view>

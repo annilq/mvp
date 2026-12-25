@@ -3,7 +3,8 @@
   <goat-loading wx:if="{{loading && !error}}"/>
   <view class="u-err" wx:if="{{error}}">
     <text>{{error}}</text>
-    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    <view class="retry" wx:if="{{!gone}}" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    <view class="retry" wx:else bindtap="onBackHome" hover-class="u-tap-hover" aria-role="button" aria-label="返回首页">返回首页</view>
   </view>
 
   <block wx:if="{{session}}">
@@ -223,7 +224,8 @@
         <view class="clear" bindtap="onClearTime" hover-class="u-tap-hover" aria-role="button" aria-label="清除时间">清除时间</view>
       </view>
       <view class="label">地点（选填）</view>
-      <input class="u-input" type="text" maxlength="40" value="{{metaDraft.location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onEditLocation" confirm-type="done" aria-label="球局地点"/>
+      <!-- input 是原生组件，关闭弹层时从渲染树移除，避免 placeholder 透出 -->
+      <input wx:if="{{editModal}}" class="u-input" type="text" maxlength="40" value="{{metaDraft.location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onEditLocation" confirm-type="done" aria-label="球局地点"/>
       <view class="clear-row">
         <view class="clear" bindtap="onClearLocation" hover-class="u-tap-hover" aria-role="button" aria-label="清除地点">清除地点</view>
       </view>

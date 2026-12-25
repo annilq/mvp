@@ -76,7 +76,7 @@ page {
   line-height: 1.5;
 }
 
-view, text, button, input {
+view, text, button, input, textarea {
   box-sizing: border-box;
 }
 

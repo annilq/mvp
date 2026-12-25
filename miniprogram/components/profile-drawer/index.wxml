@@ -5,16 +5,37 @@
       <view class="title-row"><view class="u-jersey mini-jersey" aria-hidden="true">1</view><view class="title">个人资料</view></view>
       <view class="u-icon-close" bindtap="onClose" hover-class="u-tap-hover" aria-role="button" aria-label="关闭个人资料">×</view>
     </view>
-    <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar" aria-label="点击授权或更换微信头像">
-      <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
-      <view wx:else class="avatar placeholder" aria-hidden="true">点击授权头像</view>
-    </button>
-    <view class="field">
-      <view class="label">昵称</view>
-      <input class="input" type="nickname" value="{{nickName}}" placeholder="点击填写微信昵称"
-             bindinput="onNicknameInput" aria-label="昵称"/>
+
+    <view class="u-card edit-card">
+      <view class="identity-row">
+        <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar" aria-label="点击授权或更换微信头像">
+          <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+          <view wx:else class="avatar placeholder" aria-hidden="true">换头像</view>
+        </button>
+        <view class="identity-meta">
+          <view class="identity-title">微信头像</view>
+          <view class="identity-hint">选择后立即生效</view>
+        </view>
+      </view>
+      <view class="name-field">
+        <view class="name-label">昵称</view>
+        <!-- input 是原生组件，关闭抽屉时从渲染树移除，避免 placeholder 透出 -->
+        <input wx:if="{{show}}" class="name-input" type="nickname" maxlength="20" value="{{editingName}}"
+               placeholder="点击填写微信昵称" placeholder-class="u-placeholder"
+               bindinput="onNicknameInput" aria-label="昵称"/>
+        <button class="u-btn u-btn-primary cta {{nameDirty ? '' : 'is-disabled'}}" disabled="{{!nameDirty}}" bindtap="onSave">保存昵称</button>
+      </view>
     </view>
-    <button class="u-btn u-btn-primary cta" bindtap="onSave">保存</button>
+
+    <view class="u-card stats-card">
+      <view class="section-title">赛季概览</view>
+      <view class="stats-grid">
+        <view class="stat-cell"><view class="stat-value u-num">{{stats.matches || 0}}</view><view class="stat-label">比赛数</view></view>
+        <view class="stat-cell"><view class="stat-value u-num">{{stats.winRate || 0}}%</view><view class="stat-label">胜率</view></view>
+        <view class="stat-cell"><view class="stat-value u-num">{{profileStats.avgRating || '—'}}</view><view class="stat-label">球友评分</view></view>
+      </view>
+    </view>
+
     <view class="star-box">
       <view class="star-title">星级评价 <text class="score u-num">{{profileStats.avgRating || '—'}}</text>
         <text class="cnt u-num" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text>
@@ -27,12 +48,19 @@
           </view>
         </view>
       </view>
-      <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">还没有球友给你评分</view>
+      <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">打完球后，球友可以给你评分</view>
       <view class="tags" wx:if="{{profileStats.tags.length}}">
         <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
       </view>
-      <view class="viewall" bindtap="onViewAll" hover-class="u-tap-hover" hover-stay-time="60"
+      <view class="viewall" wx:if="{{profileStats.ratingCount}}" bindtap="onViewAll" hover-class="u-tap-hover" hover-stay-time="60"
             aria-role="button" aria-label="查看全部球友评价">查看全部评价 ›</view>
+    </view>
+
+    <view class="drawer-footer">
+      <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onViewFeedback" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
+      <view class="feedback-entry" bindtap="onFeedback" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="意见反馈">意见反馈</view>
     </view>
   </view>
 </view>

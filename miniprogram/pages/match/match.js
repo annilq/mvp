@@ -9,7 +9,7 @@ Page({
     matchId: '', match: null, playerMap: {}, isCreator: false,
     phase: 'roster', sheetOpen: false, scoreTarget: null, loading: true,
     rowsView: [], extraView: [], totalA: 0, totalB: 0, aCount: 0, bCount: 0, winnerText: '', error: '',
-    bumpId: '', lastAction: null, undoText: ''
+    bumpId: '', lastAction: null, undoText: '', gone: false
   },
 
   onLoad(options) {
@@ -18,7 +18,7 @@ Page({
   },
 
   onShow() {
-    if (this.data.matchId) {
+    if (this.data.matchId && !this.data.gone) {
       this.refresh();
       this.startSync();
     }
@@ -31,11 +31,12 @@ Page({
     this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
-  onRefresh() { realtime.markActivity(this); this.refresh(); },
-  onRetry() { this.setData({ error: '' }, () => this.refresh()); },
+  onRefresh() { if (this.data.gone) return; realtime.markActivity(this); this.refresh(); },
+  onBackHome() { wx.switchTab({ url: '/pages/index/index' }); },
+  onRetry() { if (this.data.gone) return; this.setData({ error: '' }, () => this.refresh()); },
 
   startSync() {
-    if (!this.data.matchId) return;
+    if (!this.data.matchId || this.data.gone) return;
     realtime.start(this, () => this.refresh());
   },
 
@@ -73,7 +74,14 @@ Page({
         if (fresh) this.setData({ scoreTarget: fresh });
       }
       if (m.ended && this.data.lastAction) this.setData({ lastAction: null, undoText: '' });
-    }).catch(e => this.setData({ loading: false, error: e.message }));
+    }).catch(e => {
+      if (e.code === 'NOT_FOUND') {
+        realtime.stop(this);
+        this.setData({ loading: false, gone: true, error: '该比赛已不存在或已被删除，请返回首页' });
+        return;
+      }
+      this.setData({ loading: false, error: e.message });
+    });
   },
 
   run(action, data, after) {

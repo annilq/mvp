@@ -23,61 +23,52 @@
   width: 360rpx;
   height: 420rpx;
 }
-.goat-bob {
-  position: absolute;
-  left: 24rpx;
-  top: 20rpx;
-  width: 192rpx;
-  height: 192rpx;
-  animation: goat-bob 1.2s ease-in-out infinite;
-}
-.goat {
-  width: 192rpx;
-  height: 192rpx;
-  border-radius: 32rpx;
-  box-shadow: 0 12rpx 32rpx rgba(31, 42, 51, .28);
-}
 .ball-wrap {
   position: absolute;
-  left: 196rpx;
-  top: 96rpx;
-  width: 112rpx;
-  height: 112rpx;
-  animation: dribble .72s cubic-bezier(.45, .05, .55, .95) infinite;
+  left: 120rpx;
+  top: 90rpx;
+  width: 120rpx;
+  height: 120rpx;
+  z-index: 2;
+  /* 以底边为锚点，触地压扁时底边始终贴在地面线上 */
+  transform-origin: 50% 100%;
+  animation: ball-bounce 1s linear infinite;
 }
 .ball {
   position: relative;
-  width: 112rpx;
-  height: 112rpx;
+  width: 120rpx;
+  height: 120rpx;
   border-radius: 50%;
   background: #ff8a3d;
-  box-shadow: inset -12rpx -14rpx 0 rgba(194, 65, 12, .28), 0 8rpx 18rpx rgba(31, 42, 51, .2);
+  box-shadow: inset -14rpx -16rpx 0 rgba(194, 65, 12, .28), 0 8rpx 18rpx rgba(31, 42, 51, .2);
   overflow: hidden;
 }
 .seam-v, .seam-h {
   position: absolute;
   background: rgba(255, 255, 255, .92);
 }
-.seam-v { left: 50%; top: 0; bottom: 0; width: 4rpx; transform: translateX(-50%); }
-.seam-h { top: 50%; left: 0; right: 0; height: 4rpx; transform: translateY(-50%); }
+.seam-v { left: 50%; top: 0; bottom: 0; width: 5rpx; transform: translateX(-50%); }
+.seam-h { top: 50%; left: 0; right: 0; height: 5rpx; transform: translateY(-50%); }
 .seam-arc {
   position: absolute;
   top: 8rpx;
   bottom: 8rpx;
-  width: 52rpx;
-  border: 4rpx solid rgba(255, 255, 255, .85);
+  width: 58rpx;
+  border: 5rpx solid rgba(255, 255, 255, .85);
 }
-.seam-arc.left { left: -26rpx; border-radius: 50%; }
-.seam-arc.right { right: -26rpx; border-radius: 50%; }
+.seam-arc.left { left: -29rpx; border-radius: 50%; }
+.seam-arc.right { right: -29rpx; border-radius: 50%; }
 .shadow {
   position: absolute;
-  left: 200rpx;
-  top: 358rpx;
+  left: 128rpx;
+  top: 366rpx;
   width: 104rpx;
-  height: 18rpx;
+  height: 16rpx;
   border-radius: 50%;
   background: rgba(31, 42, 51, .28);
-  animation: shadow-beat .72s cubic-bezier(.45, .05, .55, .95) infinite;
+  z-index: 0;
+  transform-origin: center;
+  animation: shadow-beat 1s linear infinite;
 }
 .floor-line {
   position: absolute;
@@ -86,6 +77,7 @@
   top: 374rpx;
   height: 4rpx;
   background: rgba(230, 108, 31, .35);
+  z-index: 0;
 }
 .loading-text {
   margin-top: 24rpx;
@@ -95,20 +87,28 @@
   letter-spacing: .04em;
 }
 
-@keyframes goat-bob {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-16rpx) rotate(-2deg); }
-}
-@keyframes dribble {
-  0%   { transform: translateY(0) scale(1, 1); }
-  45%  { transform: translateY(136rpx) scale(1.14, .86); }
-  55%  { transform: translateY(136rpx) scale(1.14, .86); }
-  100% { transform: translateY(0) scale(.94, 1.06); }
+/* 球与影子共用 1s 周期；0–50% 重力加速下落，50% 触地压扁，50–100% 减速回弹 */
+/* 120rpx 球从 top 90rpx 落到 top 254rpx，位移 164rpx，触地时底边 = 374rpx 地面线 */
+@keyframes ball-bounce {
+  0%   { transform: translateY(0)      scale(1, 1); }
+  12%  { transform: translateY(41rpx)  scale(.98, 1.02); }
+  25%  { transform: translateY(82rpx)  scale(.97, 1.03); }
+  38%  { transform: translateY(123rpx) scale(.96, 1.05); }
+  48%  { transform: translateY(156rpx) scale(.95, 1.06); }
+  50%  { transform: translateY(164rpx) scale(1.16, .84); }
+  54%  { transform: translateY(148rpx) scale(.95, 1.06); }
+  62%  { transform: translateY(123rpx) scale(.97, 1.03); }
+  75%  { transform: translateY(82rpx)  scale(.98, 1.02); }
+  88%  { transform: translateY(41rpx)  scale(1, 1); }
+  100% { transform: translateY(0)      scale(1, 1); }
 }
 @keyframes shadow-beat {
-  0%, 100% { transform: scaleX(.55); opacity: .25; }
-  45%, 55% { transform: scaleX(1.15); opacity: .55; }
+  0%, 100% { transform: scaleX(.45); opacity: .15; }
+  25%, 75% { transform: scaleX(.75); opacity: .3; }
+  50%      { transform: scaleX(1.2); opacity: .55; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .goat-bob, .ball-wrap, .shadow { animation: none; }
+  .ball-wrap, .shadow { animation: none; }
+  .ball-wrap { transform: translateY(164rpx) scale(1.16, .84); }
+  .shadow { transform: scaleX(1.2); opacity: .55; }
 }

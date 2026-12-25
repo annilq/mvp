@@ -41,6 +41,33 @@ function matchDoc(sessionId, a, b, parts, ended, date, stage, extra) {
 
 const add = (col, doc) => db.collection(col).add({ data: doc }).then(r => r._id);
 
+async function addMany(col, docs) {
+  const ids = [];
+  for (let i = 0; i < docs.length; i += 40) {
+    const batch = await Promise.all(docs.slice(i, i + 40).map(d => add(col, d)));
+    ids.push(...batch);
+  }
+  return ids;
+}
+
+function distribute(total, weights) {
+  const weightSum = weights.reduce((s, w) => s + w, 0);
+  const w = weightSum > 0 ? weights : weights.map(() => 1);
+  const denom = weightSum > 0 ? weightSum : weights.length;
+  const raw = w.map(x => total * x / denom);
+  const out = raw.map(Math.floor);
+  const left = total - out.reduce((s, x) => s + x, 0);
+  const order = raw.map((x, i) => ({ i, frac: x - out[i] }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (let j = 0; j < left; j++) out[order[j].i] += 1;
+  return out;
+}
+
+function gcd(a, b) {
+  while (b) { const t = a % b; a = b; b = t; }
+  return a;
+}
+
 async function cleanup() {
   const allPlayers = (await db.collection('players').limit(1000).get()).data;
   const allSessions = (await db.collection('sessions').limit(1000).get()).data;
@@ -320,11 +347,110 @@ async function seed() {
   };
 }
 
+async function seedRanking() {
+  await cleanup();
+  const allPlayers = (await db.collection('players').limit(1000).get()).data;
+  const realPlayers = allPlayers.filter(p => !isQaTag(p.qaTag) && !isLegacyOpenid(p.openid));
+  if (!realPlayers.length) return { ok: false, error: 'NO_REAL_PLAYER' };
+
+  const PLAYER_COUNT = 45;
+  const MATCH_COUNT = 300;
+  const CAPS = [21, 18, 100];
+  const TAG_TEXTS = ['神射手', '防守硬', '靠谱队友', '速度怪', '篮板王', '三分准', '全场最拼'];
+  const now = new Date();
+  const realIds = realPlayers.map(p => p._id);
+  const realCount = realIds.length;
+
+  const qaIds = await addMany('players', Array.from({ length: PLAYER_COUNT }, (_, i) => ({
+    openid: 'qa_rank_' + i,
+    nickName: '排位' + String(i).padStart(2, '0'),
+    avatarUrl: '',
+    createdAt: now,
+    qaTag: TAG
+  })));
+  const pool = realIds.concat(qaIds);
+  const sessionId = await add('sessions', {
+    creatorOpenid: realPlayers[0].openid || 'qa_rank_creator',
+    assignMode: 'self', teamSize: 4,
+    teams: {}, captains: {},
+    signed: pool,
+    matchIds: [], format: 'round_robin',
+    createdAt: now, qaTag: TAG
+  });
+
+  const winBias = pool.map((_, idx) => idx < realCount
+    ? 4 + (idx % 6)
+    : 1 + ((idx - realCount) % 13));
+  const scoreBias = pool.map((_, idx) => idx < realCount
+    ? 3 + ((idx * 3) % 7)
+    : 1 + ((PLAYER_COUNT - 1 - (idx - realCount)) % 13));
+  let stride = 5;
+  while (gcd(stride, pool.length) !== 1) stride += 2;
+
+  const matchDocs = [];
+  for (let k = 0; k < MATCH_COUNT; k++) {
+    const start = (k * 7) % pool.length;
+    const picks = [];
+    for (let j = 0; j < 8; j++) picks.push((start + j * stride) % pool.length);
+    const teamA = picks.slice(0, 4);
+    const teamB = picks.slice(4, 8);
+    const cap = CAPS[k % CAPS.length];
+    const biasA = teamA.reduce((s, idx) => s + winBias[idx], 0);
+    const biasB = teamB.reduce((s, idx) => s + winBias[idx], 0);
+    const aTotal = biasA >= biasB ? cap : cap - 1 - (k % 3);
+    const bTotal = biasA >= biasB ? cap - 1 - (k % 3) : cap;
+    if (aTotal === bTotal) throw new Error('DRAW_NOT_ALLOWED');
+    const ptsA = distribute(aTotal, teamA.map(idx => scoreBias[idx]));
+    const ptsB = distribute(bTotal, teamB.map(idx => scoreBias[idx]));
+    const parts = {};
+    teamA.forEach((idx, j) => { parts[pool[idx]] = part(pool[idx], 'A', ptsA[j], 0, true); });
+    teamB.forEach((idx, j) => { parts[pool[idx]] = part(pool[idx], 'B', ptsB[j], 0, true); });
+    const date = new Date(Date.UTC(2025, 0, 1) + k * 2 * 86400000);
+    matchDocs.push(matchDoc(sessionId, 'A', 'B', parts, true, date, 'group'));
+  }
+  const matchIds = await addMany('matches', matchDocs);
+  await db.collection('sessions').doc(sessionId).update({ data: { matchIds } });
+
+  const ratingDocs = [];
+  const tagDocs = [];
+  qaIds.forEach((to, i) => {
+    const from1 = pool[(i + 1) % pool.length];
+    const from2 = pool[(i + 2) % pool.length];
+    ratingDocs.push({
+      fromPlayerId: from1, toPlayerId: to, score: 3.5 + (i % 3) * 0.5,
+      updatedAt: now, qaTag: TAG
+    });
+    ratingDocs.push({
+      fromPlayerId: from2, toPlayerId: to, score: 4.5 - (i % 2) * 0.5,
+      updatedAt: now, qaTag: TAG
+    });
+    const voterCount = 1 + (i % 3);
+    const voters = [];
+    for (let j = 0; j < voterCount; j++) voters.push(pool[(i + 3 + j) % pool.length]);
+    tagDocs.push({
+      toPlayerId: to, text: TAG_TEXTS[i % TAG_TEXTS.length],
+      voters, createdBy: voters[0], createdAt: now, qaTag: TAG
+    });
+  });
+  await addMany('ratings', ratingDocs);
+  await addMany('tags', tagDocs);
+
+  return {
+    ok: true, action: 'seedRanking', tag: TAG,
+    counts: {
+      players: qaIds.length, sessions: 1, matches: matchIds.length,
+      ratings: ratingDocs.length, tags: tagDocs.length
+    },
+    meIds: realIds
+  };
+}
+
 exports.main = async (event) => {
   const action = (event && event.action) || 'seed';
   try {
     if (action === 'seed') return await seed();
     if (action === 'seedLight') return await seedLight(event);
+    if (action === 'seedRanking') return await seedRanking();
     if (action === 'cleanup') return await cleanup();
     if (action === 'listRecent') {
       const since = new Date('2026-12-23T10:00:00Z');

@@ -9,11 +9,15 @@ const matches = db.collection('matches');
 const players = db.collection('players');
 const ratings = db.collection('ratings');
 const tags = db.collection('tags');
+const feedbacks = db.collection('feedbacks');
+
+// 项目运营人员 openid 白名单；身份由微信上下文给出，客户端不提供也不持有角色
+const OPERATOR_OPENIDS = ['oviRfxixLa2JBTtS1R9NveiM9I0A'];
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -371,11 +375,13 @@ async function handle(action, data, openid) {
     const wins = inRange.filter(m => m.winner === m.parts[me._id].team).length;
     const points = inRange.reduce((s, m) => s + m.parts[me._id].points, 0);
     const fouls = inRange.reduce((s, m) => s + m.parts[me._id].fouls, 0);
-    const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(50).get()).data;
+    const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(1000).get()).data;
     return {
       player: me,
+      isOperator: OPERATOR_OPENIDS.includes(openid),
       profileStats: await summarizePlayer(me._id),
       years,
+      sessionsTruncated: sess.length >= 1000,
       stats: {
         period, year, month,
         matches: inRange.length,
@@ -851,6 +857,28 @@ async function handle(action, data, openid) {
       });
     }
     return { match: fresh, playerMap, allPlayers };
+  }
+
+  if (action === 'submitFeedback') {
+    const content = typeof data.content === 'string' ? data.content.trim() : '';
+    if (!content || content.length > 1000) fail('BAD_CONTENT');
+    const wechatId = typeof data.wechatId === 'string' ? data.wechatId.trim() : '';
+    if (wechatId.length > 40) fail('BAD_WECHAT_ID');
+    const attachment = data.attachment;
+    if (!Array.isArray(attachment) || attachment.length > 3 || !attachment.every(f =>
+      typeof f === 'string' && f.length <= 200000 && f.indexOf('cloud://') === 0
+      && f.indexOf('/avatars/feedback/' + openid + '-') > 0
+      && /\.[a-zA-Z0-9]+$/.test(f))) fail('BAD_ATTACHMENT');
+    const added = await feedbacks.add({
+      data: { content, attachment, wechatId, openid, createdAt: new Date() }
+    });
+    return { feedbackId: added._id };
+  }
+
+  if (action === 'listFeedbacks') {
+    if (!OPERATOR_OPENIDS.includes(openid)) fail('NOT_OPERATOR');
+    const res = await feedbacks.orderBy('createdAt', 'desc').limit(100).get();
+    return { feedbacks: res.data, truncated: res.data.length >= 100 };
   }
 
   fail('UNKNOWN_ACTION');
