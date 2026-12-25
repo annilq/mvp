@@ -28,9 +28,9 @@
       },
       {
         "pagePath": "pages/evaluations/evaluations",
-        "text": "球友互评",
-        "iconPath": "assets/tab-rate.png",
-        "selectedIconPath": "assets/tab-rate-active.png"
+        "text": "排行",
+        "iconPath": "assets/tab-rank.png",
+        "selectedIconPath": "assets/tab-rank-active.png"
       }
     ]
   },

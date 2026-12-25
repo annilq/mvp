@@ -31,9 +31,12 @@
 .tab.on .col { background: #ffe14d; }
 .tab.on .c2 { background: #ffffff; }
 
-/* 星级图标：几何多边形 */
-.icon-star {
-  width: 30rpx; height: 30rpx; background: #9fb0bd;
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-}
-.tab.on .icon-star { background: #ffe14d; }
+/* 排行榜奖杯图标：纯几何填充，无描边 */
+.icon-rank { position: relative; width: 30rpx; height: 30rpx; display: flex;
+             flex-direction: column; align-items: center; }
+.handle { position: absolute; top: 4rpx; width: 8rpx; height: 8rpx; border-radius: 50%; background: #9fb0bd; }
+.hl { left: 0; } .hr { right: 0; }
+.cup { width: 18rpx; height: 14rpx; margin-top: 2rpx; background: #9fb0bd; border-radius: 0 0 9rpx 9rpx; }
+.stem { width: 5rpx; height: 6rpx; background: #9fb0bd; }
+.base { width: 16rpx; height: 4rpx; border-radius: 2rpx; background: #9fb0bd; }
+.tab.on .handle, .tab.on .cup, .tab.on .stem, .tab.on .base { background: #ffe14d; }

@@ -21,6 +21,26 @@ async function ensureCollections() {
 
 function fail(msg) { throw new Error(msg); }
 
+function matchDate(m) {
+  const raw = m.endedAt || m.createdAt;
+  return new Date(raw && raw.$date ? raw.$date : raw);
+}
+
+function participated(p) {
+  return p && (p.active || p.points > 0 || p.fouls > 0);
+}
+
+function matchScale(m) {
+  const parts = m.parts || {};
+  let sa = 0, sb = 0;
+  Object.keys(parts).forEach(id => {
+    const p = parts[id];
+    if (p.team === m.a) sa += p.points || 0;
+    else if (p.team === m.b) sb += p.points || 0;
+  });
+  return Math.max(1, sa, sb);
+}
+
 async function getPlayerByOpenid(openid) {
   const res = await players.where({ openid }).limit(1).get();
   return res.data[0] || null;
@@ -331,28 +351,21 @@ async function handle(action, data, openid) {
     const period = data.period === 'year' || data.period === 'month' ? data.period : 'all';
     const year = period === 'all' ? 0 : (Number(data.year) || now.getFullYear());
     const month = Number(data.month) || 0;
-    const dateOf = m => {
-      const raw = m.endedAt || m.createdAt;
-      return new Date(raw && raw.$date ? raw.$date : raw);
-    };
     const start = period === 'all' ? null : new Date(year, (month || 1) - 1, 1);
     const end = period === 'all' ? null : (month ? new Date(year, month, 1) : new Date(year + 1, 0, 1));
     const query = period === 'all'
       ? { ended: true }
       : { ended: true, endedAt: _.gte(start) };
     const all = (await matches.where(query).limit(1000).get()).data
-      .filter(m => !end || dateOf(m) < end);
-    const mine = all.filter(m => {
-      const p = m.parts && m.parts[me._id];
-      return p && (p.active || p.points > 0 || p.fouls > 0);
-    });
+      .filter(m => !end || matchDate(m) < end);
+    const mine = all.filter(m => participated(m.parts && m.parts[me._id]));
     const allEnded = (await matches.where({ ended: true }).limit(1000).get()).data;
     const years = Array.from(new Set(
-      allEnded.filter(m => m.parts && m.parts[me._id]).map(m => dateOf(m).getFullYear()).concat(now.getFullYear())
+      allEnded.filter(m => m.parts && m.parts[me._id]).map(m => matchDate(m).getFullYear()).concat(now.getFullYear())
     )).sort((a, b) => b - a);
     const inRange = mine.filter(m => {
       if (period === 'all') return true;
-      const d = dateOf(m);
+      const d = matchDate(m);
       return d.getFullYear() === year && (!month || d.getMonth() + 1 === month);
     });
     const wins = inRange.filter(m => m.winner === m.parts[me._id].team).length;
@@ -390,12 +403,12 @@ async function handle(action, data, openid) {
     const me = await requirePlayer(openid);
     const mySessions = (await sessions.where({ signed: me._id }).limit(1000).get()).data;
     const peerIds = [me._id];
+    const peerSeen = new Set(peerIds);
     mySessions.forEach(s => (s.signed || []).forEach(id => {
-      if (peerIds.indexOf(id) < 0) peerIds.push(id);
+      if (!peerSeen.has(id)) { peerSeen.add(id); peerIds.push(id); }
     }));
-    const all = peerIds.length
-      ? (await players.where({ _id: _.in(peerIds) }).limit(1000).get()).data
-      : [];
+    const allRes = await players.where({ _id: _.in(peerIds) }).limit(1000).get();
+    const all = allRes.data;
     const ids = all.map(p => p._id);
     const [rs, ts] = ids.length ? await Promise.all([
       ratings.where({ toPlayerId: _.in(ids) }).limit(1000).get(),
@@ -404,19 +417,42 @@ async function handle(action, data, openid) {
     const byRatings = {}, byTags = {};
     rs.data.forEach(r => { (byRatings[r.toPlayerId] = byRatings[r.toPlayerId] || []).push(r); });
     ts.data.forEach(t => { (byTags[t.toPlayerId] = byTags[t.toPlayerId] || []).push(t); });
+    const matchRes = await matches.where({ ended: true }).limit(1000).get();
+    const truncated = mySessions.length >= 1000 || allRes.data.length >= 1000 || matchRes.data.length >= 1000
+      || rs.data.length >= 1000 || ts.data.length >= 1000;
+    const peerSet = new Set(peerIds);
+    const stats = {};
+    matchRes.data.forEach(m => {
+      const parts = m.parts || {};
+      const scale = matchScale(m);
+      Object.keys(parts).forEach(id => {
+        if (!peerSet.has(id) || !participated(parts[id])) return;
+        const st = stats[id] || (stats[id] = { games: 0, wins: 0, points: 0, normPoints: 0 });
+        const pts = parts[id].points || 0;
+        st.games += 1;
+        if (parts[id].team === m.winner) st.wins += 1;
+        st.points += pts;
+        st.normPoints += 21 * pts / scale;
+      });
+    });
+    const r1 = n => Math.round(n * 10) / 10;
     const out = [];
     for (const p of all) {
       const rs1 = byRatings[p._id] || [], ts1 = byTags[p._id] || [];
       const avgRating = rs1.length
         ? Math.round((rs1.reduce((s, r) => s + r.score, 0) / rs1.length) * 10) / 10 : 0;
+      const st = stats[p._id] || { games: 0, wins: 0, points: 0, normPoints: 0 };
       out.push(Object.assign({ _id: p._id, nickName: p.nickName || '微信用户', avatarUrl: p.avatarUrl || '' }, {
         avgRating, ratingCount: rs1.length,
         tags: ts1.map(t => ({ _id: t._id, text: t.text, count: (t.voters || []).length }))
-          .sort((x, y) => y.count - x.count)
+          .sort((x, y) => y.count - x.count),
+        games: st.games, wins: st.wins,
+        winRate: st.games ? r1(st.wins / st.games * 100) : 0,
+        avgPoints: st.games ? r1(st.points / st.games) : 0,
+        normAvg: st.games ? r1(st.normPoints / st.games) : 0
       }));
     }
-    out.sort((a, b) => b.avgRating - a.avgRating || b.ratingCount - a.ratingCount);
-    return { players: out, meId: me._id };
+    return { players: out, meId: me._id, truncated };
   }
 
   if (action === 'getPlayerProfile') {

@@ -9,16 +9,15 @@
         bindtap="onBack" hover-class="u-tap-hover" aria-role="button" aria-label="返回球友列表">返回球友列表</view>
 
   <block wx:if="{{mode==='list'}}">
-    <view class="list-hero u-card">
-      <view class="list-head">
-        <view class="u-jersey" aria-hidden="true">★</view>
-        <view class="u-marker-title">球友榜</view>
-      </view>
-      <view class="u-hint intro">只显示与你参加过同一球局的人，按星级排序；自己不可给自己评分或加标签</view>
+    <view class="sort-bar" aria-role="group" aria-label="榜单排序">
+      <view class="sort-chip {{sortBy===item.key?'active':''}}" wx:for="{{sortDimensions}}" wx:key="key"
+            data-key="{{item.key}}" bindtap="onSortChange" hover-class="u-tap-hover"
+            aria-role="button" aria-selected="{{sortBy===item.key}}">{{item.label}}</view>
     </view>
+    <view class="u-hint trunc" wx:if="{{statsTruncated}}">数据量达到 1000 条上限，统计仅取部分</view>
     <view class="u-card row" wx:for="{{players}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenPlayer"
           hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
-          aria-label="查看 {{item.nickName}} 的评价，{{item.avgRating ? '平均 '+item.avgRating+' 星' : '暂无评分'}}">
+          aria-label="查看 {{item.nickName}} 的评价，{{item.avgRating ? '平均 '+item.avgRating+' 星' : '暂无评分'}}，胜率 {{item.winRate}}%">
       <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
       <view wx:else class="avatar ph" aria-hidden="true"></view>
       <view class="main">
@@ -28,12 +27,14 @@
           <text class="u-num" wx:if="{{item.avgRating}}"> · {{item.ratingCount}} 人</text>
           <text wx:else>暂无评分</text>
         </view>
+        <view class="stats u-num">胜率 {{item.winRate}}% · 场均 {{item.avgPoints}} 分 · 折算 {{item.normAvg}}</view>
         <view class="tags" wx:if="{{item.tagsView.length}}">
           <text class="tag" wx:for="{{item.tagsView}}" wx:for-item="tv" wx:key="*this">{{tv}}</text>
         </view>
       </view>
       <view class="chevron" aria-hidden="true">›</view>
     </view>
+    <view class="u-note count-note" wx:if="{{!hasMore && players.length}}">共 {{total}} 位球友</view>
     <view class="u-empty" wx:if="{{!players.length && !error}}">还没有注册球友，先创建一场球局把大家拉进来吧</view>
   </block>
 

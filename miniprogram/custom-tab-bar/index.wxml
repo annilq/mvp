@@ -7,8 +7,11 @@
     <text class="label">我的战绩</text>
   </view>
   <view class="tab {{selected===1?'on':''}}" data-index="1" data-path="/pages/evaluations/evaluations"
-        bindtap="onTap" hover-class="u-tap-hover" aria-role="button" aria-label="球友互评" aria-selected="{{selected===1}}">
-    <view class="icon-star" aria-hidden="true"></view>
-    <text class="label">球友互评</text>
+        bindtap="onTap" hover-class="u-tap-hover" aria-role="button" aria-label="排行" aria-selected="{{selected===1}}">
+    <view class="icon-rank" aria-hidden="true">
+      <view class="handle hl"></view><view class="handle hr"></view>
+      <view class="cup"></view><view class="stem"></view><view class="base"></view>
+    </view>
+    <text class="label">排行</text>
   </view>
 </view>

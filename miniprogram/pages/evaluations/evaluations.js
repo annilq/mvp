@@ -1,11 +1,17 @@
 const api = require('../../utils/api');
+const { SORT_DIMENSIONS, sortPlayers } = require('../../utils/player-ranking');
 
 Page({
   data: {
     mode: 'list', meId: '', players: [], targetId: '', target: null, isSelf: false,
     starSlots: [1, 2, 3, 4, 5],
-    newTag: '', error: '', loading: true
+    newTag: '', error: '', loading: true,
+    sortBy: 'winRate', sortDimensions: SORT_DIMENSIONS, statsTruncated: false,
+    pageSize: 20, page: 1, total: 0, hasMore: false
   },
+
+  sortedBy: { winRate: [], avgPoints: [] },
+  pages: { winRate: 1, avgPoints: 1 },
 
   onLoad(options) {
     if (options.id) {
@@ -40,16 +46,45 @@ Page({
       const items = (r.players || []).map(p => Object.assign({}, p, {
         tagsView: (p.tags || []).map(t => t.count > 0 ? t.text + '+' + t.count : t.text)
       }));
-      this.setData({ mode: 'list', players: items, meId: r.meId, error: '', loading: false });
-      return api.resolveAvatars(items.map(p => p.avatarUrl)).then(map => {
-        const updates = {};
-        items.forEach((p, idx) => {
+      this.sortedBy = { winRate: sortPlayers(items, 'winRate'), avgPoints: sortPlayers(items, 'avgPoints') };
+      this.pages = { winRate: 1, avgPoints: 1 };
+      this.setData({
+        mode: 'list', sortBy: this.data.sortBy, meId: r.meId,
+        statsTruncated: !!r.truncated, error: '', loading: false
+      });
+      return api.resolveAvatars(this.sortedBy.winRate.map(p => p.avatarUrl)).then(map => {
+        this.sortedBy.winRate.forEach(p => {
           const url = map[p.avatarUrl];
-          if (url && url !== p.avatarUrl) updates['players[' + idx + '].avatarUrl'] = url;
+          if (url) p.avatarUrl = url;
         });
-        if (Object.keys(updates).length) this.setData(updates);
+        this.render(this.data.sortBy);
       });
     }).catch(e => this.setData({ loading: false, error: e.message }));
+  },
+
+  render(dim) {
+    const page = this.pages[dim] || 1;
+    const list = this.sortedBy[dim] || [];
+    const end = Math.min(page * this.data.pageSize, list.length);
+    this.setData({ players: list.slice(0, end), page, total: list.length, hasMore: end < list.length });
+  },
+
+  onSortChange(e) {
+    const key = e.currentTarget.dataset.key;
+    this.pages[this.data.sortBy] = this.data.page;
+    this.pages[key] = Math.max(this.pages[key] || 1, this.data.page);
+    this.setData({ sortBy: key });
+    this.render(key);
+  },
+
+  onLoadMore() {
+    if (!this.data.hasMore) return;
+    this.pages[this.data.sortBy] = this.data.page + 1;
+    this.render(this.data.sortBy);
+  },
+
+  onReachBottom() {
+    if (this.data.mode === 'list' && !this.data.loading && !this.data.error) this.onLoadMore();
   },
 
   loadDetail(id) {
