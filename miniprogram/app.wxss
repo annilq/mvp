@@ -230,3 +230,14 @@ view, text, button, input {
 @media (prefers-reduced-motion: reduce) {
   .u-tap-hover { opacity: 1; transform: none; }
 }
+
+.u-field { margin-top: var(--s3); }
+.u-input { width: 100%; min-height: var(--tap); box-sizing: border-box;
+           border-radius: var(--radius-ctl); padding: 16rpx 20rpx;
+           font-size: var(--fs-body); color: var(--ink); background: var(--paper); }
+.u-placeholder { color: var(--ink-2); }
+.field-row { display: flex; gap: 12rpx; }
+.field-row picker { flex: 1; min-width: 0; }
+.field { flex: 1; min-width: 0; min-height: var(--tap); display: flex; align-items: center;
+         padding: 0 20rpx; border-radius: var(--radius-ctl); background: var(--paper-soft);
+         font-size: var(--fs-body); color: var(--ink); }

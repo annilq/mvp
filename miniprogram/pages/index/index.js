@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const meta = require('../../utils/session-meta');
 
 Page({
   data: {
@@ -7,6 +8,7 @@ Page({
     profileStats: {},
     drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
+    timeDate: '', timeClock: '19:00', location: '',
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
@@ -61,7 +63,9 @@ Page({
         stats: r.stats,
         years: r.years && r.years.length ? r.years : this.data.years,
         sessions: (r.sessions || []).map(s => Object.assign({}, s, {
-          createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN')
+          createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN'),
+          timeText: meta.formatTimeShort(s.time),
+          locationText: meta.normalizeLocation(s.location)
         }))
       });
       if (r.player) this.applyProfile(r.player);
@@ -83,15 +87,23 @@ Page({
     wx.switchTab({ url: '/pages/evaluations/evaluations' });
   },
 
-  onOpenCreate() { this.setData({ createOpen: true }); },
+  onOpenCreate() { this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '' }); },
   onCloseCreate() { this.setData({ createOpen: false }); },
   onMode(e) { this.setData({ assignMode: e.currentTarget.dataset.mode }); },
   onSize(e) { this.setData({ teamSize: Number(e.currentTarget.dataset.size) }); },
+  onTimeDate(e) { this.setData({ timeDate: e.detail.value }); },
+  onTimeClock(e) { this.setData({ timeClock: e.detail.value }); },
+  onLocation(e) { this.setData({ location: e.detail.value }); },
 
   onCreate() {
     if (this.data.createOpen) this.setData({ createOpen: false });
     wx.showLoading({ title: '创建中' });
-    api.call('createSession', { assignMode: this.data.assignMode, teamSize: this.data.teamSize })
+    api.call('createSession', {
+      assignMode: this.data.assignMode,
+      teamSize: this.data.teamSize,
+      time: meta.composeTime(this.data.timeDate, this.data.timeClock),
+      location: this.data.location
+    })
       .then(r => {
         wx.hideLoading();
         wx.navigateTo({ url: '/pages/session/session?id=' + r.session._id });

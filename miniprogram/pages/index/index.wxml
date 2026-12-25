@@ -60,11 +60,11 @@
     </view>
     <view class="row" wx:for="{{sessions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenSession"
           hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
-          aria-label="查看 {{item.createdAtText}} 的球局，{{item.teamCount}} 队 {{item.matchCount}} 场">
+          aria-label="查看 {{item.timeText || item.createdAtText}}{{item.locationText ? ' · ' + item.locationText : ''}} 的球局，{{item.teamCount}} 队 {{item.matchCount}} 场">
       <view class="row-jersey u-num" aria-hidden="true">{{item.matchCount}}</view>
       <view class="row-main">
-        <view class="row-title">{{item.createdAtText}}</view>
-        <view class="row-sub">{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.teamCount}} 队 · {{item.matchCount}} 场</view>
+        <view class="row-title">{{item.timeText || item.createdAtText}}</view>
+        <view class="row-sub">{{item.locationText ? item.locationText + ' · ' : ''}}{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.teamCount}} 队 · {{item.matchCount}} 场</view>
       </view>
       <view class="chevron" aria-hidden="true">›</view>
     </view>
@@ -96,7 +96,19 @@
         <view class="mode {{teamSize===5?'on':''}}" data-size="5" bindtap="onSize"
               hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===5}}">5 人</view>
       </view>
-      <button class="u-btn u-btn-primary cta" bindtap="onCreate">创建并分享</button>
+      <view class="label">时间（选填）</view>
+      <view class="field-row">
+        <picker mode="date" value="{{timeDate}}" start="2020-01-01" end="2035-12-31" bindchange="onTimeDate">
+          <view class="field u-num">{{timeDate || '选择日期'}} ▾</view>
+        </picker>
+        <picker mode="time" value="{{timeClock}}" bindchange="onTimeClock">
+          <view class="field u-num">{{timeDate ? timeClock : '选择时间'}} ▾</view>
+        </picker>
+      </view>
+      <view class="label">地点（选填）</view>
+      <input class="u-input" type="text" maxlength="40" value="{{location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onLocation" confirm-type="done" aria-label="球局地点"/>
+      <view class="u-hint u-field">时间和地点会显示在微信群分享卡片上，创建后也可以修改</view>
+      <button class="u-btn u-btn-primary cta" bindtap="onCreate">创建球局</button>
     </view>
   </view>
 

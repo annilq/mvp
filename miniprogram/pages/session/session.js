@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const poster = require('../../utils/poster');
 const realtime = require('../../utils/realtime');
+const meta = require('../../utils/session-meta');
 
 function nameOf(id, playerMap) { return api.label(id, playerMap); }
 const TONES = ['a', 'b', 'c', 'd'];
@@ -12,7 +13,9 @@ Page({
     nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: '',
     formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
     standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '', loading: true,
-    snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: []
+    snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: [],
+    canEditDetails: false, metaLine: '', editModal: false,
+    metaDraft: { date: '', clock: '19:00', location: '' }
   },
 
   onLoad(options) {
@@ -204,7 +207,8 @@ Page({
       const payload = {
         session: s, playerMap: pm, matchesView, liveMatches, endedMatches, pendingMatches, teamsView, pendingView, notSignedView,
         snakeView, teamChoices,
-        isCreator, myCaptainTeam, nextCaptainTeam, allCaptainsSet,
+        isCreator, canEditDetails: isCreator, metaLine: meta.formatSessionLine(s),
+        myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canGenerate: isCreator && keys.length >= 2 && !hasMatches,
         scheduleLocked: (r.matches || []).some(m => m.ended || m.startedAt),
@@ -277,6 +281,43 @@ Page({
   onCaptainPick(e) { this.run('captainPick', { playerId: e.currentTarget.dataset.id }); },
   onOpenFormat() { this.setData({ formatModal: true }); },
   onCloseFormat() { this.setData({ formatModal: false }); },
+  onOpenEdit() {
+    const s = this.data.session || {};
+    const parts = meta.splitTime(s.time);
+    this.setData({
+      editModal: true,
+      metaDraft: {
+        date: parts.date,
+        clock: parts.clock || '19:00',
+        location: meta.normalizeLocation(s.location)
+      }
+    });
+  },
+  onCloseEdit() { this.setData({ editModal: false }); },
+  onEditTimeDate(e) { this.setData({ 'metaDraft.date': e.detail.value }); },
+  onEditTimeClock(e) { this.setData({ 'metaDraft.clock': e.detail.value }); },
+  onEditLocation(e) { this.setData({ 'metaDraft.location': e.detail.value }); },
+  onClearTime() { this.setData({ 'metaDraft.date': '' }); },
+  onClearLocation() { this.setData({ 'metaDraft.location': '' }); },
+  onSaveDetails() {
+    const s = this.data.session || {};
+    const d = this.data.metaDraft;
+    const patch = {
+      time: meta.composeTime(d.date, d.clock),
+      location: (d.location || '').trim()
+    };
+    if (patch.time === (s.time || '')) delete patch.time;
+    if (patch.location === (s.location || '')) delete patch.location;
+    if (!Object.keys(patch).length) { this.setData({ editModal: false }); return; }
+    realtime.markActivity(this);
+    wx.showLoading({ title: '处理中' });
+    api.call('updateSessionDetails', Object.assign({ sessionId: this.data.sessionId }, patch))
+      .then(() => { wx.hideLoading(); return this.refresh(); })
+      .then(() => {
+        if (!this.data.error) this.setData({ editModal: false });
+      })
+      .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+  },
   onFormat(e) { this.setData({ format: e.currentTarget.dataset.format }); },
   onAdvance(e) { this.setData({ advanceCount: Number(e.currentTarget.dataset.count) }); },
   onGenerate() {
@@ -308,7 +349,7 @@ Page({
   },
   onShareAppMessage() {
     return {
-      title: 'themvpis · 来加入这场篮球约球',
+      title: meta.composeShareTitle(this.data.session || {}),
       path: '/pages/session/session?id=' + this.data.sessionId
     };
   },

@@ -1,4 +1,5 @@
 const T = require('./tokens');
+const meta = require('./session-meta');
 
 function label(id, playerMap) {
   const p = playerMap && playerMap[id];
@@ -166,7 +167,9 @@ function renderSessionSummary(canvas, summary) {
   const playerRows = Math.ceil(players.length / cols);
   const rankH = Math.max(rank.length, 1) * 62;
   const playerH = playerRows * rowH;
-  const H = 290 + 72 + rankH + 24 + 40 + 54 + playerH + 70;
+  const line = meta.formatSessionLine(summary);
+  const metaExtra = line ? 36 : 0;
+  const H = 290 + 72 + rankH + 24 + 40 + 54 + playerH + 70 + metaExtra;
   // 单张图高度上限；超过就按比例缩小字号与行高由调用方决定不处理（20 人在 2 列下约 1100）。
   const MAX_H = 2200;
 
@@ -195,17 +198,29 @@ function renderSessionSummary(canvas, summary) {
   ctx.fillStyle = T.marker;
   ctx.fillRect(60, 158, 300, 6);
 
+  if (line) {
+    ctx.fillStyle = T.ink2;
+    ctx.font = '22px sans-serif';
+    const chars = Array.from(line);
+    let shown = line;
+    while (chars.length > 1 && ctx.measureText(shown).width > W - 120) {
+      chars.pop();
+      shown = chars.join('') + '…';
+    }
+    ctx.fillText(shown, 60, 188);
+  }
+
   if (summary.champion) {
     ctx.fillStyle = T.selected;
-    ctx.fillRect(60, 180, W - 120, 68);
+    ctx.fillRect(60, 180 + metaExtra, W - 120, 68);
     ctx.fillStyle = T.selectedInk;
     ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('冠军 · ' + summary.champion + ' 队', W / 2, 224);
+    ctx.fillText('冠军 · ' + summary.champion + ' 队', W / 2, 224 + metaExtra);
     ctx.textAlign = 'left';
   }
 
-  let y = 290;
+  let y = 290 + metaExtra;
   ctx.fillStyle = T.ink2;
   ctx.font = 'bold 26px sans-serif';
   ctx.fillText('队伍排名（胜率 → 胜负关系）', 60, y);

@@ -10,7 +10,11 @@
   <view class="u-card top">
     <view class="top-head">
       <view class="u-marker-title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
-      <view class="refresh" bindtap="onRefresh" hover-class="u-tap-hover" aria-role="button" aria-label="刷新球局状态">刷新</view>
+      <view class="top-actions">
+        <view class="refresh" wx:if="{{canEditDetails}}" bindtap="onOpenEdit" hover-class="u-tap-hover"
+              aria-role="button" aria-label="{{metaLine ? '修改时间和地点' : '设置时间和地点'}}">{{metaLine ? '修改' : '设置'}}</view>
+        <view class="refresh" bindtap="onRefresh" hover-class="u-tap-hover" aria-role="button" aria-label="刷新球局状态">刷新</view>
+      </view>
     </view>
     <view class="u-note" wx:if="{{session.assignMode==='captain' && isCreator && nextCaptainTeam}}">
       下一个选为队长归入 {{nextCaptainTeam}} 队；移除队长可重选。
@@ -22,6 +26,7 @@
       你是 {{myCaptainTeam}} 队队长{{allCaptainsSet?'，轮到 '+currentPicker+' 队挑人':''}}。
     </view>
     <view class="u-note" wx:if="{{session.assignMode==='self'}}">报名后自己选择队伍，每人在本球局只选一次队。</view>
+    <view class="when-where u-num" wx:if="{{metaLine}}">{{metaLine}}</view>
     <view class="meta u-hint u-num">每队 <b>{{teamSize}}</b> 人 · 已报名 {{session.signed.length}} 人 · 待选 {{pendingView.length}} 人<text wx:if="{{suggestedTeamCount>0}}"> · 建议再建 {{suggestedTeamCount}} 队</text></view>
     <button class="u-btn u-btn-ink share" open-type="share">分享到微信群邀请队员</button>
   </view>
@@ -179,6 +184,35 @@
         </view>
       </block>
       <button class="u-btn u-btn-primary cta" bindtap="onGenerate">生成比赛</button>
+    </view>
+  </view>
+
+  <view class="modal-root {{editModal?'open':''}}" wx:if="{{canEditDetails}}">
+    <view class="mask" bindtap="onCloseEdit" aria-hidden="true"></view>
+    <view class="modal" aria-role="dialog" aria-label="设置时间和地点">
+      <view class="modal-head">
+        <view class="u-marker-title">时间和地点</view>
+        <view class="u-icon-close" bindtap="onCloseEdit" hover-class="u-tap-hover" aria-role="button" aria-label="关闭时间和地点设置">×</view>
+      </view>
+      <view class="label">时间（选填）</view>
+      <view class="field-row">
+        <picker mode="date" value="{{metaDraft.date}}" start="2020-01-01" end="2035-12-31" bindchange="onEditTimeDate">
+          <view class="field u-num">{{metaDraft.date || '选择日期'}} ▾</view>
+        </picker>
+        <picker mode="time" value="{{metaDraft.clock}}" bindchange="onEditTimeClock">
+          <view class="field u-num">{{metaDraft.date ? metaDraft.clock : '选择时间'}} ▾</view>
+        </picker>
+      </view>
+      <view class="clear-row">
+        <view class="clear" bindtap="onClearTime" hover-class="u-tap-hover" aria-role="button" aria-label="清除时间">清除时间</view>
+      </view>
+      <view class="label">地点（选填）</view>
+      <input class="u-input" type="text" maxlength="40" value="{{metaDraft.location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onEditLocation" confirm-type="done" aria-label="球局地点"/>
+      <view class="clear-row">
+        <view class="clear" bindtap="onClearLocation" hover-class="u-tap-hover" aria-role="button" aria-label="清除地点">清除地点</view>
+      </view>
+      <view class="u-hint u-field">清除后将从球局与分享卡片中移除，群内成员刷新即可看到更新</view>
+      <button class="u-btn u-btn-primary cta" bindtap="onSaveDetails">保存</button>
     </view>
   </view>
 
