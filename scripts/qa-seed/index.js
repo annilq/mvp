@@ -4,6 +4,11 @@ const db = cloud.database();
 const _ = db.command;
 
 const { qaTag: TAG } = require('./qa-tag.json');
+const LEGACY_QA_TAGS = ['mvpis-qa-local'];
+const QA_TAGS = [TAG, ...LEGACY_QA_TAGS];
+const isQaTag = v => QA_TAGS.indexOf(v) !== -1;
+const isLegacyOpenid = v => (v || '').indexOf('qa_local_') === 0;
+const isLegacySeedId = v => (v || '').indexOf('seed_') === 0;
 const NAMES = [
   '阿哲', '老周', '阿明', '阿飞', '小陈', '大壮', '小林', '胖虎',
   '阿凯', '栋栋', '亮亮', '大鹏', '老钱', '小宇', '铁柱'
@@ -37,17 +42,88 @@ function matchDoc(sessionId, a, b, parts, ended, date, stage, extra) {
 const add = (col, doc) => db.collection(col).add({ data: doc }).then(r => r._id);
 
 async function cleanup() {
-  const qaPlayers = (await db.collection('players').where({ qaTag: TAG }).get()).data;
+  const allPlayers = (await db.collection('players').limit(1000).get()).data;
+  const allSessions = (await db.collection('sessions').limit(1000).get()).data;
+  const qaPlayers = allPlayers.filter(p => isQaTag(p.qaTag) || isLegacyOpenid(p.openid));
+  const qaSessions = allSessions.filter(s => isQaTag(s.qaTag) || isLegacySeedId(s._id));
   const qaIds = qaPlayers.map(p => p._id);
-  const cols = ['ratings', 'tags', 'matches', 'sessions', 'players'];
-  const results = await Promise.all(cols.map(col => {
-    const cond = (col === 'players' || col === 'sessions' || col === 'matches')
-      ? { qaTag: TAG }
-      : _.or([{ qaTag: TAG }, { fromPlayerId: _.in(qaIds) }, { toPlayerId: _.in(qaIds) }]);
-    return db.collection(col).where(cond).remove()
-      .then(r => [col, (r.stats && r.stats.removed) || 0]);
-  }));
-  return { ok: true, action: 'cleanup', tag: TAG, removed: Object.fromEntries(results) };
+  const qaSessionIds = qaSessions.map(s => s._id);
+  const removed = { ratings: 0, tags: 0, matches: 0, sessions: 0, players: 0 };
+  const del = (col, cond) => db.collection(col).where(cond).remove()
+    .then(r => { removed[col] += (r.stats && r.stats.removed) || 0; });
+
+  for (const sid of qaSessionIds) {
+    await del('matches', { sessionId: sid });
+  }
+  for (const col of ['matches', 'ratings', 'tags', 'sessions', 'players']) {
+    await del(col, { qaTag: _.in(QA_TAGS) });
+  }
+  if (qaIds.length) {
+    await del('ratings', { fromPlayerId: _.in(qaIds) });
+    await del('ratings', { toPlayerId: _.in(qaIds) });
+    await del('tags', { toPlayerId: _.in(qaIds) });
+  }
+  for (const s of qaSessions) {
+    if (!isQaTag(s.qaTag)) await del('sessions', { _id: s._id });
+  }
+  for (const p of qaPlayers) {
+    if (!isQaTag(p.qaTag)) await del('players', { _id: p._id });
+  }
+  return { ok: true, action: 'cleanup', tag: TAG, removed };
+}
+
+async function seedLight(event) {
+  const count = Number(event && event.teamCount) || 4;
+  const teamSize = 4;
+  const now = Date.now();
+  const existing = (await db.collection('players').limit(1000).get()).data;
+  const me = existing.find(p => !isQaTag(p.qaTag) && !isLegacyOpenid(p.openid));
+  if (!me) return { ok: false, error: 'NO_REAL_PLAYER_FOUND' };
+  await cleanup();
+
+  const ids = await Promise.all(Array.from({ length: count }, (_, i) => add('players', {
+    openid: 'qa_local_' + now + '_' + i,
+    nickName: '测试' + (i + 1),
+    avatarUrl: '',
+    createdAt: new Date(now + i),
+    qaTag: TAG
+  })));
+  const teams = {};
+  const captains = {};
+  ids.forEach((id, i) => {
+    const key = String.fromCharCode(65 + Math.floor(i / teamSize));
+    if (!teams[key]) { teams[key] = []; captains[key] = null; }
+    teams[key].push(id);
+  });
+  const matchIds = [];
+  const teamKeys = Object.keys(teams);
+  if (teamKeys.length >= 2) {
+    const a = teamKeys[0], b = teamKeys[1];
+    const parts = {};
+    teams[a].concat(teams[b]).forEach(id => {
+      parts[id] = { playerId: id, team: teams[a].indexOf(id) >= 0 ? a : b, points: 0, fouls: 0, active: true };
+    });
+    matchIds.push(await add('matches', {
+      sessionId: 'seed_' + now, a, b, parts, winner: null, ended: false,
+      createdAt: new Date(now), qaTag: TAG
+    }));
+  }
+  const sessionId = await add('sessions', {
+    creatorOpenid: me.openid, assignMode: 'self', teamSize,
+    teams, captains, signed: [me._id].concat(ids),
+    matchIds, createdAt: new Date(now), qaTag: TAG
+  });
+  if (ids.length) {
+    await add('ratings', {
+      fromPlayerId: ids[0], toPlayerId: me._id, score: 5,
+      updatedAt: new Date(now), qaTag: TAG
+    });
+    await add('tags', {
+      toPlayerId: me._id, text: '测试标签', voters: [ids[0]],
+      createdBy: ids[0], createdAt: new Date(now), qaTag: TAG
+    });
+  }
+  return { ok: true, action: 'seedLight', sessionId, players: ids.length, matches: matchIds.length, qaTag: TAG };
 }
 
 async function seed() {
@@ -248,6 +324,7 @@ exports.main = async (event) => {
   const action = (event && event.action) || 'seed';
   try {
     if (action === 'seed') return await seed();
+    if (action === 'seedLight') return await seedLight(event);
     if (action === 'cleanup') return await cleanup();
     if (action === 'listRecent') {
       const since = new Date('2026-12-23T10:00:00Z');
