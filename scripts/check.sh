@@ -22,7 +22,7 @@ done < <(find scripts -name '*.mjs' | sort)
 for dir in $(find miniprogram/pages miniprogram/components -mindepth 1 -maxdepth 2 -type d | sort); do
   if [ -f "$dir/index.wxml" ] || [ -f "$dir/"*.wxml ]; then
     base=$(basename "$dir")
-    for ext in wxml wxss js; do
+    for ext in wxml wxss js json; do
       if [ ! -f "$dir/$base.$ext" ] && [ ! -f "$dir/index.$ext" ]; then
         echo "Missing $ext in $dir"
         failed=1
