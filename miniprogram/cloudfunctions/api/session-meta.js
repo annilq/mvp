@@ -4,6 +4,9 @@ const TIME_MAX = 16;
 const LOCATION_MAX = 40;
 const DETAILS_KEYS = ['time', 'location'];
 const TIME_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
+const ASSIGN_MODES = ['captain', 'self'];
+const TEAM_SIZE_MIN = 2;
+const TEAM_SIZE_MAX = 6;
 
 function fail(msg) { throw new Error(msg); }
 
@@ -44,4 +47,27 @@ function sessionDetailsView(session) {
   return { time: session.time || '', location: session.location || '' };
 }
 
-module.exports = { buildDetailsPatch, sessionDetailsView };
+function isSetupLocked(session) {
+  return Object.keys(session.teams || {}).length > 0
+    || Object.keys(session.captains || {}).length > 0
+    || (session.matchIds || []).length > 0;
+}
+
+function evaluateSetupEdit(input, current) {
+  const locked = isSetupLocked(current);
+  const patch = {};
+  const hasOwn = k => Object.prototype.hasOwnProperty.call(input, k);
+  if (hasOwn('assignMode')) {
+    if (ASSIGN_MODES.indexOf(input.assignMode) < 0) fail('BAD_ASSIGN_MODE');
+    if (input.assignMode !== current.assignMode) patch.assignMode = input.assignMode;
+  }
+  if (hasOwn('teamSize')) {
+    const n = Number(input.teamSize);
+    if (!Number.isInteger(n) || n < TEAM_SIZE_MIN || n > TEAM_SIZE_MAX) fail('BAD_TEAM_SIZE');
+    if (n !== Number(current.teamSize)) patch.teamSize = n;
+  }
+  if (locked && Object.keys(patch).length) fail('SETUP_LOCKED');
+  return { patch, locked };
+}
+
+module.exports = { buildDetailsPatch, sessionDetailsView, evaluateSetupEdit, isSetupLocked };

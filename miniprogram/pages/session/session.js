@@ -14,8 +14,10 @@ Page({
     formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
     standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '', loading: true,
     snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: [],
-    canEditDetails: false, metaLine: '', editModal: false,
-    metaDraft: { date: '', clock: '19:00', location: '' }
+    canEditDetails: false, setupLocked: false, canEditSetup: false,
+    assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
+    metaLine: '', editModal: false,
+    metaDraft: { date: '', clock: '19:00', location: '', assignMode: 'captain', teamSize: 4 }
   },
 
   onLoad(options) {
@@ -207,7 +209,8 @@ Page({
       const payload = {
         session: s, playerMap: pm, matchesView, liveMatches, endedMatches, pendingMatches, teamsView, pendingView, notSignedView,
         snakeView, teamChoices,
-        isCreator, canEditDetails: isCreator, metaLine: meta.formatSessionLine(s),
+        isCreator, canEditDetails: isCreator, setupLocked: !!r.setupLocked,
+        canEditSetup: isCreator && !r.setupLocked, metaLine: meta.formatSessionLine(s),
         myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canGenerate: isCreator && keys.length >= 2 && !hasMatches,
@@ -289,7 +292,9 @@ Page({
       metaDraft: {
         date: parts.date,
         clock: parts.clock || '19:00',
-        location: meta.normalizeLocation(s.location)
+        location: meta.normalizeLocation(s.location),
+        assignMode: s.assignMode === 'captain' ? 'captain' : 'self',
+        teamSize: Number(s.teamSize) || 4
       }
     });
   },
@@ -297,6 +302,8 @@ Page({
   onEditTimeDate(e) { this.setData({ 'metaDraft.date': e.detail.value }); },
   onEditTimeClock(e) { this.setData({ 'metaDraft.clock': e.detail.value }); },
   onEditLocation(e) { this.setData({ 'metaDraft.location': e.detail.value }); },
+  onEditMode(e) { this.setData({ 'metaDraft.assignMode': e.currentTarget.dataset.mode }); },
+  onEditSize(e) { this.setData({ 'metaDraft.teamSize': Number(e.currentTarget.dataset.size) }); },
   onClearTime() { this.setData({ 'metaDraft.date': '' }); },
   onClearLocation() { this.setData({ 'metaDraft.location': '' }); },
   onSaveDetails() {
@@ -308,6 +315,10 @@ Page({
     };
     if (patch.time === (s.time || '')) delete patch.time;
     if (patch.location === (s.location || '')) delete patch.location;
+    if (this.data.canEditSetup) {
+      if (d.assignMode !== s.assignMode) patch.assignMode = d.assignMode;
+      if (Number(d.teamSize) !== (Number(s.teamSize) || 4)) patch.teamSize = Number(d.teamSize);
+    }
     if (!Object.keys(patch).length) { this.setData({ editModal: false }); return; }
     realtime.markActivity(this);
     wx.showLoading({ title: '处理中' });
@@ -316,7 +327,11 @@ Page({
       .then(() => {
         if (!this.data.error) this.setData({ editModal: false });
       })
-      .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+      .catch(e => {
+        wx.hideLoading();
+        wx.showToast({ title: e.message, icon: 'none' });
+        this.refresh();
+      });
   },
   onFormat(e) { this.setData({ format: e.currentTarget.dataset.format }); },
   onAdvance(e) { this.setData({ advanceCount: Number(e.currentTarget.dataset.count) }); },

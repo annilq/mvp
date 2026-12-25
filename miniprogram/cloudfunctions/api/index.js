@@ -205,6 +205,7 @@ async function loadSessionPayload(session) {
     session, matches: sorted, playerMap,
     currentPicker: currentPicker(session),
     suggestedTeamCount: Math.floor(pendingIds(session).length / teamSize(session)),
+    setupLocked: meta.isSetupLocked(session),
     standings, champion
   };
 }
@@ -234,7 +235,8 @@ async function handle(action, data, openid) {
     await requirePlayer(openid);
     const session = await getSession(data.sessionId);
     if (!isCreator(session, openid)) fail('NOT_CREATOR');
-    const patch = meta.buildDetailsPatch(data, session);
+    const setup = meta.evaluateSetupEdit(data, session);
+    const patch = Object.assign(setup.patch, meta.buildDetailsPatch(data, session));
     if (Object.keys(patch).length) await sessions.doc(session._id).update({ data: patch });
     return await loadSessionPayload(await getSession(session._id));
   }

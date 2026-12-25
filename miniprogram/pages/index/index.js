@@ -8,6 +8,7 @@ Page({
     profileStats: {},
     drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
+    assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
     timeDate: '', timeClock: '19:00', location: '',
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],

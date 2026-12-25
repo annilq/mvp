@@ -82,19 +82,15 @@
       </view>
       <view class="label">分队方式</view>
       <view class="modes" aria-role="group" aria-label="分队方式">
-        <view class="mode {{assignMode==='captain'?'on':''}}" data-mode="captain" bindtap="onMode"
-              hover-class="u-tap-hover" aria-role="button" aria-selected="{{assignMode==='captain'}}">队长选人</view>
-        <view class="mode {{assignMode==='self'?'on':''}}" data-mode="self" bindtap="onMode"
-              hover-class="u-tap-hover" aria-role="button" aria-selected="{{assignMode==='self'}}">自选队伍</view>
+        <view class="mode {{assignMode===item.value?'on':''}}" wx:for="{{assignModeOptions}}" wx:key="value"
+              data-mode="{{item.value}}" bindtap="onMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{assignMode===item.value}}">{{item.label}}</view>
       </view>
       <view class="label">每队人数</view>
       <view class="modes" aria-role="group" aria-label="每队人数">
-        <view class="mode {{teamSize===3?'on':''}}" data-size="3" bindtap="onSize"
-              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===3}}">3 人</view>
-        <view class="mode {{teamSize===4?'on':''}}" data-size="4" bindtap="onSize"
-              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===4}}">4 人</view>
-        <view class="mode {{teamSize===5?'on':''}}" data-size="5" bindtap="onSize"
-              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===5}}">5 人</view>
+        <view class="mode {{teamSize===item?'on':''}}" wx:for="{{sizeOptions}}" wx:key="*this"
+              data-size="{{item}}" bindtap="onSize"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{teamSize===item}}">{{item}} 人</view>
       </view>
       <view class="label">时间（选填）</view>
       <view class="field-row">

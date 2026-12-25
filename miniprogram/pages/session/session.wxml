@@ -12,7 +12,7 @@
       <view class="u-marker-title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
       <view class="top-actions">
         <view class="refresh" wx:if="{{canEditDetails}}" bindtap="onOpenEdit" hover-class="u-tap-hover"
-              aria-role="button" aria-label="{{metaLine ? '修改时间和地点' : '设置时间和地点'}}">{{metaLine ? '修改' : '设置'}}</view>
+              aria-role="button" aria-label="{{metaLine ? '修改球局设置' : '设置球局信息'}}">{{metaLine ? '修改' : '设置'}}</view>
         <view class="refresh" bindtap="onRefresh" hover-class="u-tap-hover" aria-role="button" aria-label="刷新球局状态">刷新</view>
       </view>
     </view>
@@ -189,11 +189,27 @@
 
   <view class="modal-root {{editModal?'open':''}}" wx:if="{{canEditDetails}}">
     <view class="mask" bindtap="onCloseEdit" aria-hidden="true"></view>
-    <view class="modal" aria-role="dialog" aria-label="设置时间和地点">
+    <view class="modal" aria-role="dialog" aria-label="设置球局信息">
       <view class="modal-head">
-        <view class="u-marker-title">时间和地点</view>
-        <view class="u-icon-close" bindtap="onCloseEdit" hover-class="u-tap-hover" aria-role="button" aria-label="关闭时间和地点设置">×</view>
+        <view class="u-marker-title">球局设置</view>
+        <view class="u-icon-close" bindtap="onCloseEdit" hover-class="u-tap-hover" aria-role="button" aria-label="关闭球局设置">×</view>
       </view>
+      <block wx:if="{{canEditSetup}}">
+        <view class="label">分队方式</view>
+        <view class="modes" aria-role="group" aria-label="分队方式">
+          <view class="mode {{metaDraft.assignMode===item.value?'on':''}}" wx:for="{{assignModeOptions}}" wx:key="value"
+                data-mode="{{item.value}}" bindtap="onEditMode"
+                hover-class="u-tap-hover" aria-role="button" aria-selected="{{metaDraft.assignMode===item.value}}">{{item.label}}</view>
+        </view>
+        <view class="label">每队人数</view>
+        <view class="modes" aria-role="group" aria-label="每队人数">
+          <view class="mode {{metaDraft.teamSize===item?'on':''}}" wx:for="{{sizeOptions}}" wx:key="*this"
+                data-size="{{item}}" bindtap="onEditSize"
+                hover-class="u-tap-hover" aria-role="button" aria-selected="{{metaDraft.teamSize===item}}">{{item}} 人</view>
+        </view>
+        <view class="u-hint u-field">首次建队前可以修改分队方式和每队人数</view>
+      </block>
+      <view class="u-hint u-field" wx:elif="{{isCreator}}">已开始分队或生成比赛，分队方式与每队人数已锁定</view>
       <view class="label">时间（选填）</view>
       <view class="field-row">
         <picker mode="date" value="{{metaDraft.date}}" start="2020-01-01" end="2035-12-31" bindchange="onEditTimeDate">
