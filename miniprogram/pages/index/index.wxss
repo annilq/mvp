@@ -35,11 +35,11 @@
        border-radius: var(--radius-ctl); }
 .row:nth-child(even) { background: var(--paper-soft); }
 .row-main { flex: 1; min-width: 0; }
-.row-jersey { width: 56rpx; height: 56rpx; border-radius: 50%; background: var(--marker);
-              color: var(--on-marker); font-size: 26rpx; font-weight: 900;
-              display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.row-title { font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
-.row-sub { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 6rpx; }
+.row-title { font-size: var(--fs-body); font-weight: 700; color: var(--ink);
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 6rpx;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-created { font-size: 20rpx; color: var(--ink-2); flex: none; white-space: nowrap; text-align: right; }
 
 .fab { position: fixed; right: var(--s4); bottom: 144rpx;
        bottom: calc(144rpx + env(safe-area-inset-bottom)); width: 104rpx; height: 104rpx;

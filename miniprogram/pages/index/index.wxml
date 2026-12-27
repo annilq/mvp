@@ -64,12 +64,12 @@
     </view>
     <view class="row" wx:for="{{sessions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenSession"
           hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
-          aria-label="查看 {{item.timeText || item.createdAtText}}{{item.locationText ? ' · ' + item.locationText : ''}} 的球局，{{item.teamCount}} 队 {{item.matchCount}} 场">
-      <view class="row-jersey u-num" aria-hidden="true">{{item.matchCount}}</view>
+          aria-label="查看 {{item.locationText || '未填场地'}} 的球局，比赛时间 {{item.timeText || '未设比赛时间'}}，创建时间 {{item.createdAtText}}，{{item.teamCount}} 队 {{item.matchCount}} 场">
       <view class="row-main">
-        <view class="row-title">{{item.timeText || item.createdAtText}}</view>
-        <view class="row-sub">{{item.locationText ? item.locationText + ' · ' : ''}}{{item.assignMode==='captain'?'队长选人':'自选队伍'}} · {{item.teamCount}} 队 · {{item.matchCount}} 场</view>
+        <view class="row-title">{{item.locationText || '未填场地'}}</view>
+        <view class="row-sub">{{item.timeText || '未设比赛时间'}} · {{item.teamCount}} 队 {{item.matchCount}} 场</view>
       </view>
+      <!-- <view class="row-created u-num">{{item.createdAtText}}</view> -->
       <view class="chevron" aria-hidden="true">›</view>
     </view>
     <view class="u-hint note" wx:if="{{sessionsTruncated}}">历史球局超过 1000 条，仅显示最近 1000 次</view>

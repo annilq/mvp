@@ -69,11 +69,15 @@ Page({
       month: this.data.period === 'month' ? this.data.month : 0
     }).then(r => {
       this._healed = false;
-      this.allSessions = (r.sessions || []).map(s => Object.assign({}, s, {
-        createdAtText: new Date(s.createdAt.$date || s.createdAt).toLocaleString('zh-CN'),
-        timeText: meta.formatTimeShort(s.time),
-        locationText: meta.normalizeLocation(s.location)
-      }));
+      const pad = n => String(n).padStart(2, '0');
+      this.allSessions = (r.sessions || []).map(s => {
+        const createdAt = new Date(s.createdAt && s.createdAt.$date || s.createdAt);
+        return Object.assign({}, s, {
+          createdAtText: (createdAt.getMonth() + 1) + '/' + createdAt.getDate() + ' ' + pad(createdAt.getHours()) + ':' + pad(createdAt.getMinutes()),
+          timeText: meta.formatTimeShort(s.time),
+          locationText: meta.normalizeLocation(s.location)
+        });
+      });
       this.setData({
         stats: r.stats,
         isOperator: !!r.isOperator,
