@@ -14,12 +14,8 @@ Page({
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
-    sessions: [],
-    showAllSessions: false,
-    sessionsTruncated: false
+    sessions: []
   },
-
-  allSessions: [],
 
   onLoad() {
     const y = new Date().getFullYear();
@@ -69,21 +65,14 @@ Page({
       month: this.data.period === 'month' ? this.data.month : 0
     }).then(r => {
       this._healed = false;
-      const pad = n => String(n).padStart(2, '0');
-      this.allSessions = (r.sessions || []).map(s => {
-        const createdAt = new Date(s.createdAt && s.createdAt.$date || s.createdAt);
-        return Object.assign({}, s, {
-          createdAtText: (createdAt.getMonth() + 1) + '/' + createdAt.getDate() + ' ' + pad(createdAt.getHours()) + ':' + pad(createdAt.getMinutes()),
-          timeText: meta.formatTimeShort(s.time),
-          locationText: meta.normalizeLocation(s.location)
-        });
-      });
       this.setData({
         stats: r.stats,
         isOperator: !!r.isOperator,
         years: r.years && r.years.length ? r.years : this.data.years,
-        sessions: this.allSessions.slice(0, 3),
-        sessionsTruncated: !!r.sessionsTruncated
+        sessions: (r.sessions || []).slice(0, 3).map(s => Object.assign({}, s, {
+          timeText: meta.formatTimeShort(s.time),
+          locationText: meta.normalizeLocation(s.location)
+        }))
       });
       if (r.player) this.applyProfile(r.player);
       if (r.profileStats) this.setData({ profileStats: r.profileStats });
@@ -160,11 +149,7 @@ Page({
     wx.navigateTo({ url: '/pages/session/session?id=' + e.currentTarget.dataset.id });
   },
 
-  onToggleAllSessions() {
-    const showAllSessions = !this.data.showAllSessions;
-    this.setData({
-      showAllSessions,
-      sessions: showAllSessions ? this.allSessions : this.allSessions.slice(0, 3)
-    });
+  onOpenSessionList() {
+    wx.navigateTo({ url: '/pages/session-list/session-list' });
   }
 });

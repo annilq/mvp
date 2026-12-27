@@ -5,7 +5,8 @@
     "pages/match/match",
     "pages/evaluations/evaluations",
     "pages/feedback/feedback",
-    "pages/feedback-list/feedback-list"
+    "pages/feedback-list/feedback-list",
+    "pages/session-list/session-list"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",

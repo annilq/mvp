@@ -1,0 +1,15 @@
+.page { padding: 32rpx; padding-bottom: 140rpx;
+        padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); position: relative; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
+.count { font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; }
+.retry { min-height: var(--tap); display: flex; align-items: center; padding: 0 var(--s2); font-weight: 800; }
+.row { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 18rpx 12rpx;
+       border-radius: var(--radius-ctl); }
+.row:nth-child(even) { background: var(--paper-soft); }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: var(--fs-body); font-weight: 700; color: var(--ink);
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 6rpx;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chevron { font-size: 44rpx; color: var(--ink-2); line-height: 1; margin-left: auto; }
+.trunc { margin-top: var(--s2); }

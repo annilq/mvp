@@ -381,7 +381,6 @@ async function handle(action, data, openid) {
       isOperator: OPERATOR_OPENIDS.includes(openid),
       profileStats: await summarizePlayer(me._id),
       years,
-      sessionsTruncated: sess.length >= 1000,
       stats: {
         period, year, month,
         matches: inRange.length,
@@ -391,6 +390,25 @@ async function handle(action, data, openid) {
         fouls,
         sessionCount: sess.length
       },
+      sessions: sess.map(s => ({
+        _id: s._id,
+        assignMode: s.assignMode,
+        teamSize: teamSize(s),
+        signedCount: s.signed.length,
+        teamCount: teamKeys(s).length,
+        matchCount: (s.matchIds || []).length,
+        createdAt: s.createdAt,
+        myTeam: teamKeys(s).find(t => s.teams[t].indexOf(me._id) >= 0) || '',
+        ...meta.sessionDetailsView(s)
+      }))
+    };
+  }
+
+  if (action === 'listMySessions') {
+    const me = await requirePlayer(openid);
+    const limit = Number(data.limit) > 0 ? Math.min(Number(data.limit), 1000) : 1000;
+    const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(limit).get()).data;
+    return {
       sessions: sess.map(s => ({
         _id: s._id,
         assignMode: s.assignMode,

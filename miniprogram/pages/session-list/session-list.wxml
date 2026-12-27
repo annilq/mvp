@@ -1,0 +1,28 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+
+  <view class="u-card" wx:if="{{!loading && !error}}">
+    <view class="card-head">
+      <view class="u-marker-title">我参加的球局</view>
+      <view class="count u-num">共 {{total}} 场</view>
+    </view>
+    <view class="u-empty" wx:if="{{!sessions.length}}">
+      <view>还没有参加任何球局</view>
+    </view>
+    <view class="row" wx:for="{{sessions}}" wx:key="_id" data-id="{{item._id}}" bindtap="onOpenSession"
+          hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
+          aria-label="查看 {{item.locationText || '未填场地'}} 的球局，比赛时间 {{item.timeText || '未设比赛时间'}}，{{item.teamCount}} 队 {{item.matchCount}} 场">
+      <view class="row-main">
+        <view class="row-title">{{item.locationText || '未填场地'}}</view>
+        <view class="row-sub">{{item.timeText || '未设比赛时间'}} · {{item.teamCount}} 队 {{item.matchCount}} 场</view>
+      </view>
+      <view class="chevron" aria-hidden="true">›</view>
+    </view>
+    <view class="u-hint trunc" wx:if="{{total >= 1000}}">仅加载最近 1000 条球局</view>
+  </view>
+</view>
