@@ -14,8 +14,15 @@ const NAMES = [
   '阿凯', '栋栋', '亮亮', '大鹏', '老钱', '小宇', '铁柱'
 ];
 
+function splitPoints(points) {
+  const pts3 = Math.floor(points / 3);
+  const rem = points - pts3 * 3;
+  const pts2 = Math.floor(rem / 2);
+  return { pts1: rem - pts2 * 2, pts2, pts3 };
+}
+
 function part(playerId, team, points, fouls, active) {
-  return { playerId, team, points, fouls, active: active !== false };
+  return Object.assign({ playerId, team, points, fouls, active: active !== false }, splitPoints(points));
 }
 
 function matchDoc(sessionId, a, b, parts, ended, date, stage, extra) {
@@ -128,7 +135,7 @@ async function seedLight(event) {
     const a = teamKeys[0], b = teamKeys[1];
     const parts = {};
     teams[a].concat(teams[b]).forEach(id => {
-      parts[id] = { playerId: id, team: teams[a].indexOf(id) >= 0 ? a : b, points: 0, fouls: 0, active: true };
+      parts[id] = { playerId: id, team: teams[a].indexOf(id) >= 0 ? a : b, points: 0, pts1: 0, pts2: 0, pts3: 0, fouls: 0, active: true };
     });
     matchIds.push(await add('matches', {
       sessionId: 'seed_' + now, a, b, parts, winner: null, ended: false,

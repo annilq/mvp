@@ -152,9 +152,26 @@ function makeMatch(session, a, b) {
   const parts = {};
   session.teams[a].concat(session.teams[b]).forEach(id => {
     parts[id] = { playerId: id, team: session.teams[a].indexOf(id) >= 0 ? a : b,
-                  points: 0, pts3: 0, pts2: 0, fouls: 0, active: true };
+                  points: 0, pts1: 0, pts2: 0, pts3: 0, fouls: 0, active: true };
   });
   return { sessionId: session._id, a, b, parts, winner: null, ended: false, createdAt: new Date() };
+}
+
+// 记分分项账本：points === pts1 + 2*pts2 + 3*pts3
+// 减分按可凑出的分项组合扣减（优先精确分值，再退化到小面额），不足则返回 null，由调用方拒绝
+function planDeduct(part, v) {
+  const have = { 1: part.pts1 || 0, 2: part.pts2 || 0, 3: part.pts3 || 0 };
+  const plans = {
+    1: [[1, 0, 0]],
+    2: [[0, 1, 0], [2, 0, 0]],
+    3: [[0, 0, 1], [1, 1, 0], [3, 0, 0]]
+  };
+  for (const [d1, d2, d3] of plans[v] || []) {
+    if (d1 <= have[1] && d2 <= have[2] && d3 <= have[3]) {
+      return { pts1: -d1, pts2: -d2, pts3: -d3 };
+    }
+  }
+  return null;
 }
 
 async function addMatches(docs) {
@@ -303,13 +320,14 @@ async function handle(action, data, openid) {
     const byPlayer = {};
     matches.forEach(m => Object.keys(m.parts).forEach(id => {
       const p = m.parts[id];
-      if (!byPlayer[id]) byPlayer[id] = { playerId: id, games: 0, wins: 0, points: 0, pts3: 0, pts2: 0, fouls: 0, team: p.team };
+      if (!byPlayer[id]) byPlayer[id] = { playerId: id, games: 0, wins: 0, points: 0, pts1: 0, pts2: 0, pts3: 0, fouls: 0, team: p.team };
       if (!p.active && !(p.points > 0) && !(p.fouls > 0)) return;
       byPlayer[id].games += 1;
       if (p.team === m.winner) byPlayer[id].wins += 1;
       byPlayer[id].points += p.points || 0;
-      byPlayer[id].pts3 += p.pts3 || 0;
+      byPlayer[id].pts1 += p.pts1 || 0;
       byPlayer[id].pts2 += p.pts2 || 0;
+      byPlayer[id].pts3 += p.pts3 || 0;
       byPlayer[id].fouls += p.fouls || 0;
     }));
     const playerStats = Object.keys(byPlayer).map(id => {
@@ -804,63 +822,64 @@ async function handle(action, data, openid) {
       const id = data.playerId, t = data.team;
       if (t !== m.a && t !== m.b) fail('BAD_TEAM');
       await players.doc(id).get().catch(() => fail('PLAYER_NOT_FOUND'));
-      await matches.doc(m._id).update({
-        data: { ['parts.' + id]: { playerId: id, team: t, points: 0, pts3: 0, pts2: 0, fouls: 0, active: true } }
+      const r = await matches.where({ _id: m._id, ended: false }).update({
+        data: { ['parts.' + id]: { playerId: id, team: t, points: 0, pts1: 0, pts2: 0, pts3: 0, fouls: 0, active: true } }
       });
+      if (!r || !r.stats || !r.stats.updated) fail('MATCH_ENDED');
     } else if (action === 'matchToggle') {
       const p = m.parts[data.playerId];
       if (!p) fail('NO_PARTICIPATION');
-      await matches.doc(m._id).update({
+      const r = await matches.where({ _id: m._id, ended: false }).update({
         data: { ['parts.' + data.playerId + '.active']: !p.active }
       });
+      if (!r || !r.stats || !r.stats.updated) fail('MATCH_ENDED');
     } else if (action === 'matchAdjust') {
       const p = m.parts[data.playerId];
       if (!p || !p.active) fail('NO_ACTIVE_PARTICIPATION');
       const mode = data.mode;
       const path = 'parts.' + data.playerId + '.';
+      const activeGuard = { _id: m._id, ended: false, [path + 'active']: true };
       if (mode === 'add' || mode === 'sub') {
         const v = Number(data.value);
         if (v !== 1 && v !== 2 && v !== 3) fail('BAD_VALUE');
-        const bucket = v === 3 ? 'pts3' : v === 2 ? 'pts2' : null;
+        const bucket = v === 1 ? 'pts1' : v === 2 ? 'pts2' : 'pts3';
+        const patch = { [path + 'points']: _.inc(mode === 'add' ? v : -v) };
+        const where = Object.assign({}, activeGuard, { [path + 'points']: _.gte(mode === 'sub' ? v : 0) });
         if (mode === 'add') {
-          const u = { [path + 'points']: _.inc(v) };
-          if (bucket) u[path + bucket] = _.inc(1);
-          await matches.doc(m._id).update({ data: u });
+          patch[path + bucket] = _.inc(1);
         } else {
-          let r = null;
-          if (bucket) {
-            r = await matches.where({ _id: m._id, [path + 'points']: _.gte(v), [path + bucket]: _.gte(1) })
-              .update({ data: { [path + 'points']: _.inc(-v), [path + bucket]: _.inc(-1) } });
-          }
-          if (!r || !r.stats || !r.stats.updated) {
-            r = await matches.where({ _id: m._id, [path + 'points']: _.gte(v) })
-              .update({ data: { [path + 'points']: _.inc(-v) } });
-            if (!r.stats || !r.stats.updated) {
-              await matches.doc(m._id).update({ data: { [path + 'points']: 0 } });
+          const delta = planDeduct(p, v);
+          if (!delta) fail('INSUFFICIENT_POINTS');
+          Object.keys(delta).forEach(k => {
+            if (delta[k] !== 0) {
+              patch[path + k] = _.inc(delta[k]);
+              where[path + k] = _.gte(-delta[k]);
             }
-          }
+          });
         }
+        const r = await matches.where(where).update({ data: patch });
+        if (!r || !r.stats || !r.stats.updated) fail('SCORE_CONFLICT');
       } else if (mode === 'foul+') {
-        await matches.doc(m._id).update({ data: { [path + 'fouls']: _.inc(1) } });
+        const r = await matches.where(activeGuard).update({ data: { [path + 'fouls']: _.inc(1) } });
+        if (!r || !r.stats || !r.stats.updated) fail('PARTICIPATION_CONFLICT');
       } else if (mode === 'foul-') {
-        const r = await matches.where({ _id: m._id, [path + 'fouls']: _.gte(1) })
+        const r = await matches.where(Object.assign({}, activeGuard, { [path + 'fouls']: _.gte(1) }))
           .update({ data: { [path + 'fouls']: _.inc(-1) } });
-        if (!r.stats || !r.stats.updated) {
-          await matches.doc(m._id).update({ data: { [path + 'fouls']: 0 } });
-        }
+        if (!r || !r.stats || !r.stats.updated) fail('NO_FOUL');
       } else fail('BAD_MODE');
     } else if (action === 'startMatch') {
       if (!m.startedAt) {
-        await matches.doc(m._id).update({ data: { startedAt: new Date() } });
+        const r = await matches.where({ _id: m._id, ended: false }).update({ data: { startedAt: new Date() } });
+        if (!r || !r.stats || !r.stats.updated) fail('MATCH_ENDED');
       }
     } else if (action === 'endMatch') {
       const sum = t => Object.keys(m.parts).reduce((s, id) => m.parts[id].team === t ? s + m.parts[id].points : s, 0);
       const a = sum(m.a), b = sum(m.b);
       if (a === b) fail('DRAW_NOT_ALLOWED');
-      m.winner = a > b ? m.a : m.b;
-      m.ended = true;
-      m.endedAt = new Date();
-      await matches.doc(m._id).update({ data: { winner: m.winner, ended: true, endedAt: m.endedAt } });
+      const winner = a > b ? m.a : m.b;
+      const endedAt = new Date();
+      const r = await matches.where({ _id: m._id, ended: false }).update({ data: { winner, ended: true, endedAt } });
+      if (!r || !r.stats || !r.stats.updated) fail('MATCH_ENDED');
     }
     const fresh = await getMatch(m._id);
     const pids = Object.keys(fresh.parts);

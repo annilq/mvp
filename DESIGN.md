@@ -37,12 +37,18 @@
 - **头像磁贴**：圆形头像或首字母占位 + 24rpx 紧凑名字，≥88rpx 热区，±1° 微倾；队长以橙点 + 浅桃「★ 队长」标记，移除队长为队头右侧小号纯文字动作（88rpx 热区）；仅当前轮到挑人的队伍整块亮柠檬黄。
 - **蛇形路径**：`session.js` 按未满员队伍生成 `activeKeys + reverse(activeKeys)`，只高亮当前轮到的一个节点，与云函数 `currentPicker` 一致。
 - **待选名单一步一按钮**：每人一个「加进队伍 ›」/「选择队伍 ›」，点击弹出 4 列队伍选择面板（`4/4 已满` 禁用态）；自选模式未报名者点「参加并选择队伍」直接用同一面板完成报名 + 选队。
-- **8 键记分面板**：点球员才弹出，8 个 88rpx 按钮按 3+3+2 排列，带可见「加分 / 减分 / 犯规」分组标签；`+1/+2/+3` 浅桃底橙字、`−1/−2/−3` 浅灰底、`+犯规/−犯规` 浅红底红字；连续记分保持面板打开并显示该球员实时得分/犯规，面板内置「撤销上一笔」，底部「完成」显式关闭。
+- **8 键记分面板**：点球员才弹出，8 个 88rpx 按钮按 3+3+2 排列，带可见「加分 / 减分 / 犯规」分组标签；`+1/+2/+3` 浅桃底橙字、`−1/−2/−3` 浅灰底、`+犯规/−犯规` 浅红底红字；连续记分保持面板打开并显示该球员实时得分/犯规，面板内置「撤销上一笔」，底部「完成」显式关闭。减分按命中数组合原子扣减，分项不足时提示「没有可扣减的对应得分，请按实际命中的分值撤销」并回滚乐观更新（ADR 0010）。
 - **战绩海报**：橘色地板 + .35 白线 + 白色纸面 + 双队大比分与倾斜橙线 + 胜方盖章（未结束时显示「比赛进行中」）+ 双列阵容。
+
+## 页面与组件清单
+
+7 个页面：`index`（首页战绩、创建球局、资料抽屉）、`session`（球局战术板、报名分队、赛程与总结图）、`match`（名单、记分、战绩图）、`evaluations`（球友排行与星级/标签互评）、`session-list`（我参加的球局分页列表）、`feedback`（提交意见反馈，正文 + 微信号 + ≤3 张图片）、`feedback-list`（运营白名单查看反馈与图片预览）。
+
+3 个组件：`court-lines`（纯 WXSS 球场线稿）、`goat-loading`（篮球弹跳加载）、`profile-drawer`（昵称与头像编辑、反馈入口）；另有 `custom-tab-bar`。
 
 ## 导航与图标
 
-2 项文字+图标 **自定义 tabBar**（`custom-tab-bar/`），深墨 dock `#1b2733` 与顶部导航呼应，白图标白标签、选中柠檬黄图标，纯几何 CSS 绘制；`height: 100%` 填满微信原生栏位，`padding-top: 16rpx` + `env(safe-area-inset-bottom)` 垂直居中；`app.json` 回退栏位同步深墨。首页深墨 FAB 位于 `144rpx + safe-area`，与 dock 和列表末行均留呼吸空间。81×81 原生图标见 [assets-provenance.md](docs/design/assets-provenance.md)。
+2 项文字+图标 **自定义 tabBar**（`custom-tab-bar/`，「我的战绩」/「排行」），深墨 dock `#1b2733` 与顶部导航呼应，白图标白标签、选中柠檬黄图标，纯几何 CSS 绘制；`height: 100%` 填满微信原生栏位，`padding-top: 16rpx` + `env(safe-area-inset-bottom)` 垂直居中；`app.json` 回退栏位同步深墨。首页深墨 FAB 位于 `144rpx + safe-area`，与 dock 和列表末行均留呼吸空间。81×81 原生图标见 [assets-provenance.md](docs/design/assets-provenance.md)。
 
 **篮球弹跳加载**：`components/goat-loading` 全屏橘地板 + 居中白色贴纸卡，仅保留一颗 120rpx 白色缝线篮球在地面线上做重力弹跳（加速下落、触地压扁贴地、减速回弹），地面影子同步缩放深浅，共用 1s 周期；文案「正在加载…」；reduced-motion 下静止定格在触地瞬间。品牌 GOAT 形象由 `icon.png` 与 `u-jersey` 承载，不进入加载态。
 
@@ -51,7 +57,9 @@
 - 触控底线 **≥88rpx**（主按钮 ≥96rpx），全部交互控件满足；星级展示、评分唯一入口 88rpx 的 `±0.5` 按钮。
 - 结束比赛**严格冻结**：后端拒绝已结束比赛的 `matchJoin`/`matchToggle`/`matchAdjust`/`startMatch`/`endMatch`（`MATCH_ENDED`），确认文案为「结束后名单与分数定格，胜负不可修改」。
 - 实时同步：`utils/realtime.js` 在 database_v2 禁用 watch，采用活跃 4s / 空闲 15s 退避轮询（ADR 0008），`setData` 差异比对跳过无变化轮询；头像批量 `getTempFileURL` + 缓存；云函数 `listPlayers`/`playerProfile` 批量查询、`getMatch` 返回完整球员名。
-- 错误恢复：`utils/api.js` 将 SDK/云函数错误映射为平实中文；详情页错误态保留「返回球友列表」与单行「重试」；所有弹层与抽屉支持 reduced-motion。
+- 错误恢复：`utils/api.js` 将 SDK/云函数错误映射为平实中文（含记分分项不足、并发冲突、犯规不足、运营权限等）；详情页错误态保留「返回球友列表」与单行「重试」；所有弹层与抽屉支持 reduced-motion。
+- 意见反馈：资料抽屉进入 `feedback`，图片上传至 `avatars/feedback/`，提交失败清理已上传附件；运营人员白名单可从抽屉进入 `feedback-list` 查看最近 100 条并预览图片。
+- 数据上限：球局、比赛、评分、标签与反馈的云查询单次上限 1000 条（反馈 100 条），列表与排行页在触顶时显示截断提示。
 
 ## T 方案拓展（参考，未落地）
 
@@ -63,4 +71,4 @@
 
 ## 验证状态
 
-静态校验全绿；四线并行终审见 [docs/design/final-review.md](docs/design/final-review.md)，P0/P1 已按用户决策修复并部署 `api` 云函数。上线前执行 [qa-report.md](docs/design/qa-report.md) 第 5 节的 `qaTag: mvpis-qa-20261223` 清理命令并删除 `qa-seed` 函数。
+静态校验全绿；四线并行终审见 [docs/design/final-review.md](docs/design/final-review.md)，P0/P1 已按用户决策修复。记分分项账本改动经内存模拟云库测试覆盖加减分、分项不足、退出冻结与结束冻结（ADR 0010）；改动 `api` 后需重新部署。上线前执行 [qa-report.md](docs/design/qa-report.md) 第 5 节的 `qaTag: mvpis-qa-20261223` 清理命令并删除 `qa-seed` 函数。

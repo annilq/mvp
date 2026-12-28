@@ -7,7 +7,7 @@ Environment: `whoismvp-d5gv7x9b78f2ed337`, AppID `wxb34b388daa45d7b7`, PostgreSQ
 Every edit under `miniprogram/cloudfunctions` requires a deploy; editing local files alone has no effect on the simulator or real device.
 
 ```bash
-tcb fn deploy <name> --force --dir /Users/yunqi/Documents/develop/mvp/miniprogram/cloudfunctions/<name> \
+tcb fn deploy <name> --force --dir miniprogram/cloudfunctions/<name> \
   --runtime Nodejs24.11 --install-dependency false -e whoismvp-d5gv7x9b78f2ed337
 ```
 
@@ -44,18 +44,19 @@ DevTools prompts for authorization/confirmation on `wechatide` cloud writes and 
 - Clearing an object or array field uses `db.command.remove()` (`$unset`), never `null`. pgdoc treats `null` as a scalar and rejects a later object written to the same field.
 - Destructive deletes must be guarded before deletion, not after.
 - `wx-server-sdk 2.6.3` cannot call `getTempFileURL` in PG mode (`SDK_UPGRADE_REQUIRED`). Document collections store stable `cloud://` fileIDs; the client converts them via `utils/api.js` `resolveAvatar` / `resolveAvatars`.
-- Cloud storage `avatars` bucket has RLS policies for `authenticated` INSERT and SELECT on `storage.objects`; see ADR 0007.
+- Cloud storage `avatars` bucket has RLS policies for `authenticated` INSERT and SELECT on `storage.objects`; see ADR 0007. Player avatars use `avatars/<openid>-<ts>.<ext>`, feedback attachments use `avatars/feedback/<openid>-<ts>-<i>.<ext>` and are validated by `submitFeedback` against the uploader's openid.
 - `db.collection(...).watch()` is unavailable in database_v2 (`EC_ERR_SYSTEM empty addr`). Both session and match pages use `utils/realtime.js` 4s active / 15s idle backoff polling (ADR 0008).
+- Score writes enforce `points === pts1 + 2*pts2 + 3*pts3` via conditional updates guarded by `ended: false` and `active: true` (ADR 0010). `scripts/qa-seed/index.js` splits seeded points into `pts1`/`pts2`/`pts3` accordingly; historical records without `pts1` are not auto-migrated.
 - `cloud_db_write_struct` `updateCollection` with `CreateIndexes` reports success but `listIndexes` still shows only the default `_id_` and `_openid_1` indexes in this pgdoc environment. Prefer pushing date filters into the query (`getDashboard` uses `endedAt: _.gte(start)`) and batching reads/writes over relying on custom indexes.
 
 ## Test data tagging
 
-Test data is identified by a `qaTag` string field on the document. There is no collection schema or `isTestData` column: the five collections (`players`, `sessions`, `matches`, `ratings`, `tags`) are schemaless, and the `api` / `login` cloud functions never read or write `qaTag`. Records created by real users therefore have no `qaTag`.
+Test data is identified by a `qaTag` string field on the document. There is no collection schema or `isTestData` column: the six business collections (`players`, `sessions`, `matches`, `ratings`, `tags`, `feedbacks`) are schemaless, and the `api` / `login` cloud functions never read or write `qaTag`. QA scripts only seed the first five; `feedbacks` holds real user submissions only. Records created by real users therefore have no `qaTag`.
 
 Both test-data scripts read the single batch tag from [scripts/qa-seed/qa-tag.json](../../scripts/qa-seed/qa-tag.json) (`mvpis-qa-20261223`). Install dependencies locally (`npm install --prefix scripts/qa-seed`) and deploy the whole `scripts/qa-seed` directory so `qa-tag.json` and `node_modules` are included:
 
 ```bash
-tcb fn deploy qa-seed --force --dir /Users/yunqi/Documents/develop/mvp/scripts/qa-seed \
+tcb fn deploy qa-seed --force --dir scripts/qa-seed \
   --runtime Nodejs24.11 --install-dependency false -e whoismvp-d5gv7x9b78f2ed337
 ```
 
