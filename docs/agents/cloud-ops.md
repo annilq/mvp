@@ -15,6 +15,21 @@ Runtime must be `Nodejs24.11`. `Nodejs16.13` and `Nodejs20.19` crash before user
 
 `wechatide` cloud writes (`cloud_db_write_doc`, `cloud_fn_deploy`) may return `pending` with a `taskId`. Confirm in DevTools, then check with `wechatide -c DSH polling_task_result --task-id <taskId>`. Never re-send a write while its task is `pending`.
 
+## Upload development version
+
+`npm run upload` uses `miniprogram-ci` with the code upload private key to upload a development version without opening DevTools:
+
+```bash
+npm install                       # installs miniprogram-ci
+npm run upload -- --dry-run       # validate config/key without uploading
+npm run upload                    # upload, version defaults to 1.0.YYYYMMDD
+npm run upload -- --version 1.2.3 --desc "release note" --robot 2
+```
+
+`UPLOAD_KEY` comes from `.env.local` (or falls back to the non-secret default in `.env.local.example`), pointing to `private.wxb34b388daa45d7b7.key` at the repo root; `private.*.key` is gitignored. The script compiles `miniprogram/` using its `project.config.json` and uses `robot` 1 by default (1~30). Enable the IP whitelist in 微信公众平台 → 开发设置 → 小程序代码上传 for the uploader's egress IP.
+
+WeChat has no API to set a version as 体验版: after uploading, an admin must pick it in 微信公众平台 → 管理 → 版本管理 → 开发版本 → 选为体验版.
+
 ## Avoiding MCP approval popups
 
 DevTools prompts for authorization/confirmation on `wechatide` cloud writes and deploys. To keep bulk operations out of the MCP path:

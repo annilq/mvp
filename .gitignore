@@ -4,3 +4,4 @@ node_modules/
 skills-lock.json
 .env.local
 .env.*.local
+private.*.key
