@@ -18,7 +18,7 @@
           hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
           aria-label="查看 {{item.locationText || '未填场地'}} 的球局，比赛时间 {{item.timeText || '未设比赛时间'}}，{{item.teamCount}} 队 {{item.matchCount}} 场">
       <view class="row-main">
-        <view class="row-title">{{item.locationText || '未填场地'}}</view>
+        <view class="row-title"><text class="venue-tag" wx:if="{{item.venueId}}">场馆</text>{{item.locationText || '未填场地'}}</view>
         <view class="row-sub">{{item.timeText || '未设比赛时间'}} · {{item.teamCount}} 队 {{item.matchCount}} 场</view>
       </view>
       <view class="chevron" aria-hidden="true">›</view>

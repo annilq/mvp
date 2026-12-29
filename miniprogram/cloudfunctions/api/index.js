@@ -254,7 +254,27 @@ async function loadSessionPayload(session) {
     currentPicker: currentPicker(session),
     suggestedTeamCount: Math.floor(pendingIds(session).length / teamSize(session)),
     setupLocked: meta.isSetupLocked(session),
-    standings, champion
+    standings, champion, venue: sessionVenueCard(await activeSessionVenue(session.venueId))
+  };
+}
+
+async function activeSessionVenue(venueId) {
+  if (typeof venueId !== 'string' || !venueId.trim()) return null;
+  const res = await venues.where({ _id: venueId.trim(), status: 'active' }).limit(1).get();
+  return res.data[0] || null;
+}
+
+function sessionVenueCard(venue) {
+  if (!venue) return null;
+  const loc = venue.location || {};
+  return {
+    _id: venue._id,
+    name: venue.name || '',
+    location: { address: loc.address || '', latitude: loc.latitude, longitude: loc.longitude },
+    entranceNote: venue.entranceNote || '',
+    operatorContact: venue.operatorContact || '',
+    contactPhone: venue.contactPhone || '',
+    contactWechat: venue.contactWechat || ''
   };
 }
 
@@ -265,6 +285,8 @@ async function handle(action, data, openid) {
     const size = Math.min(6, Math.max(2, Number(data.teamSize) || 4));
     const signed = [me._id];
     const details = meta.buildDetailsPatch(data, {});
+    const venue = await activeSessionVenue(data.venueId);
+    Object.assign(details, meta.buildVenuePatch(data, {}, venue));
     const added = await sessions.add({
       data: Object.assign({ creatorOpenid: openid, assignMode, teamSize: size, teams: {}, captains: {}, signed,
               matchIds: [], createdAt: new Date() }, details)
@@ -284,7 +306,9 @@ async function handle(action, data, openid) {
     const session = await getSession(data.sessionId);
     if (!isCreator(session, openid)) fail('NOT_CREATOR');
     const setup = meta.evaluateSetupEdit(data, session);
-    const patch = Object.assign(setup.patch, meta.buildDetailsPatch(data, session));
+    const venue = await activeSessionVenue(data.venueId);
+    const patch = Object.assign(setup.patch, meta.buildDetailsPatch(data, session),
+      meta.buildVenuePatch(data, session, venue));
     if (Object.keys(patch).length) await sessions.doc(session._id).update({ data: patch });
     return await loadSessionPayload(await getSession(session._id));
   }

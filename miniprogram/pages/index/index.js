@@ -12,6 +12,7 @@ Page({
     assignMode: 'captain', teamSize: 4,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
     timeDate: '', timeClock: '19:00', location: '',
+    venueMode: 'manual', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0,
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
@@ -174,28 +175,56 @@ Page({
     wx.navigateTo({ url: '/pages/operator/venue-manage' });
   },
 
-  onOpenCreate() { this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '' }); },
+  loadActiveVenues() {
+    return api.call('listVenues').then(r => {
+      const venues = (r.venues || []).filter(v => v && v.status === 'active');
+      this.setData({ venues, venueNames: venues.map(v => v.name || ''), venueIndex: 0 });
+    }).catch(() => {
+      this.setData({ venues: [], venueNames: [], venueIndex: 0 });
+    });
+  },
+
+  onOpenCreate() {
+    this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '',
+      venueMode: 'manual', venueId: '', venueName: '', venueIndex: 0 });
+    return this.loadActiveVenues();
+  },
   onCloseCreate() { this.setData({ createOpen: false }); },
   onMode(e) { this.setData({ assignMode: e.currentTarget.dataset.mode }); },
   onSize(e) { this.setData({ teamSize: Number(e.currentTarget.dataset.size) }); },
   onTimeDate(e) { this.setData({ timeDate: e.detail.value }); },
   onTimeClock(e) { this.setData({ timeClock: e.detail.value }); },
   onLocation(e) { this.setData({ location: e.detail.value }); },
+  onVenueMode(e) {
+    const mode = e.currentTarget.dataset.mode === 'venue' ? 'venue' : 'manual';
+    this.setData({ venueMode: mode, location: '', venueId: '', venueName: '', venueIndex: 0 });
+  },
+  onVenuePick(e) {
+    const idx = Number(e.detail.value) || 0;
+    const venue = this.data.venues[idx];
+    if (venue) this.setData({ venueIndex: idx, venueId: venue._id, venueName: venue.name || '' });
+  },
 
   onCreate() {
     if (this.data.createOpen) this.setData({ createOpen: false });
     wx.showLoading({ title: '创建中' });
-    api.call('createSession', {
+    const payload = {
       assignMode: this.data.assignMode,
       teamSize: this.data.teamSize,
-      time: meta.composeTime(this.data.timeDate, this.data.timeClock),
-      location: this.data.location
-    })
+      time: meta.composeTime(this.data.timeDate, this.data.timeClock)
+    };
+    if (this.data.venueMode === 'venue' && this.data.venueId) payload.venueId = this.data.venueId;
+    else payload.location = this.data.location;
+    return api.call('createSession', payload)
       .then(r => {
         wx.hideLoading();
         wx.navigateTo({ url: '/pages/session/session?id=' + r.session._id });
       })
-      .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+      .catch(e => {
+        wx.hideLoading();
+        this.setData({ createOpen: true });
+        wx.showToast({ title: e.message, icon: 'none' });
+      });
   },
 
   onPeriod(e) {

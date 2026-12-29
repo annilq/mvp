@@ -52,6 +52,8 @@
 .row-main { flex: 1; min-width: 0; }
 .row-title { font-size: var(--fs-body); font-weight: 700; color: var(--ink);
              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.venue-tag { display: inline-block; margin-right: 10rpx; padding: 2rpx 12rpx; border-radius: var(--radius-sm);
+             background: var(--selected-soft); color: var(--marker-ink); font-size: 20rpx; font-weight: 800; vertical-align: 2rpx; }
 .row-sub { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 6rpx;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-created { font-size: 20rpx; color: var(--ink-2); flex: none; white-space: nowrap; text-align: right; }
