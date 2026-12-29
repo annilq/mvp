@@ -6,6 +6,7 @@ const announcements = require('./announcements');
 const app = require('./operator-application');
 const venueDomain = require('./venues');
 const courtDomain = require('./courts');
+const slotDomain = require('./slots');
 
 const db = cloud.database();
 const _ = db.command;
@@ -1016,13 +1017,14 @@ async function handle(action, data, openid) {
     return { role: (await roles.doc(role._id).get()).data };
   }
 
-  const venueCollections = { venues, courts, roles, adminLogs, remove: () => _.remove() };
+  const venueCollections = { venues, courts, venueSlots, venueReservations, roles, adminLogs,
+    remove: () => _.remove() };
   if (action === 'createVenue') return venueDomain.createVenue(venueCollections, data, openid, new Date());
   if (action === 'updateVenue') return venueDomain.updateVenue(venueCollections, data, openid, new Date());
   if (action === 'reviewVenue') return venueDomain.reviewVenue(venueCollections, data, openid, new Date());
   if (action === 'resubmitVenue') return venueDomain.resubmitVenue(venueCollections, data, openid, new Date());
   if (action === 'listVenues') return venueDomain.listVenues(venueCollections, data, openid);
-  if (action === 'getVenueDetail') return venueDomain.getVenueDetail(venueCollections, data);
+  if (action === 'getVenueDetail') return venueDomain.getVenueDetail(venueCollections, data, openid, new Date());
   if (action === 'transferVenueOwner') return venueDomain.transferVenueOwner(venueCollections, data, openid, new Date());
   if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
   if (action === 'listNearbyVenues') return venueDomain.listNearbyVenues(venueCollections, data);
@@ -1046,6 +1048,11 @@ async function handle(action, data, openid) {
     await requirePlayer(openid);
     return venueDomain.submitVenue(venueCollections, data, openid, new Date());
   }
+
+  const slotCollections = Object.assign({}, courtCollections, { requireManager: venueDomain.requireManager });
+  if (action === 'getVenueSlots') return slotDomain.getVenueSlots(slotCollections, data, openid, new Date());
+  if (action === 'blockVenueSlot') return slotDomain.blockVenueSlot(slotCollections, data, openid, new Date());
+  if (action === 'unblockVenueSlot') return slotDomain.unblockVenueSlot(slotCollections, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }

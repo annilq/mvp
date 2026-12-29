@@ -7,6 +7,10 @@ Page({
     date: '',
     venue: null,
     courts: [],
+    dates: view.dateOptions(),
+    slotGroups: [],
+    legend: view.SLOT_LEGEND,
+    truncated: false,
     loading: true,
     error: '',
     authRequired: false
@@ -46,7 +50,7 @@ Page({
       return Promise.resolve();
     }
     if (!this.data.venueId) {
-      this.setData({ venue: null, loading: false, error: '缺少场馆编号，请从列表重新进入' });
+      this.setData({ venue: null, slotGroups: [], loading: false, error: '缺少场馆编号，请从列表重新进入' });
       return Promise.resolve();
     }
     this.setData({ loading: true, error: '', authRequired: false });
@@ -59,19 +63,44 @@ Page({
         const courtView = courts.map(c => Object.assign({}, c, {
           displayLabel: view.formatCourtLabel(c, style)
         }));
+        const labels = {};
+        courtView.forEach(c => { labels[c._id] = c.displayLabel; });
+        const slotGroups = view.groupSlotGrid(courts, r.slots || [], { style, labels });
         const ids = (Array.isArray(venue.photoIds) ? venue.photoIds : [])
           .concat(venue.layoutPhotoId ? [venue.layoutPhotoId] : []);
         return api.resolveAvatars(ids).then(urlMap => {
           this.setData({
             venue: view.buildVenueView(venue, courts, urlMap),
             courts: courtView,
+            slotGroups,
+            truncated: !!r.truncated,
             loading: false,
             error: ''
           });
         });
       }).catch(e => {
-        this.setData({ venue: null, courts: [], loading: false, error: e.message });
+        this.setData({ venue: null, courts: [], slotGroups: [], truncated: false,
+          loading: false, error: e.message });
       });
+  },
+
+  onDateChange(e) {
+    const date = e.detail && e.detail.value;
+    if (date && date !== this.data.date) this.setData({ date }, () => this.load());
+  },
+
+  onSlotTap(e) {
+    const dataset = (e.currentTarget && e.currentTarget.dataset) || {};
+    const status = dataset.status;
+    const messages = {
+      open: '该时段可预约，预约申请功能即将开放',
+      mine: '已申请，待确认',
+      reserved: '已约',
+      blocked: '该时段已锁场',
+      closed: '该时段未开放或已闭馆',
+      past: '该时段已过期'
+    };
+    wx.showToast({ title: messages[status] || '该时段不可预约', icon: 'none' });
   },
 
   onPreviewImage(e) {

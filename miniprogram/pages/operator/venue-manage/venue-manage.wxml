@@ -68,5 +68,49 @@
       <view class="u-btn u-btn-primary full" wx:if="{{addCode}}" bindtap="onAddCourt"
             hover-class="u-tap-hover" aria-role="button" aria-label="添加场地">添加场地</view>
     </view>
+
+    <view class="u-sec">当日时段与锁场</view>
+    <view class="u-card">
+      <picker mode="date" start="{{dates[0]}}" end="{{dates[dates.length - 1]}}"
+              value="{{slotDate}}" bindchange="onSlotDateChange">
+        <view class="picker-row u-num">操作日期：{{slotDate}} <text class="u-hint">切换日期</text></view>
+      </picker>
+      <view class="legend">
+        <text class="slot-tag s-{{item.status}}" wx:for="{{legend}}" wx:key="status">{{item.text}}</text>
+      </view>
+      <view class="u-hint" wx:if="{{slotLoading}}">正在加载时段…</view>
+      <view class="u-hint" wx:if="{{slotTruncated}}">时段较多，仅展示当日部分时段</view>
+      <view class="u-err" wx:if="{{slotError}}">{{slotError}}</view>
+    </view>
+    <view class="u-card slot-group" wx:for="{{slotGroups}}" wx:for-item="group" wx:key="courtId">
+      <view class="court-head u-marker-title">{{group.displayLabel}}</view>
+      <view class="slot-grid">
+        <view class="slot s-{{slot.status}}" wx:for="{{group.rows}}" wx:for-item="slot" wx:key="key"
+              data-status="{{slot.status}}" data-court-id="{{slot.courtId}}" data-hour="{{slot.hour}}"
+              data-range="{{slot.range}}" data-block-reason="{{slot.blockReason}}"
+              bindtap="onSlotTap" hover-class="u-tap-hover" aria-role="button"
+              aria-label="{{slot.range}} {{slot.statusText}}">
+          <view class="slot-range u-num">{{slot.range}}</view>
+          <view class="slot-status">{{slot.statusText}}</view>
+        </view>
+      </view>
+    </view>
   </block>
+
+  <view class="modal-root {{blockModalOpen ? 'open' : ''}}">
+    <view class="modal-mask" bindtap="onCancelBlock"></view>
+    <view class="modal-card">
+      <view class="u-marker-title">锁场原因</view>
+      <view class="u-hint u-num" wx:if="{{blockTarget}}">{{blockTarget.range}} 锁场后球员不可申请</view>
+      <input class="u-input" wx:if="{{blockModalOpen}}" maxlength="200" value="{{blockReason}}"
+             bindinput="onBlockReasonInput" placeholder="请填写锁场原因，如线下电话预约"
+             placeholder-class="u-placeholder" aria-label="锁场原因"/>
+      <view class="actions">
+        <view class="u-btn u-btn-ghost act" bindtap="onCancelBlock"
+              hover-class="u-tap-hover" aria-role="button" aria-label="取消锁场">取消</view>
+        <view class="u-btn u-btn-primary act" bindtap="onConfirmBlock"
+              hover-class="u-tap-hover" aria-role="button" aria-label="确认锁场">确认锁场</view>
+      </view>
+    </view>
+  </view>
 </view>
