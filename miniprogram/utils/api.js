@@ -62,7 +62,15 @@ function friendlyError(raw) {
     [/SESSION_NOT_ENDED/i, '还有比赛没结束，全部结束后才能生成球局总结'],
     [/REQUEST_FAILED/i, '请求未完成，请稍后重试'],
     [/BAD_ANNOUNCEMENT/i, '公告标题或正文超出长度限制'],
-    [/ANNOUNCEMENT_NOT_FOUND/i, '公告不存在或已下架']
+    [/ANNOUNCEMENT_NOT_FOUND/i, '公告不存在或已下架'],
+    [/ALREADY_APPLIED/i, '已提交入驻申请或已是场地运营者'],
+    [/BAD_CONTACT/i, '请填写联系人以及电话或微信号'],
+    [/BAD_PHONE/i, '请填写 11 位联系电话'],
+    [/REJECT_REASON_REQUIRED/i, '请填写拒绝原因'],
+    [/ROLE_NOT_FOUND/i, '未找到该场地运营者申请或角色'],
+    [/ROLE_NOT_PENDING/i, '该申请已处理，请刷新后重试'],
+    [/BAD_VENUE_IDS/i, '请选择要授权的场馆'],
+    [/NOT_VENUE_OPERATOR/i, '只能管理自己负责的场馆']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';

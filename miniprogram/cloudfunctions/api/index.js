@@ -3,6 +3,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const auth = require('./auth');
 const meta = require('./session-meta');
 const announcements = require('./announcements');
+const app = require('./operator-application');
 
 const db = cloud.database();
 const _ = db.command;
@@ -14,11 +15,12 @@ const tags = db.collection('tags');
 const feedbacks = db.collection('feedbacks');
 const roles = db.collection('roles');
 const announcementsCol = db.collection('announcements');
+const adminLogs = db.collection('admin_logs');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements', 'admin_logs']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -926,6 +928,62 @@ async function handle(action, data, openid) {
   if (action === 'createAnnouncement') return announcements.create(announcementsCol, data, openid, new Date());
   if (action === 'updateAnnouncement') return announcements.update(announcementsCol, data, openid, new Date());
   if (action === 'setAnnouncementStatus') return announcements.setStatus(announcementsCol, data, openid, new Date());
+
+  if (action === 'applyVenueOperator') {
+    await requirePlayer(openid);
+    const fields = app.normalizeApplication(data);
+    const existing = (await roles.where({ openid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const decision = app.applyDecision(existing, fields, new Date());
+    if (decision.create) {
+      const added = await roles.add({ data: Object.assign({ openid }, decision.doc) });
+      return { applicationId: added._id };
+    }
+    await roles.doc(decision.id).update({ data: app.toUpdateData(decision, () => _.remove()) });
+    return { applicationId: decision.id };
+  }
+
+  if (action === 'listVenueApplications') {
+    auth.requireOperator(openid);
+    const res = await roles.where({ role: 'venue_operator' }).orderBy('createdAt', 'desc').limit(100).get();
+    return { applications: res.data, truncated: res.data.length >= 100 };
+  }
+
+  if (action === 'approveVenueOperator') {
+    auth.requireOperator(openid);
+    const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
+    const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const now = new Date();
+    const decision = app.approveDecision(role, now, openid);
+    await roles.doc(role._id).update({ data: app.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: app.logEntry(openid, 'approveVenueOperator', 'role', role._id,
+      '审批通过场地运营者入驻申请：' + targetOpenid, now) });
+    return { role: (await roles.doc(role._id).get()).data };
+  }
+
+  if (action === 'disableVenueOperator') {
+    auth.requireOperator(openid);
+    const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
+    const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const now = new Date();
+    const reason = typeof data.reviewReason === 'string' ? data.reviewReason : data.reason;
+    const decision = app.disableDecision(role, reason, now, openid);
+    await roles.doc(role._id).update({ data: app.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: app.logEntry(openid, 'disableVenueOperator', 'role', role._id,
+      '停用或拒绝场地运营者：' + targetOpenid + (decision.set.reviewReason ? '，原因：' + decision.set.reviewReason : ''), now) });
+    return { role: (await roles.doc(role._id).get()).data };
+  }
+
+  if (action === 'grantVenueAccess') {
+    auth.requireOperator(openid);
+    const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
+    const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const now = new Date();
+    const decision = app.grantDecision(role, data.venueIds, now);
+    await roles.doc(role._id).update({ data: app.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: app.logEntry(openid, 'grantVenueAccess', 'role', role._id,
+      '追加场馆授权：' + targetOpenid + '，' + decision.set.venueIds.join(','), now) });
+    return { role: (await roles.doc(role._id).get()).data };
+  }
 
   fail('UNKNOWN_ACTION');
 }

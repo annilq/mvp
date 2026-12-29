@@ -165,6 +165,14 @@ Page({
     this.setData({ drawerOpen: false });
     wx.navigateTo({ url: '/pages/admin/home' });
   },
+  onVenueApply() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/venue-apply' });
+  },
+  onMyVenues() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/operator/venue-manage' });
+  },
 
   onOpenCreate() { this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '' }); },
   onCloseCreate() { this.setData({ createOpen: false }); },

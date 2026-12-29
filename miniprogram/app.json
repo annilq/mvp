@@ -10,7 +10,8 @@
     "pages/admin/home",
     "pages/announcement-list/announcement-list",
     "pages/announcement-detail/announcement-detail",
-    "pages/admin/announcement-edit/announcement-edit"
+    "pages/admin/announcement-edit/announcement-edit",
+    "pages/venue-apply"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",
