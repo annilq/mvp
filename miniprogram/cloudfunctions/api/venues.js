@@ -1,7 +1,7 @@
 const auth = require('./auth');
 const app = require('./operator-application');
 
-const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote'];
+const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'region'];
 const PENDING_FIELDS = ['photoIds', 'layoutPhotoId', 'operatorContact', 'contactPhone', 'contactWechat',
   'location',
   'description', 'notices', 'entranceNote'];
@@ -72,6 +72,15 @@ function validateLocation(value) {
   return out;
 }
 
+function validateRegion(value) {
+  if (!value || typeof value !== 'object') fail('BAD_REGION');
+  return {
+    province: text(value.province, 40, 'BAD_REGION'),
+    city: text(value.city, 40, 'BAD_REGION'),
+    district: text(value.district, 40, 'BAD_REGION')
+  };
+}
+
 function validateOpenRules(value) {
   if (!Array.isArray(value) || !value.length || value.length > 50) fail('BAD_OPEN_RULES');
   return value.map(rule => {
@@ -132,6 +141,7 @@ function splitFields(input, status, current = {}, openid = current.operatorOpeni
       }
       case 'photoIds': assign(key, validatePhotos(raw, openid)); break;
       case 'location': assign(key, validateLocation(raw)); break;
+      case 'region': assign(key, validateRegion(raw)); break;
       case 'layoutPhotoId': {
         const layout = validateLayoutPhoto(raw, openid);
         if (layout) assign(key, layout);
@@ -189,13 +199,7 @@ function buildCreateDoc(input, openid, now = new Date()) {
     operatorOpenid: openid, claimStatus: 'claimed', claimedBy: openid, claimedAt: now,
     status: 'pending', createdAt: now, updatedAt: now
   }, fields);
-  if (data.region && typeof data.region === 'object') {
-    const province = optionalText(data.region.province, 40, 'BAD_REGION');
-    const city = optionalText(data.region.city, 40, 'BAD_REGION');
-    const district = optionalText(data.region.district, 40, 'BAD_REGION');
-    if (province && city && district) venue.region = { province, city, district };
-    else fail('BAD_REGION');
-  }
+  if (has(data, 'region')) fields.region = validateRegion(data.region);
   if (typeof data.isPaid === 'boolean') venue.isPaid = data.isPaid;
 
   const court = buildFirstCourt(labelStyle, data, now);
@@ -277,6 +281,66 @@ function publicVenue(venue) {
   delete out.pendingUpdate;
   delete out.reviewReason;
   return out;
+}
+
+const EARTH_RADIUS_KM = 6371;
+const DEFAULT_NEARBY_RADIUS_KM = 5;
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const rad = d => d * Math.PI / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+function validCoords(lat, lng) {
+  return typeof lat === 'number' && typeof lng === 'number'
+    && Number.isFinite(lat) && Number.isFinite(lng)
+    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+
+function buildNearbyResult(rows, input) {
+  const data = input || {};
+  const lat = data.latitude;
+  const lng = data.longitude;
+  if (!validCoords(lat, lng)) fail('BAD_LOCATION');
+  const radius = data.radius === undefined || data.radius === null || data.radius === ''
+    ? DEFAULT_NEARBY_RADIUS_KM : Number(data.radius);
+  if (!Number.isFinite(radius) || radius <= 0 || radius > 100) fail('BAD_LOCATION');
+  const venues = (rows || []).filter(v => v && v.status === 'active' && v.location
+    && validCoords(v.location.latitude, v.location.longitude))
+    .map(v => ({ venue: publicVenue(v), distanceKm: haversineKm(lat, lng, v.location.latitude, v.location.longitude) }))
+    .filter(x => x.distanceKm <= radius)
+    .sort((a, b) => a.distanceKm - b.distanceKm || String(a.venue._id).localeCompare(String(b.venue._id)))
+    .map(x => Object.assign({ distanceKm: Math.round(x.distanceKm * 100) / 100 }, x.venue));
+  return { venues, radius, truncated: (rows || []).length >= 1000 };
+}
+
+function buildAllResult(rows, input) {
+  const data = input || {};
+  const filters = ['province', 'city', 'district']
+    .filter(k => typeof data[k] === 'string' && data[k].trim())
+    .map(k => [k, data[k].trim()]);
+  const venues = (rows || []).filter(v => v && v.status === 'active' && filters.every(([k, val]) =>
+    v.region && v.region[k] === val)).map(publicVenue);
+  return { venues, truncated: (rows || []).length >= 1000 };
+}
+
+async function listNearbyVenues(collections, data) {
+  const res = await collections.venues.where({ status: 'active' }).limit(1000).get();
+  return buildNearbyResult(res.data, data);
+}
+
+async function listAllVenues(collections, data) {
+  const input = data || {};
+  const where = { status: 'active' };
+  for (const key of ['province', 'city', 'district']) {
+    if (typeof input[key] === 'string' && input[key].trim()) where['region.' + key] = input[key].trim();
+  }
+  const res = await collections.venues.where(where).limit(1000).get();
+  return buildAllResult(res.data, input);
 }
 
 async function findById(col, id) {
@@ -413,5 +477,7 @@ module.exports = {
   publicVenue,
   validatePhotos, validateLayoutPhoto, validateLocation, validateOpenRules, validateClosedDates,
   createVenue, updateVenue, reviewVenue, resubmitVenue, transferVenueOwner, setVenueStatus,
-  listVenues, getVenueDetail
+  listVenues, getVenueDetail,
+  validateRegion, haversineKm, buildNearbyResult, buildAllResult,
+  listNearbyVenues, listAllVenues
 };
