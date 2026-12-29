@@ -1,0 +1,12 @@
+.page { padding: 32rpx; padding-bottom: 140rpx;
+        padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); position: relative; }
+.item { margin-bottom: var(--s2); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.venue { flex: 1; min-width: 0; }
+.badge { flex: none; padding: 6rpx 16rpx; border-radius: var(--radius-ctl);
+         font-size: var(--fs-sm); font-weight: 800; }
+.badge.s-applied { background: var(--selected); color: var(--selected-ink); }
+.badge.s-confirmed { background: var(--marker-action); color: var(--marker-ink); }
+.badge.s-rejected { background: var(--red-soft); color: var(--red-pen); }
+.badge.s-expired, .badge.s-cancelled { background: var(--paper-soft); color: var(--ink-2); }
+.full { margin-top: var(--s2); }

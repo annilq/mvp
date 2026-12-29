@@ -1,0 +1,24 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" wx:if="{{authRequired}}" bindtap="login" hover-class="u-tap-hover" aria-role="button" aria-label="登录并重试">登录并重试</view>
+    <view class="retry" wx:else bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-empty" wx:if="{{!loading && !error && !reservations.length}}">暂无预约申请</view>
+  <view class="u-card item" wx:for="{{reservations}}" wx:key="_id">
+    <view class="head">
+      <text class="u-marker-title venue">{{item.venueName || '场馆'}}</text>
+      <text class="badge s-{{item.status}}">{{item.statusText}}</text>
+    </view>
+    <view class="u-hint u-num" wx:if="{{item.courtLabel}}">{{item.courtLabel}}</view>
+    <view class="u-hint u-num">{{item.date}} {{item.timeRange}}</view>
+    <view class="u-hint">组织者：{{item.organizerName}} · {{item.contactPhone}}</view>
+    <view class="u-note" wx:if="{{item.note}}">备注：{{item.note}}</view>
+    <view class="u-err" wx:if="{{item.rejectReason}}">拒绝原因：{{item.rejectReason}}</view>
+    <view class="u-btn u-btn-ghost full" wx:if="{{item.venueId}}" data-venue-id="{{item.venueId}}"
+          bindtap="onOpenVenue" hover-class="u-tap-hover" aria-role="button" aria-label="查看场馆">查看场馆</view>
+  </view>
+  <view class="u-hint" wx:if="{{truncated}}">预约记录较多，仅展示最近部分</view>
+</view>

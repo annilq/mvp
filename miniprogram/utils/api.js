@@ -117,7 +117,12 @@ function friendlyError(raw) {
     [/BAD_HOUR\b/i, '请选择正确的开始小时'],
     [/SLOT_NOT_FOUND/i, '时段不存在，请刷新后重试'],
     [/SLOT_NOT_OPEN/i, '该时段不可锁场，请刷新后重试'],
-    [/SLOT_NOT_BLOCKED/i, '该时段未锁场或由他人锁场，不能解锁']
+    [/SLOT_NOT_BLOCKED/i, '该时段未锁场或由他人锁场，不能解锁'],
+    [/BAD_ORGANIZER_NAME/i, '请填写组织者姓名（不超过 30 字）'],
+    [/BAD_NOTE/i, '备注不能超过 300 字'],
+    [/BAD_REJECT_REASON/i, '拒绝原因不能超过 300 字'],
+    [/RESERVATION_NOT_APPLIED/i, '该申请已处理，请刷新后重试'],
+    [/BAD_SCOPE/i, '预约列表范围不正确']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';
