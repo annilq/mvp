@@ -88,5 +88,31 @@
         <view class="court-head u-marker-title">{{item.displayLabel}}</view>
       </view>
     </block>
+
+    <block wx:if="{{slotGroups.length}}">
+      <view class="u-sec">空闲时段</view>
+      <view class="u-card">
+        <picker mode="date" start="{{dates[0]}}" end="{{dates[dates.length - 1]}}"
+                value="{{date}}" bindchange="onDateChange">
+          <view class="picker-row u-num">查看日期：{{date}} <text class="u-hint">切换日期</text></view>
+        </picker>
+        <view class="legend">
+          <text class="slot-tag s-{{item.status}}" wx:for="{{legend}}" wx:key="status">{{item.text}}</text>
+        </view>
+        <view class="u-hint" wx:if="{{truncated}}">时段较多，仅展示当日部分时段</view>
+      </view>
+      <view class="u-card slot-group" wx:for="{{slotGroups}}" wx:for-item="group" wx:key="courtId">
+        <view class="court-head u-marker-title">{{group.displayLabel}}</view>
+        <view class="slot-grid">
+          <view class="slot s-{{slot.status}}" wx:for="{{group.rows}}" wx:for-item="slot" wx:key="key"
+                data-status="{{slot.status}}" data-court-id="{{slot.courtId}}" data-hour="{{slot.hour}}"
+                bindtap="onSlotTap" hover-class="u-tap-hover" aria-role="button"
+                aria-label="{{slot.range}} {{slot.statusText}}">
+            <view class="slot-range u-num">{{slot.range}}</view>
+            <view class="slot-status">{{slot.statusText}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
   </block>
 </view>

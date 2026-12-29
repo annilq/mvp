@@ -66,7 +66,7 @@ function friendlyError(raw) {
     [/REQUEST_FAILED/i, '请求未完成，请稍后重试'],
     [/BAD_ANNOUNCEMENT/i, '公告标题或正文超出长度限制'],
     [/ANNOUNCEMENT_NOT_FOUND/i, '公告不存在或已下架'],
-    [/ALREADY_APPLIED/i, '已提交入驻申请或已是场地运营者'],
+    [/ALREADY_APPLIED(?!_SLOT)/i, '已提交入驻申请或已是场地运营者'],
     [/BAD_CONTACT/i, '请填写联系人以及电话或微信号'],
     [/BAD_PHONE/i, '请填写 11 位联系电话'],
     [/REJECT_REASON_REQUIRED/i, '请填写拒绝原因'],
@@ -111,7 +111,13 @@ function friendlyError(raw) {
     [/BAD_COURT_STATUS/i, '场地状态不正确'],
     [/BAD_ENTRANCE_ORDER|BAD_ORDERS/i, '入口视角顺序不正确，请重新调整'],
     [/BAD_COURT_DETAIL/i, '场地资料超出长度限制'],
-    [/BAD_IS_PAID/i, '请选择是否收费']
+    [/BAD_IS_PAID/i, '请选择是否收费'],
+    [/BLOCK_REASON_REQUIRED/i, '请填写锁场原因'],
+    [/BAD_BLOCK_REASON/i, '锁场原因不能超过 200 字'],
+    [/BAD_HOUR\b/i, '请选择正确的开始小时'],
+    [/SLOT_NOT_FOUND/i, '时段不存在，请刷新后重试'],
+    [/SLOT_NOT_OPEN/i, '该时段不可锁场，请刷新后重试'],
+    [/SLOT_NOT_BLOCKED/i, '该时段未锁场或由他人锁场，不能解锁']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';

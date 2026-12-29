@@ -32,6 +32,16 @@ Page({
     venue: null,
     courts: [],
     previewLines: [],
+    slotDate: view.todayDate(),
+    dates: view.dateOptions(),
+    slotGroups: [],
+    slotTruncated: false,
+    slotLoading: false,
+    slotError: '',
+    blockModalOpen: false,
+    blockTarget: null,
+    blockReason: '',
+    legend: view.SLOT_LEGEND,
     addCode: '',
     addPhysicalLabel: '',
     addPreview: '',
@@ -103,8 +113,81 @@ Page({
           loading: false,
           error: ''
         });
+        return this.loadDaySlots();
       });
     }).catch(e => this.setData({ loading: false, error: e.message }));
+  },
+
+  loadDaySlots() {
+    if (!this.data.venueId) return Promise.resolve();
+    this.setData({ slotLoading: true, slotError: '' });
+    return api.call('getVenueSlots', {
+      venueId: this.data.venueId,
+      date: this.data.slotDate,
+      forOperator: true
+    }).then(r => {
+      const labels = {};
+      (this.data.courts || []).forEach(c => { labels[c._id] = c.previewLabel; });
+      const slotGroups = view.groupSlotGrid(this.data.courts, r.slots || [], {
+        style: (this.data.venue && this.data.venue.courtLabelStyle) || 'number',
+        labels,
+        operator: true
+      });
+      this.setData({ slotGroups, slotTruncated: !!r.truncated, slotLoading: false, slotError: '' });
+    }).catch(e => this.setData({ slotGroups: [], slotTruncated: false, slotLoading: false,
+      slotError: e.message }));
+  },
+
+  onSlotDateChange(e) {
+    const slotDate = e.detail && e.detail.value;
+    if (slotDate && slotDate !== this.data.slotDate) {
+      this.setData({ slotDate }, () => this.loadDaySlots());
+    }
+  },
+
+  onSlotTap(e) {
+    const d = (e.currentTarget && e.currentTarget.dataset) || {};
+    if (d.status === 'open') {
+      this.setData({ blockModalOpen: true, blockTarget: d, blockReason: '' });
+      return;
+    }
+    if (d.status === 'blocked') {
+      wx.showModal({
+        title: '解锁时段',
+        content: '确认解锁 ' + d.range + '？锁场原因：' + (d.blockReason || '未填写'),
+        success: res => {
+          if (res && res.confirm) this.runSlotAction('unblockVenueSlot', {
+            venueId: this.data.venueId, courtId: d.courtId, date: this.data.slotDate, hour: d.hour
+          });
+        }
+      });
+      return;
+    }
+    wx.showToast({ title: view.slotStateText(d.status), icon: 'none' });
+  },
+
+  onBlockReasonInput(e) {
+    this.setData({ blockReason: (e.detail && e.detail.value) || '' });
+  },
+
+  onCancelBlock() {
+    this.setData({ blockModalOpen: false, blockTarget: null, blockReason: '' });
+  },
+
+  onConfirmBlock() {
+    const d = this.data.blockTarget;
+    if (!d) return;
+    this.runSlotAction('blockVenueSlot', {
+      venueId: this.data.venueId, courtId: d.courtId, date: this.data.slotDate,
+      hour: d.hour, blockReason: this.data.blockReason
+    });
+  },
+
+  runSlotAction(action, data) {
+    return api.call(action, data).then(() => {
+      this.setData({ blockModalOpen: false, blockTarget: null, blockReason: '', slotError: '' });
+      return this.loadDaySlots();
+    }).catch(e => this.setData({ slotError: e.message }));
   },
 
   run(action, data) {

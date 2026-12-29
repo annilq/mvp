@@ -1,6 +1,7 @@
 const auth = require('./auth');
 const app = require('./operator-application');
 const duplicate = require('./venue-duplicate');
+const slotDomain = require('./slots');
 
 const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'region', 'isPaid'];
 const PENDING_FIELDS = ['photoIds', 'layoutPhotoId', 'operatorContact', 'contactPhone', 'contactWechat',
@@ -521,13 +522,25 @@ async function listVenues(collections, data, openid) {
   return { venues: res.data.map(publicVenue), truncated: res.data.length >= 1000 };
 }
 
-async function getVenueDetail(collections, data) {
-  const venueId = (data || {}).venueId;
+function todayDate(now = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+}
+
+async function getVenueDetail(collections, data, openid, now = new Date()) {
+  const input = data || {};
+  const venueId = input.venueId;
   const res = await collections.venues.where({ _id: venueId, status: 'active' }).limit(1).get();
   if (!res.data[0]) fail('VENUE_NOT_FOUND');
+  const venue = res.data[0];
   const courtsRes = await collections.courts.where({ venueId, status: 'active' }).limit(1000).get();
-  const courts = courtsRes.data.sort((a, b) => (a.entranceOrder || 0) - (b.entranceOrder || 0));
-  return { venue: publicVenue(res.data[0]), courts, slots: [] };
+  const courts = slotDomain.sortCourts(courtsRes.data);
+  const date = input.date ? slotDomain.validateDate(input.date) : todayDate(now);
+  const ensured = await slotDomain.ensureVenueSlots(collections, venue, courts, date, now);
+  const myHours = await slotDomain.loadMyHours(collections, venue._id, date, '', openid);
+  const grid = slotDomain.buildSlotGrid(venue, courts, date, ensured.rows, myHours, now,
+    { truncated: ensured.truncated });
+  return { venue: publicVenue(venue), courts, slots: grid.slots, truncated: grid.truncated };
 }
 
 module.exports = {
