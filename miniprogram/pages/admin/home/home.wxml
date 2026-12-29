@@ -3,4 +3,65 @@
     <view class="u-marker-title">管理后台</view>
     <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览将在此开放。</view>
   </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">场地运营者审批</view>
+    <view wx:if="{{error}}" class="u-err">{{error}}<text class="retry" bindtap="onRetry">重试</text></view>
+    <view wx:if="{{loading}}" class="u-hint">加载中…</view>
+    <view wx:if="{{!loading && !error && !applications.length}}" class="u-empty">暂无入驻申请</view>
+    <view wx:if="{{truncated}}" class="u-hint">仅显示最近 100 条申请</view>
+
+    <view wx:for="{{applications}}" wx:key="_id" class="application">
+      <view class="row">
+        <view class="name">{{item.contactName || '未填写联系人'}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta">电话 {{item.contactPhone || '未填'}} · 微信 {{item.contactWechat || '未填'}}</view>
+      <view wx:if="{{item.venueIntent}}" class="meta">场馆意向：{{item.venueIntent}}</view>
+      <view wx:if="{{item.reviewReason}}" class="meta reason">审批说明：{{item.reviewReason}}</view>
+      <view class="meta">授权场馆 {{item.venueIds.length || 0}} 个 · {{item.createdText}}</view>
+      <view class="actions">
+        <button wx:if="{{item.status === 'pending'}}" class="u-btn u-btn-primary btn" data-openid="{{item.openid}}" bindtap="onApprove">通过</button>
+        <button wx:if="{{item.status === 'pending'}}" class="u-btn u-btn-ghost btn" data-openid="{{item.openid}}"
+                data-action="reject" bindtap="onOpenReject">拒绝</button>
+        <button wx:if="{{item.status === 'active'}}" class="u-btn u-btn-ghost btn" data-openid="{{item.openid}}" bindtap="onOpenGrant">追加场馆</button>
+        <button wx:if="{{item.status === 'active'}}" class="u-btn u-btn-ghost btn" data-openid="{{item.openid}}"
+                data-action="disable" bindtap="onOpenReject">停用</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{rejectOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelReject" aria-hidden="true"></view>
+    <view wx:if="{{rejectOpen}}" class="modal-card">
+      <view class="u-marker-title">{{rejectAction === 'disable' ? '停用场地运营者' : '拒绝入驻申请'}}</view>
+      <view class="u-hint">请填写原因，申请人重新提交时可看到最近一次审批说明。</view>
+      <view wx:if="{{rejectOpen}}" class="u-field">
+        <textarea class="u-input reason-input" maxlength="300" value="{{rejectReason}}"
+                  placeholder="填写拒绝或停用原因" placeholder-class="u-placeholder"
+                  bindinput="onRejectReason" aria-label="审批原因" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelReject">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmReject">确认</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{grantOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelGrant" aria-hidden="true"></view>
+    <view wx:if="{{grantOpen}}" class="modal-card">
+      <view class="u-marker-title">追加场馆授权</view>
+      <view class="u-hint">填写要追加的场馆 ID，多个用逗号或空格分隔。</view>
+      <view wx:if="{{grantOpen}}" class="u-field">
+        <input class="u-input" maxlength="500" value="{{grantVenueIds}}"
+               placeholder="例如 venue-1,venue-2" placeholder-class="u-placeholder"
+               bindinput="onGrantVenueIds" aria-label="场馆 ID" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelGrant">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmGrant">确认</button>
+      </view>
+    </view>
+  </view>
 </view>

@@ -114,6 +114,8 @@
 
   <profile-drawer id="profileDrawer" show="{{drawerOpen}}" nickName="{{profile.nickName}}" avatarUrl="{{profile.avatarUrl}}"
                   profileStats="{{profileStats}}" stats="{{stats}}" isOperator="{{isOperator}}"
+                  isVenueOperator="{{capabilities.isVenueOperator}}"
                   bind:close="onCloseDrawer" bind:saved="onDrawerSaved" bind:viewall="onViewAll"
-                  bind:feedback="onDrawerFeedback" bind:viewfeedback="onViewFeedback" bind:adminhome="onAdminHome"/>
+                  bind:feedback="onDrawerFeedback" bind:viewfeedback="onViewFeedback" bind:adminhome="onAdminHome"
+                  bind:venueapply="onVenueApply" bind:myvenues="onMyVenues"/>
 </view>
