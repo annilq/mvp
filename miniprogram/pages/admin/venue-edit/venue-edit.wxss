@@ -37,3 +37,13 @@
 .submit { margin-top: var(--s2) !important; }
 .setting { display: flex; align-items: center; justify-content: space-between; margin-top: var(--s3); }
 .setting-label { font-size: var(--fs-sm); font-weight: 800; color: var(--ink); }
+.pending { margin-top: var(--s3); padding: var(--s3); background: var(--board); box-shadow: none; }
+.pending .u-hint { margin-top: var(--s1); }
+.diff { margin-top: var(--s2); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--paper-soft); }
+.diff-label { font-size: var(--fs-sm); font-weight: 800; color: var(--ink); }
+.diff .u-hint { font-size: var(--fs-sm); color: var(--ink-2); word-break: break-all; }
+.diff-new { margin-top: 6rpx; font-size: var(--fs-sm); color: var(--marker-ink); font-weight: 700; word-break: break-all; }
+.btn { min-height: var(--tap); margin: 0 !important; font-size: var(--fs-sm); }
+.reason-input { width: 100%; min-height: 200rpx; padding: 16rpx 20rpx; box-sizing: border-box; }
+.modal-actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
+.modal-actions .btn { flex: 1; }

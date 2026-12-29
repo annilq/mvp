@@ -996,6 +996,8 @@ async function handle(action, data, openid) {
   if (action === 'resubmitVenue') return venueDomain.resubmitVenue(venueCollections, data, openid, new Date());
   if (action === 'listVenues') return venueDomain.listVenues(venueCollections, data, openid);
   if (action === 'getVenueDetail') return venueDomain.getVenueDetail(venueCollections, data);
+  if (action === 'transferVenueOwner') return venueDomain.transferVenueOwner(venueCollections, data, openid, new Date());
+  if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }

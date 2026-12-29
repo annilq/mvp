@@ -31,6 +31,10 @@ function formatDate(raw) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
+function shortOpenid(value) {
+  return value ? '…' + String(value).slice(-8) : '未指派';
+}
+
 Page({
   data: {
     announcements: [], announcementLoading: true, announcementError: '', announcementTruncated: false,
@@ -38,7 +42,9 @@ Page({
     rejectOpen: false, rejectOpenid: '', rejectAction: 'reject', rejectReason: '',
     grantOpen: false, grantOpenid: '', grantVenueIds: '',
     venues: [], venueLoading: false, venueError: '', venueTruncated: false,
-    venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: ''
+    venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: '',
+    transferVenues: [], activeOperators: [], transferOpen: false, transferVenueId: '',
+    transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: ''
   },
 
   onShow() {
@@ -55,7 +61,7 @@ Page({
   loadVenues() {
     this.setData({ venueLoading: true, venueError: '' });
     return api.call('listVenues', { review: true }).then(r => {
-      const venues = (r.venues || []).map(v => {
+      const all = (r.venues || []).map(v => {
         const pendingUpdate = v.pendingUpdate || {};
         const diffs = Object.keys(pendingUpdate).map(key => ({
           key, label: VENUE_FIELD_LABELS[key] || key,
@@ -66,10 +72,13 @@ Page({
           statusText: VENUE_STATUS_TEXT[v.status] || '待审核',
           createdText: formatDate(v.createdAt),
           hasPendingUpdate: diffs.length > 0,
-          diffs
+          diffs,
+          operatorText: shortOpenid(v.operatorOpenid)
         });
-      }).filter(v => v.status === 'pending' || v.hasPendingUpdate);
-      this.setData({ venues, venueTruncated: !!r.truncated, venueLoading: false });
+      });
+      const venues = all.filter(v => v.status === 'pending' || v.hasPendingUpdate);
+      const transferVenues = all.filter(v => v.status === 'active' || v.status === 'disabled');
+      this.setData({ venues, transferVenues, venueTruncated: !!r.truncated, venueLoading: false });
     }).catch(e => {
       this.setData({ venueLoading: false, venueError: e.message });
     });
@@ -112,6 +121,51 @@ Page({
         wx.showToast({ title: '已拒绝', icon: 'none' });
         return this.loadVenues();
       })
+      .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
+  },
+
+  onOpenTransfer(e) {
+    const venueId = e.currentTarget.dataset.id;
+    const venue = this.data.transferVenues.find(v => v._id === venueId);
+    const targets = this.data.activeOperators
+      .filter(o => o.openid !== (venue && venue.operatorOpenid));
+    this.setData({
+      transferOpen: true, transferVenueId: venueId,
+      transferVenueName: venue ? venue.name : '',
+      transferTargets: targets, transferTargetOpenid: targets.length ? targets[0].openid : '',
+      transferTargetLabel: targets.length ? targets[0].label : ''
+    });
+  },
+
+  onTransferTarget(e) {
+    const target = this.data.transferTargets[Number(e.detail.value)];
+    if (target) this.setData({ transferTargetOpenid: target.openid, transferTargetLabel: target.label });
+  },
+
+  onCancelTransfer() {
+    this.setData({ transferOpen: false, transferTargetOpenid: '', transferTargetLabel: '' });
+  },
+
+  onConfirmTransfer() {
+    if (!this.data.transferTargetOpenid) { wx.showToast({ title: '请选择接手人', icon: 'none' }); return; }
+    wx.showLoading({ title: '转交中', mask: true });
+    api.call('transferVenueOwner', {
+      venueId: this.data.transferVenueId, newOperatorOpenid: this.data.transferTargetOpenid
+    }).then(() => {
+      wx.hideLoading();
+      this.setData({ transferOpen: false, transferTargetOpenid: '', transferTargetLabel: '' });
+      wx.showToast({ title: '已转交', icon: 'none' });
+      return Promise.all([this.loadVenues(), this.loadApplications()]);
+    }).catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
+  },
+
+  onToggleVenueStatus(e) {
+    const { id, status } = e.currentTarget.dataset;
+    const next = status === 'active' ? 'disabled' : 'active';
+    wx.showLoading({ title: '处理中', mask: true });
+    api.call('setVenueStatus', { venueId: id, status: next })
+      .then(() => { wx.hideLoading(); wx.showToast({ title: next === 'disabled' ? '已下架' : '已上线', icon: 'none' });
+        return this.loadVenues(); })
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   },
 
@@ -169,7 +223,12 @@ Page({
           createdText: formatDate(a.createdAt),
           statusText: a.status === 'active' ? '已授权' : (a.status === 'pending' ? '申请中' : '已停用')
         }));
-        this.setData({ applications, applicationTruncated: !!r.truncated, applicationLoading: false });
+        const activeOperators = (r.applications || []).filter(a => a.status === 'active').map(a => ({
+          openid: a.openid,
+          label: (a.contactName || '场地运营者') + ' ' + shortOpenid(a.openid)
+        }));
+        this.setData({ applications, activeOperators, applicationTruncated: !!r.truncated,
+          applicationLoading: false });
       })
       .catch(e => { this.setData({ applicationError: e.message, applicationLoading: false }); });
   },

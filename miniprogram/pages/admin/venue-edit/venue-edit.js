@@ -8,6 +8,20 @@ const STYLE_OPTIONS = [
 const STATUS_TEXT = { pending: '待审核', active: '已上线', disabled: '已停用' };
 const PHOTO_PREFIX = 'avatars/venues/';
 const LAYOUT_PREFIX = 'avatars/venue-layout/';
+const PENDING_LABELS = {
+  photoIds: '场馆照片', layoutPhotoId: '入口视角示意图', operatorContact: '运营者联系人',
+  contactPhone: '联系电话', contactWechat: '联系微信', description: '场馆介绍',
+  notices: '注意事项', entranceNote: '入口视角说明', location: '位置与坐标'
+};
+
+function pendingFieldText(value, key) {
+  if (key === 'photoIds') return (Array.isArray(value) ? value.length : 0) + ' 张';
+  if (key === 'layoutPhotoId') return value ? '有' : '无';
+  if (key === 'location') return (value && value.address) || '未填写';
+  const s = typeof value === 'string' ? value.trim() : '';
+  if (!s) return '未填写';
+  return Array.from(s).length > 60 ? Array.from(s).slice(0, 60).join('') + '…' : s;
+}
 
 function dayFlags(weekdays) {
   const list = Array.isArray(weekdays) ? weekdays : [];
@@ -35,7 +49,9 @@ Page({
     openRules: defaultRules(), dayLabels: DAY_LABELS, closedDatesText: '',
     description: '', notices: '', priceHint: '', bookingNote: '', parkingNote: '', entranceNote: '',
     courtLabelStyle: 'number', styleIndex: 0, styleLabels: STYLE_OPTIONS.map(o => o.label),
-    firstCourtName: '', firstCourtPhysicalLabel: ''
+    firstCourtName: '', firstCourtPhysicalLabel: '',
+    isOperator: false, hasPendingUpdate: false, pendingDiffs: [],
+    pendingRejectOpen: false, pendingRejectReason: ''
   },
 
   onLoad(options) {
@@ -61,7 +77,10 @@ Page({
 
   load() {
     this.setData({ error: '' });
-    return api.call('listVenues', { review: true }).then(r => {
+    return Promise.all([
+      api.call('listVenues', { review: true }),
+      api.call('getDashboard').catch(() => null)
+    ]).then(([r, dash]) => {
       const found = (r.venues || []).find(v => v._id === this.venueId);
       if (!found) {
         this.setData({ ready: false, error: '场馆不存在或无权编辑' });
@@ -73,6 +92,12 @@ Page({
       const layoutPhotoId = found.layoutPhotoId || '';
       const openRules = Array.isArray(found.openRules) && found.openRules.length
         ? found.openRules.map(rule => Object.assign({ dayFlags: dayFlags(rule.weekdays) }, rule)) : defaultRules();
+      const pendingUpdate = found.status === 'active' ? (found.pendingUpdate || {}) : {};
+      const pendingDiffs = Object.keys(pendingUpdate).map(key => ({
+        key, label: PENDING_LABELS[key] || key,
+        oldText: pendingFieldText(found[key], key),
+        newText: pendingFieldText(pendingUpdate[key], key)
+      }));
       this.committedPhotoIds = photoIds.slice();
       this.committedLayoutPhotoId = layoutPhotoId;
       this.setData({
@@ -91,7 +116,9 @@ Page({
         bookingNote: found.bookingNote || '', parkingNote: found.parkingNote || '',
         entranceNote: found.entranceNote || '',
         courtLabelStyle: found.courtLabelStyle || 'number',
-        styleIndex: found.courtLabelStyle === 'letter' ? 1 : 0
+        styleIndex: found.courtLabelStyle === 'letter' ? 1 : 0,
+        isOperator: !!(dash && dash.capabilities && dash.capabilities.isOperator),
+        hasPendingUpdate: pendingDiffs.length > 0, pendingDiffs
       });
       return this.resolvePhotos();
     }).catch(e => {
@@ -327,8 +354,52 @@ Page({
     api.call('resubmitVenue', { venueId: this.venueId })
       .then(() => {
         wx.hideLoading();
+        this.setData({ submitting: false });
         wx.showToast({ title: '已重新提交审核', icon: 'success' });
         setTimeout(() => wx.navigateBack(), 800);
+      })
+      .catch(e => {
+        wx.hideLoading();
+        this.setData({ submitting: false });
+        wx.showToast({ title: e.message, icon: 'none' });
+      });
+  },
+
+  onApprovePending() {
+    if (this.data.submitting || !this.venueId) return;
+    this.setData({ submitting: true });
+    wx.showLoading({ title: '审核中', mask: true });
+    api.call('reviewVenue', { venueId: this.venueId, action: 'approve' })
+      .then(() => {
+        wx.hideLoading();
+        this.setData({ submitting: false });
+        wx.showToast({ title: '已合并新资料', icon: 'none' });
+        return this.load();
+      })
+      .catch(e => {
+        wx.hideLoading();
+        this.setData({ submitting: false });
+        wx.showToast({ title: e.message, icon: 'none' });
+      });
+  },
+
+  onOpenPendingReject() { this.setData({ pendingRejectOpen: true, pendingRejectReason: '' }); },
+
+  onPendingRejectReason(e) { this.setData({ pendingRejectReason: e.detail.value }); },
+
+  onCancelPendingReject() { this.setData({ pendingRejectOpen: false, pendingRejectReason: '' }); },
+
+  onConfirmPendingReject() {
+    const reason = this.data.pendingRejectReason.trim();
+    if (!reason) { wx.showToast({ title: '请填写拒绝原因', icon: 'none' }); return; }
+    this.setData({ submitting: true });
+    wx.showLoading({ title: '提交中', mask: true });
+    api.call('reviewVenue', { venueId: this.venueId, action: 'reject', reason })
+      .then(() => {
+        wx.hideLoading();
+        this.setData({ submitting: false, pendingRejectOpen: false, pendingRejectReason: '' });
+        wx.showToast({ title: '已拒绝变更', icon: 'none' });
+        return this.load();
       })
       .catch(e => {
         wx.hideLoading();

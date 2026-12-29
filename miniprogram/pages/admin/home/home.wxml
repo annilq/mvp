@@ -154,4 +154,44 @@
       </view>
     </view>
   </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">场馆转交与上下架</view>
+    <view wx:if="{{venueError}}" class="u-err">
+      <text>{{venueError}}</text>
+      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载场馆列表">重试</view>
+    </view>
+    <view wx:if="{{!venueLoading && !venueError && !transferVenues.length}}" class="u-empty">暂无可转交场馆</view>
+    <view wx:for="{{transferVenues}}" wx:key="_id" class="venue">
+      <view class="row">
+        <view class="name">{{item.name}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta">负责人 {{item.operatorText}}</view>
+      <view class="actions">
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onOpenTransfer"
+                aria-role="button" aria-label="转交场馆 {{item.name}}">转交负责人</button>
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-status="{{item.status}}"
+                bindtap="onToggleVenueStatus" aria-role="button"
+                aria-label="{{item.status === 'active' ? '暂时下架场馆' : '恢复上线场馆'}} {{item.name}}">{{item.status === 'active' ? '暂时下架' : '恢复上线'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{transferOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelTransfer" aria-hidden="true"></view>
+    <view wx:if="{{transferOpen}}" class="modal-card">
+      <view class="u-marker-title">转交场馆负责人</view>
+      <view class="u-hint">{{transferVenueName}}：转交后原运营者的场馆授权自动移除，场馆与预约记录保留。</view>
+      <picker wx:if="{{transferTargets.length}}" mode="selector" range="{{transferTargets}}"
+              range-key="label" bindchange="onTransferTarget">
+        <view class="field u-num">{{transferTargetLabel || '请选择接手人'}} ▾</view>
+      </picker>
+      <view wx:else class="u-hint">暂无其他已授权场地运营者，请先审批入驻申请。</view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelTransfer">取消</button>
+        <button class="u-btn u-btn-primary btn" disabled="{{!transferTargetOpenid}}" bindtap="onConfirmTransfer">确认转交</button>
+      </view>
+    </view>
+  </view>
 </view>
