@@ -32,3 +32,10 @@
 .reason-input { width: 100%; min-height: 200rpx; padding: 16rpx 20rpx; box-sizing: border-box; }
 .modal-actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
 .modal-actions .btn { flex: 1; }
+.venue { padding: var(--s3) 0; border-top: 1rpx solid var(--line); }
+.venue .meta { margin-top: 8rpx; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.diffs { margin-top: var(--s2); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--paper-soft); }
+.diff { margin-top: var(--s1); font-size: var(--fs-sm); }
+.diff-label { font-weight: 800; color: var(--ink); }
+.diffs .u-hint { font-size: var(--fs-sm); color: var(--ink-2); word-break: break-all; }
+.diff-new { font-size: var(--fs-sm); color: var(--marker-ink); font-weight: 700; word-break: break-all; }

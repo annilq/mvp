@@ -11,7 +11,8 @@
     "pages/announcement-list/announcement-list",
     "pages/announcement-detail/announcement-detail",
     "pages/admin/announcement-edit/announcement-edit",
-    "pages/venue-apply"
+    "pages/venue-apply",
+    "pages/admin/venue-edit/venue-edit"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",
@@ -45,6 +46,12 @@
   "usingComponents": {
     "court-lines": "/components/court-lines/index",
     "goat-loading": "/components/goat-loading/index"
+  },
+  "requiredPrivateInfos": ["chooseLocation", "getLocation"],
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于选择场馆位置与查看附近球场"
+    }
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"
