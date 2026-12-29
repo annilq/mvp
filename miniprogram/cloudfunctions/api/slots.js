@@ -170,15 +170,17 @@ function reservationHours(reservation) {
   return hours;
 }
 
-async function loadMyHours(collections, venueId, date, courtId, openid) {
+async function loadMyHours(collections, venueId, date, courtId, openid, now = new Date()) {
   const map = new Map();
   if (!openid) return map;
   const where = { venueId, date, creatorOpenid: openid, status: 'applied' };
   if (courtId) where.courtId = courtId;
   const res = await collections.venueReservations.where(where).limit(1000).get();
   for (const r of res.data) {
+    const hours = reservationHours(r);
+    if (!hours.length || isPast(r.date, hours[0], now)) continue;
     const list = map.get(r.courtId) || new Set();
-    for (const h of reservationHours(r)) list.add(h);
+    for (const h of hours) list.add(h);
     map.set(r.courtId, list);
   }
   return map;
@@ -241,7 +243,7 @@ async function getVenueSlots(collections, data, openid, now = new Date()) {
     isManager = true;
   } catch (e) {}
   const ensured = await ensureVenueSlots(collections, venue, allCourts, date, now, input.courtId || '');
-  const myHours = await loadMyHours(collections, venue._id, date, input.courtId || '', openid);
+  const myHours = await loadMyHours(collections, venue._id, date, input.courtId || '', openid, now);
   return buildSlotGrid(venue, courts, date, ensured.rows, myHours, now, {
     truncated: ensured.truncated,
     includeBlockReason: isManager

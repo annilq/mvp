@@ -50,3 +50,5 @@
 .pending-item { margin-top: var(--s3); padding-top: var(--s2); border-top: 1rpx solid var(--paper-soft); }
 .pending-title { font-weight: 800; font-size: var(--fs-body); }
 .pending-item .actions { margin-top: var(--s2); }
+.cancel-logs { margin-top: var(--s2); }
+.log { padding: var(--s2) 0; border-top: 1rpx solid var(--paper-soft); }
