@@ -11,6 +11,8 @@ Page({
     slotGroups: [],
     legend: view.SLOT_LEGEND,
     truncated: false,
+    canClaim: false,
+    claiming: false,
     loading: true,
     error: '',
     authRequired: false
@@ -54,9 +56,15 @@ Page({
       return Promise.resolve();
     }
     this.setData({ loading: true, error: '', authRequired: false });
-    return api.call('getVenueDetail', { venueId: this.data.venueId, date: this.data.date })
-      .then(r => {
+    return Promise.all([
+      api.call('getVenueDetail', { venueId: this.data.venueId, date: this.data.date }),
+      api.call('getDashboard').catch(() => null)
+    ])
+      .then(([r, dash]) => {
         const venue = r.venue || {};
+        const caps = (dash && dash.capabilities) || {};
+        const canClaim = !!(caps.isVenueOperator && venue.status === 'active'
+          && venue.isPaid === true && venue.claimStatus === 'unclaimed');
         const courts = (r.courts || []).filter(c => c && c.status === 'active')
           .sort((a, b) => (a.entranceOrder || 0) - (b.entranceOrder || 0));
         const style = venue.courtLabelStyle || 'number';
@@ -74,13 +82,29 @@ Page({
             courts: courtView,
             slotGroups,
             truncated: !!r.truncated,
+            canClaim,
             loading: false,
             error: ''
           });
         });
       }).catch(e => {
-        this.setData({ venue: null, courts: [], slotGroups: [], truncated: false,
+        this.setData({ venue: null, courts: [], slotGroups: [], truncated: false, canClaim: false,
           loading: false, error: e.message });
+      });
+  },
+
+  onClaimVenue() {
+    if (this.data.claiming || !this.data.canClaim) return;
+    this.setData({ claiming: true });
+    return api.call('claimVenue', { venueId: this.data.venueId })
+      .then(() => {
+        this.setData({ claiming: false });
+        wx.showToast({ title: '认领成功', icon: 'success' });
+        return this.load();
+      })
+      .catch(e => {
+        this.setData({ claiming: false });
+        wx.showToast({ title: e.message, icon: 'none' });
       });
   },
 

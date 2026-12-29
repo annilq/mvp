@@ -1048,6 +1048,7 @@ async function handle(action, data, openid) {
     await requirePlayer(openid);
     return venueDomain.submitVenue(venueCollections, data, openid, new Date());
   }
+  if (action === 'claimVenue') return venueDomain.claimVenue(venueCollections, data, openid, new Date());
 
   const slotCollections = Object.assign({}, courtCollections, { requireManager: venueDomain.requireManager });
   if (action === 'getVenueSlots') return slotDomain.getVenueSlots(slotCollections, data, openid, new Date());

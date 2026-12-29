@@ -25,6 +25,8 @@
       <view class="u-hint u-num" wx:if="{{venue.priceHint}}">参考价：{{venue.priceHint}}</view>
       <view class="u-hint u-num" wx:if="{{venue.activeCourtCountText}}">{{venue.activeCourtCountText}}</view>
       <view class="u-hint" wx:if="{{date}}">查看日期：{{date}}</view>
+      <view class="u-btn u-btn-primary claim-btn" wx:if="{{canClaim}}"
+            bindtap="onClaimVenue" hover-class="u-tap-hover" aria-role="button" aria-label="认领场馆">认领场馆</view>
     </view>
 
     <view class="u-sec">位置与导航</view>
