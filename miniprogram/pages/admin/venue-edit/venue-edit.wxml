@@ -11,6 +11,20 @@
     <view class="u-hint intro" wx:else>提交后进入待审核状态，同时创建首个场地。</view>
     <view class="u-note reason" wx:if="{{reviewReason}}">最近审核说明：{{reviewReason}}</view>
 
+    <view class="u-card pending" wx:if="{{isOperator && hasPendingUpdate}}">
+      <view class="u-marker-title">待审核资料变更</view>
+      <view class="u-hint">审核期间球员仍看到旧资料，通过后合并新值，拒绝则保留旧资料。</view>
+      <view wx:for="{{pendingDiffs}}" wx:key="key" class="diff">
+        <view class="diff-label">{{item.label}}</view>
+        <view class="u-hint u-num">原：{{item.oldText}}</view>
+        <view class="diff-new u-num">新：{{item.newText}}</view>
+      </view>
+      <view class="actions">
+        <button class="u-btn u-btn-primary btn" disabled="{{submitting}}" bindtap="onApprovePending">通过变更</button>
+        <button class="u-btn u-btn-ghost btn" disabled="{{submitting}}" bindtap="onOpenPendingReject">拒绝变更</button>
+      </view>
+    </view>
+
     <view class="label">场馆名称（1 至 40 字）</view>
     <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{name}}"
            placeholder="填写场馆名称" placeholder-class="u-placeholder" bindinput="onFieldInput"
@@ -165,6 +179,23 @@
       </button>
       <button class="u-btn u-btn-ghost submit" wx:if="{{status === 'disabled'}}" disabled="{{submitting}}"
               bindtap="onResubmit">重新提交审核</button>
+    </view>
+  </view>
+
+  <view class="modal-root {{pendingRejectOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelPendingReject" aria-hidden="true"></view>
+    <view wx:if="{{pendingRejectOpen}}" class="modal-card">
+      <view class="u-marker-title">拒绝资料变更</view>
+      <view class="u-hint">请填写拒绝原因，已上线资料保持不变。</view>
+      <view wx:if="{{pendingRejectOpen}}" class="u-field">
+        <textarea class="u-input reason-input" maxlength="300" value="{{pendingRejectReason}}"
+                  placeholder="填写拒绝原因" placeholder-class="u-placeholder"
+                  bindinput="onPendingRejectReason" aria-label="拒绝原因" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelPendingReject">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmPendingReject">确认拒绝</button>
+      </view>
     </view>
   </view>
 </view>

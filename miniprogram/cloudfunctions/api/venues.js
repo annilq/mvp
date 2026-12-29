@@ -255,6 +255,23 @@ function buildResubmitData(venue, now = new Date()) {
   };
 }
 
+function buildTransferDecision(venue, input, newRole, now = new Date()) {
+  const newOperatorOpenid = typeof (input || {}).newOperatorOpenid === 'string'
+    ? input.newOperatorOpenid.trim() : '';
+  if (!newOperatorOpenid) fail('BAD_OPERATOR_OPENID');
+  if (!newRole || newRole.role !== 'venue_operator') fail('ROLE_NOT_FOUND');
+  if (newRole.status !== 'active') fail('VENUE_OPERATOR_NOT_ACTIVE');
+  if (newOperatorOpenid === venue.operatorOpenid) return { set: {}, remove: [], changed: false };
+  return { set: { operatorOpenid: newOperatorOpenid, updatedAt: now }, remove: [], changed: true };
+}
+
+function buildStatusDecision(venue, input, now = new Date()) {
+  const status = (input || {}).status;
+  if (status !== 'active' && status !== 'disabled') fail('BAD_VENUE_STATUS');
+  const remove = status === 'disabled' ? ['pendingUpdate'] : [];
+  return { set: { status, updatedAt: now }, remove };
+}
+
 function publicVenue(venue) {
   const out = Object.assign({}, venue);
   delete out.pendingUpdate;
@@ -328,6 +345,46 @@ async function resubmitVenue(collections, data, openid, now = new Date()) {
   return { venue: await findById(collections.venues, current._id) };
 }
 
+async function transferVenueOwner(collections, data, openid, now = new Date()) {
+  auth.requireOperator(openid);
+  const current = await findById(collections.venues, data.venueId);
+  const newOperatorOpenid = typeof (data || {}).newOperatorOpenid === 'string'
+    ? data.newOperatorOpenid.trim() : '';
+  if (!newOperatorOpenid) fail('BAD_OPERATOR_OPENID');
+  const roleRes = await collections.roles.where({ openid: newOperatorOpenid, role: 'venue_operator' }).limit(1).get();
+  const newRole = roleRes.data[0] || null;
+  const decision = buildTransferDecision(current, data, newRole, now);
+  if (!decision.changed) return { venue: current };
+  const oldOpenid = current.operatorOpenid;
+  await collections.venues.where({ _id: current._id }).update({ data: decision.set });
+  if (oldOpenid) {
+    const oldRes = await collections.roles.where({ openid: oldOpenid, role: 'venue_operator' }).limit(1).get();
+    const oldRole = oldRes.data[0];
+    if (oldRole) {
+      const venueIds = (Array.isArray(oldRole.venueIds) ? oldRole.venueIds : []).filter(id => id !== current._id);
+      await collections.roles.doc(oldRole._id).update({ data: { venueIds, updatedAt: now } });
+    }
+  }
+  const newVenueIds = Array.from(new Set((Array.isArray(newRole.venueIds) ? newRole.venueIds : [])
+    .concat([current._id])));
+  await collections.roles.doc(newRole._id).update({ data: { venueIds: newVenueIds, updatedAt: now } });
+  await collections.adminLogs.add({ data: app.logEntry(openid, 'transferVenueOwner', 'venue', current._id,
+    '转交场馆负责人：' + (oldOpenid || '无') + ' -> ' + newOperatorOpenid, now) });
+  return { venue: await findById(collections.venues, current._id) };
+}
+
+async function setVenueStatus(collections, data, openid, now = new Date()) {
+  auth.requireOperator(openid);
+  const current = await findById(collections.venues, data.venueId);
+  const decision = buildStatusDecision(current, data, now);
+  const patch = Object.assign({}, decision.set);
+  for (const key of decision.remove) patch[key] = collections.remove();
+  await collections.venues.where({ _id: current._id }).update({ data: patch });
+  await collections.adminLogs.add({ data: app.logEntry(openid, 'setVenueStatus', 'venue', current._id,
+    (decision.set.status === 'disabled' ? '暂时下架场馆：' : '恢复上线场馆：') + current.name, now) });
+  return { venue: await findById(collections.venues, current._id) };
+}
+
 async function listVenues(collections, data, openid) {
   if ((data || {}).review) {
     const caps = await auth.resolveCapabilities(openid, collections.roles);
@@ -352,7 +409,9 @@ async function getVenueDetail(collections, data) {
 
 module.exports = {
   DIRECT_FIELDS, PENDING_FIELDS, splitFields, buildCreateDoc, buildFirstCourt,
-  buildUpdateData, buildReviewDecision, buildResubmitData, publicVenue,
+  buildUpdateData, buildReviewDecision, buildResubmitData, buildTransferDecision, buildStatusDecision,
+  publicVenue,
   validatePhotos, validateLayoutPhoto, validateLocation, validateOpenRules, validateClosedDates,
-  createVenue, updateVenue, reviewVenue, resubmitVenue, listVenues, getVenueDetail
+  createVenue, updateVenue, reviewVenue, resubmitVenue, transferVenueOwner, setVenueStatus,
+  listVenues, getVenueDetail
 };

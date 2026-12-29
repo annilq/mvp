@@ -100,7 +100,10 @@ function friendlyError(raw) {
     [/BAD_PHYSICAL_LABEL/i, '实际场地编号不能超过 30 字'],
     [/BAD_VENUE_DETAIL/i, '场馆资料超出长度限制'],
     [/BAD_REVIEW_ACTION/i, '审核操作不正确'],
-    [/VENUE_NOT_RESUBMITTABLE/i, '当前场馆状态不能重提或审核']
+    [/VENUE_NOT_RESUBMITTABLE/i, '当前场馆状态不能重提或审核'],
+    [/VENUE_OPERATOR_NOT_ACTIVE/i, '仅可转交给已授权的场地运营者'],
+    [/BAD_OPERATOR_OPENID/i, '请选择接手场馆的场地运营者'],
+    [/BAD_VENUE_STATUS/i, '场馆状态不正确']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';
