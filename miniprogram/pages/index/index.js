@@ -15,7 +15,8 @@ Page({
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
-    sessions: []
+    sessions: [],
+    banners: [], bannerIndex: 0, bannerTitle: '', bannerAnim: {}
   },
 
   onLoad() {
@@ -30,6 +31,9 @@ Page({
     if (tb) tb.setData({ selected: 0 });
     if (this.data.openid) this.loadDashboard();
   },
+
+  onHide() { this.stopBanner(); },
+  onUnload() { this.stopBanner(); },
 
   onPullDownRefresh() {
     if (!this.data.openid) { wx.stopPullDownRefresh(); return; }
@@ -76,6 +80,7 @@ Page({
           locationText: meta.normalizeLocation(s.location)
         }))
       });
+      this.loadBanner();
       if (r.player) this.applyProfile(r.player);
       if (r.profileStats) this.setData({ profileStats: r.profileStats });
     }).catch(e => {
@@ -94,6 +99,51 @@ Page({
     api.resolveAvatar(player.avatarUrl).then(url => {
       this.setData({ profile: Object.assign({}, player, { avatarUrl: url }) });
     });
+  },
+
+  loadBanner() {
+    return api.call('getAnnouncementBanner').then(r => {
+      const banners = r.banners || [];
+      this.setData({ banners, bannerIndex: 0, bannerTitle: banners.length ? banners[0].title : '' },
+        () => this.scheduleBanner());
+    }).catch(() => {
+      this.stopBanner();
+      this.setData({ banners: [], bannerIndex: 0, bannerTitle: '' });
+    });
+  },
+
+  scheduleBanner() {
+    this.stopBanner();
+    if (this.data.banners.length < 2) return;
+    this._bannerTimer = setInterval(() => this.flipBanner(), 3200);
+  },
+
+  stopBanner() {
+    if (this._bannerTimer) { clearInterval(this._bannerTimer); this._bannerTimer = null; }
+  },
+
+  flipBanner() {
+    const next = (this.data.bannerIndex + 1) % this.data.banners.length;
+    const out = wx.createAnimation({ duration: 180, timingFunction: 'ease-in' });
+    out.translateY(-24).opacity(0).step();
+    this.setData({ bannerAnim: out.export() }, () => {
+      const enter = wx.createAnimation({ duration: 0 });
+      enter.translateY(24).opacity(0).step();
+      this.setData({ bannerIndex: next, bannerTitle: this.data.banners[next].title, bannerAnim: enter.export() }, () => {
+        const show = wx.createAnimation({ duration: 220, timingFunction: 'ease-out' });
+        show.translateY(0).opacity(1).step();
+        this.setData({ bannerAnim: show.export() });
+      });
+    });
+  },
+
+  onBannerTap() {
+    const cur = this.data.banners[this.data.bannerIndex];
+    if (cur) wx.navigateTo({ url: '/pages/announcement-detail/announcement-detail?id=' + cur._id });
+  },
+
+  onBannerAll() {
+    wx.navigateTo({ url: '/pages/announcement-list/announcement-list' });
   },
 
   onOpenDrawer() { this.setData({ drawerOpen: true }); },

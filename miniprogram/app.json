@@ -7,7 +7,10 @@
     "pages/feedback/feedback",
     "pages/feedback-list/feedback-list",
     "pages/session-list/session-list",
-    "pages/admin/home"
+    "pages/admin/home",
+    "pages/announcement-list/announcement-list",
+    "pages/announcement-detail/announcement-detail",
+    "pages/admin/announcement-edit/announcement-edit"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",

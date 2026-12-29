@@ -1,6 +1,39 @@
 <view class="page">
+  <court-lines/>
   <view class="u-card intro">
     <view class="u-marker-title">管理后台</view>
-    <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览将在此开放。</view>
+    <view class="u-hint">公告管理已开放，场馆审核、场地运营者审批与预约总览将在此开放。</view>
+  </view>
+
+  <view class="u-card section">
+    <view class="head">
+      <view class="u-marker-title">系统公告</view>
+      <view class="new-btn" bindtap="onCreate" hover-class="u-tap-hover"
+            aria-role="button" aria-label="新建公告">+ 新建</view>
+    </view>
+    <goat-loading wx:if="{{loading && !error}}"/>
+    <view class="u-err" wx:if="{{error}}">
+      <text>{{error}}</text>
+      <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    </view>
+    <view class="u-empty" wx:if="{{!announcements.length && !loading && !error}}">暂无公告</view>
+    <view class="item" wx:for="{{announcements}}" wx:key="_id">
+      <view class="item-head">
+        <view class="pin" wx:if="{{item.pinned}}">置顶</view>
+        <view class="item-title">{{item.title}}</view>
+      </view>
+      <view class="meta u-hint u-num">{{item.statusText}}<text wx:if="{{item.publishedAtText}}"> · {{item.publishedAtText}}</text></view>
+      <view class="ops">
+        <view class="op" data-id="{{item._id}}" bindtap="onEdit" hover-class="u-tap-hover"
+              aria-role="button" aria-label="编辑公告 {{item.title}}">编辑</view>
+        <view class="op" data-id="{{item._id}}" data-status="{{item.status}}" bindtap="onToggleStatus"
+              hover-class="u-tap-hover" aria-role="button"
+              aria-label="{{item.status === 'published' ? '下架公告' : '发布公告'}} {{item.title}}">{{item.status === 'published' ? '下架' : '发布'}}</view>
+        <view class="op" data-id="{{item._id}}" data-pinned="{{item.pinned}}" bindtap="onTogglePin"
+              hover-class="u-tap-hover" aria-role="button"
+              aria-label="{{item.pinned ? '取消置顶' : '置顶公告'}} {{item.title}}">{{item.pinned ? '取消置顶' : '置顶'}}</view>
+      </view>
+    </view>
+    <view class="u-hint note" wx:if="{{truncated}}">仅显示最新 50 条公告</view>
   </view>
 </view>

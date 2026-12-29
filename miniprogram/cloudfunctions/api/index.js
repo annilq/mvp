@@ -2,6 +2,7 @@ const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const auth = require('./auth');
 const meta = require('./session-meta');
+const announcements = require('./announcements');
 
 const db = cloud.database();
 const _ = db.command;
@@ -12,11 +13,12 @@ const ratings = db.collection('ratings');
 const tags = db.collection('tags');
 const feedbacks = db.collection('feedbacks');
 const roles = db.collection('roles');
+const announcementsCol = db.collection('announcements');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -918,6 +920,12 @@ async function handle(action, data, openid) {
     const res = await feedbacks.orderBy('createdAt', 'desc').limit(100).get();
     return { feedbacks: res.data, truncated: res.data.length >= 100 };
   }
+
+  if (action === 'getAnnouncementBanner') return announcements.getBanner(announcementsCol);
+  if (action === 'listAnnouncements') return announcements.list(announcementsCol, data, openid);
+  if (action === 'createAnnouncement') return announcements.create(announcementsCol, data, openid, new Date());
+  if (action === 'updateAnnouncement') return announcements.update(announcementsCol, data, openid, new Date());
+  if (action === 'setAnnouncementStatus') return announcements.setStatus(announcementsCol, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }

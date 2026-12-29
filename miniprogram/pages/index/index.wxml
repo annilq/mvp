@@ -17,6 +17,16 @@
     <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
   </view>
 
+  <view class="announcement u-card" wx:if="{{banners.length}}">
+    <view class="horn" aria-hidden="true"></view>
+    <view class="banner-body" bindtap="onBannerTap" hover-class="u-tap-hover" hover-stay-time="60"
+          aria-role="button" aria-label="查看公告：{{bannerTitle}}">
+      <view class="banner-title" animation="{{bannerAnim}}">{{bannerTitle}}</view>
+    </view>
+    <view class="banner-all" bindtap="onBannerAll" hover-class="u-tap-hover"
+          aria-role="button" aria-label="查看全部公告">全部</view>
+  </view>
+
   <view class="u-card" wx:if="{{openid}}">
     <view class="card-head">
       <view class="title-with-jersey">
