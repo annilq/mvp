@@ -1,0 +1,20 @@
+.page { padding: 32rpx; padding-bottom: 140rpx;
+        padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); position: relative; }
+.hero { padding: 0 0 var(--s3); overflow: hidden; }
+.carousel { width: 100%; height: 420rpx; background: var(--paper-soft); }
+.carousel-img { width: 100%; height: 100%; display: block; }
+.title-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2);
+             padding: var(--s3) var(--s3) var(--s1); }
+.title { font-size: var(--fs-title); font-weight: 800; color: var(--ink); flex: 1; min-width: 0; }
+.claim { flex: none; background: var(--marker-action); color: var(--marker-ink);
+         padding: 6rpx 16rpx; border-radius: var(--radius-ctl); }
+.hero > .u-hint { padding: 0 var(--s3); margin-top: 6rpx; }
+.pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.6; }
+.nav-btn { width: 100%; margin-top: var(--s3); }
+.layout-img { display: block; width: 100%; height: 360rpx; margin-top: var(--s2);
+              background: var(--paper-soft); border-radius: var(--radius-ctl); }
+.contact-row { display: flex; align-items: center; gap: var(--s2);
+               margin-top: var(--s2); min-height: var(--tap); }
+.contact-text { flex: 1; min-width: 0; word-break: break-all; }
+.action { flex: none; min-height: var(--tap); line-height: var(--tap);
+          font-size: var(--fs-body); font-weight: 800; padding: 0 var(--s3); }

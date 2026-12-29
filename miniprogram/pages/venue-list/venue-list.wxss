@@ -1,0 +1,12 @@
+.page { padding: 32rpx; padding-bottom: 140rpx;
+        padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); position: relative; }
+.filter { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+.filter-label { font-size: var(--fs-body); font-weight: 800; flex: none; }
+.filter-picker { flex: 1; min-width: 0; }
+.card { display: flex; gap: var(--s2); align-items: stretch; box-sizing: border-box; }
+.cover { width: 200rpx; height: 180rpx; flex: none; border-radius: var(--radius-ctl);
+         background: var(--paper-soft); display: block; }
+.card-body { flex: 1; min-width: 0; }
+.name { font-size: var(--fs-lg); font-weight: 800; color: var(--ink); line-height: 1.35; }
+.address, .meta, .contact { margin-top: 6rpx; }
+.note { text-align: center; padding: var(--s2) 0; }
