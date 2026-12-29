@@ -1046,6 +1046,7 @@ async function handle(action, data, openid) {
     await requirePlayer(openid);
     return venueDomain.submitVenue(venueCollections, data, openid, new Date());
   }
+  if (action === 'claimVenue') return venueDomain.claimVenue(venueCollections, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }

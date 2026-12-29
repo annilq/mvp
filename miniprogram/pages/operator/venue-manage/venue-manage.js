@@ -229,5 +229,15 @@ Page({
   onPreviewLayout() {
     const url = this.data.venue && this.data.venue.layoutPhotoUrl;
     if (url) wx.previewImage({ urls: [url], current: url });
+  },
+
+  onEditVenue() {
+    if (!this.data.venueId) return;
+    wx.navigateTo({ url: '/pages/admin/venue-edit/venue-edit?id=' + this.data.venueId });
+  },
+
+  onOpenBooking() {
+    if (!this.data.venueId) return;
+    wx.navigateTo({ url: '/pages/venue-detail/venue-detail?id=' + this.data.venueId });
   }
 });

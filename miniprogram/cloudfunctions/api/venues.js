@@ -307,6 +307,40 @@ function duplicateError(result) {
   return err;
 }
 
+function claimWhere(venueId) {
+  return { _id: venueId, status: 'active', isPaid: true, claimStatus: 'unclaimed' };
+}
+
+function claimDecision(venue, role, openid) {
+  if (!role || role.role !== 'venue_operator' || role.status !== 'active' || role.openid !== openid) {
+    return { claimable: false, error: 'NOT_VENUE_OPERATOR' };
+  }
+  if (!venue || venue.status !== 'active' || venue.isPaid !== true || venue.claimStatus !== 'unclaimed') {
+    return { claimable: false, error: 'VENUE_NOT_CLAIMABLE' };
+  }
+  return { claimable: true, error: '' };
+}
+
+async function claimVenue(collections, data, openid, now = new Date()) {
+  const roleRes = await collections.roles.where({ openid, role: 'venue_operator', status: 'active' }).limit(1).get();
+  const role = roleRes.data[0] || null;
+  if (!role) fail('NOT_VENUE_OPERATOR');
+  const venueId = (data || {}).venueId;
+  if (typeof venueId !== 'string' || !venueId) fail('VENUE_NOT_CLAIMABLE');
+  const current = (await collections.venues.where({ _id: venueId }).limit(1).get()).data[0] || null;
+  const decision = claimDecision(current, role, openid);
+  if (!decision.claimable) fail(decision.error);
+  const res = await collections.venues.where(claimWhere(venueId)).update({
+    data: { claimStatus: 'claimed', claimedBy: openid, operatorOpenid: openid, claimedAt: now }
+  });
+  if (!res || !res.stats || !res.stats.updated) fail('VENUE_NOT_CLAIMABLE');
+  const venueIds = Array.from(new Set((Array.isArray(role.venueIds) ? role.venueIds : []).concat([venueId])));
+  await collections.roles.where({ _id: role._id, status: 'active' }).update({
+    data: { venueIds, updatedAt: now }
+  });
+  return { venue: await findById(collections.venues, venueId) };
+}
+
 async function checkVenueDuplicate(collections, data) {
   const input = data || {};
   text(input.name, 40, 'BAD_VENUE_NAME');
@@ -540,5 +574,6 @@ module.exports = {
   requireManager,
   validateRegion, haversineKm, buildNearbyResult, buildAllResult,
   listNearbyVenues, listAllVenues,
-  checkVenueDuplicate, submitVenue
+  checkVenueDuplicate, submitVenue,
+  claimDecision, claimWhere, claimVenue
 };

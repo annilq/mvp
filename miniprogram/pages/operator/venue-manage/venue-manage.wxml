@@ -17,6 +17,12 @@
       <image class="layout-img" wx:if="{{venue.layoutPhotoUrl}}" src="{{venue.layoutPhotoUrl}}" mode="aspectFit"
              bindtap="onPreviewLayout" hover-class="u-tap-hover"
              aria-role="button" aria-label="全屏查看入口视角示意图"></image>
+      <view class="actions">
+        <view class="u-btn u-btn-primary act" bindtap="onEditVenue" hover-class="u-tap-hover"
+              aria-role="button" aria-label="编辑场馆资料">编辑场馆资料</view>
+        <view class="u-btn u-btn-ghost act" bindtap="onOpenBooking" hover-class="u-tap-hover"
+              aria-role="button" aria-label="开放预约">开放预约</view>
+      </view>
     </view>
 
     <view class="u-sec">预约展示预览</view>
