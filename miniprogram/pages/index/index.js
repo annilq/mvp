@@ -164,11 +164,11 @@ Page({
   },
   onAdminHome() {
     this.setData({ drawerOpen: false });
-    wx.navigateTo({ url: '/pages/admin/home' });
+    wx.navigateTo({ url: '/pages/admin/home/home' });
   },
   onVenueApply() {
     this.setData({ drawerOpen: false });
-    wx.navigateTo({ url: '/pages/venue-apply' });
+    wx.navigateTo({ url: '/pages/venue-apply/venue-apply' });
   },
   onMyVenues() {
     this.setData({ drawerOpen: false });
