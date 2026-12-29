@@ -1,0 +1,72 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-empty" wx:if="{{!loading && !error && !venues.length}}">暂无可管理的场馆</view>
+  <block wx:if="{{venue}}">
+    <view class="u-card">
+      <view class="u-marker-title">我的场馆</view>
+      <picker wx:if="{{venues.length > 1}}" mode="selector" range="{{venueNames}}" value="{{venueIndex}}" bindchange="onVenueChange">
+        <view class="picker-row u-num">{{venue.name}} <text class="u-hint">切换场馆</text></view>
+      </picker>
+      <view class="u-num" wx:else>{{venue.name}}</view>
+      <view class="u-hint" wx:if="{{venue.entranceNote}}">入口视角：{{venue.entranceNote}}</view>
+      <image class="layout-img" wx:if="{{venue.layoutPhotoUrl}}" src="{{venue.layoutPhotoUrl}}" mode="aspectFit"
+             bindtap="onPreviewLayout" hover-class="u-tap-hover"
+             aria-role="button" aria-label="全屏查看入口视角示意图"></image>
+    </view>
+
+    <view class="u-sec">预约展示预览</view>
+    <view class="u-card">
+      <view class="u-hint">以下为球员在预约页看到的场地文字，随编号与现场标牌实时更新。</view>
+      <view class="preview-line u-num" wx:for="{{previewLines}}" wx:key="*this">{{item}}</view>
+    </view>
+
+    <view class="u-sec">按入口视角排序的场地</view>
+    <view class="u-card court" wx:for="{{courts}}" wx:for-index="idx" wx:key="_id">
+      <view class="court-top">
+        <view class="order u-num">{{idx + 1}}</view>
+        <view class="status {{item.status === 'disabled' ? 'off' : ''}}">{{item.statusText}}</view>
+        <view class="btn-pair">
+          <view class="u-btn u-btn-ghost mini" wx:if="{{item.canMoveUp}}" data-index="{{idx}}" bindtap="onMoveUp"
+                hover-class="u-tap-hover" aria-role="button" aria-label="上移场地">上移</view>
+          <view class="u-btn u-btn-ghost mini" wx:if="{{item.canMoveDown}}" data-index="{{idx}}" bindtap="onMoveDown"
+                hover-class="u-tap-hover" aria-role="button" aria-label="下移场地">下移</view>
+        </view>
+      </view>
+      <view class="label">场地编号（系统编号）</view>
+      <input class="u-input u-num" maxlength="4" value="{{item.codeDraft}}" data-index="{{idx}}"
+             bindinput="onCodeInput" placeholder="如 1 或 A" placeholder-class="u-placeholder"
+             aria-label="场地编号"/>
+      <view class="label">实际场地编号（现场标牌，留空表示与系统编号一致）</view>
+      <input class="u-input" maxlength="30" value="{{item.physicalDraft}}" data-index="{{idx}}"
+             bindinput="onPhysicalInput" placeholder="现场悬挂或喷涂的标牌文字"
+             placeholder-class="u-placeholder" aria-label="实际场地编号"/>
+      <view class="u-note preview u-num">预约页显示：{{item.previewLabel}}</view>
+      <view class="actions">
+        <view class="u-btn u-btn-primary act" data-index="{{idx}}" bindtap="onSaveCourt"
+              hover-class="u-tap-hover" aria-role="button" aria-label="保存场地">保存</view>
+        <view class="u-btn u-btn-ghost act" data-index="{{idx}}" bindtap="onToggleStatus"
+              hover-class="u-tap-hover" aria-role="button" aria-label="启停场地">{{item.status === 'disabled' ? '启用' : '停用'}}</view>
+        <view class="u-btn u-btn-ghost act" data-index="{{idx}}" bindtap="onDeleteCourt"
+              hover-class="u-tap-hover" aria-role="button" aria-label="删除场地">删除</view>
+      </view>
+    </view>
+
+    <view class="u-sec">新增场地</view>
+    <view class="u-card">
+      <view class="label">建议编号（取当前最大编号后一个值，可手动指定未使用编号）</view>
+      <input class="u-input u-num" maxlength="4" value="{{addCode}}" bindinput="onAddCodeInput"
+             placeholder="如 4 或 D" placeholder-class="u-placeholder" aria-label="新增场地编号"/>
+      <view class="label">现场标牌（选填）</view>
+      <input class="u-input" maxlength="30" value="{{addPhysicalLabel}}" bindinput="onAddPhysicalInput"
+             placeholder="现场标牌文字" placeholder-class="u-placeholder" aria-label="新增现场标牌"/>
+      <view class="u-note preview u-num" wx:if="{{addPreview}}">预约页显示：{{addPreview}}</view>
+      <view class="u-btn u-btn-primary full" wx:if="{{addCode}}" bindtap="onAddCourt"
+            hover-class="u-tap-hover" aria-role="button" aria-label="添加场地">添加场地</view>
+    </view>
+  </block>
+</view>

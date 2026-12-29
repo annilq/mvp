@@ -82,5 +82,11 @@
       <view class="u-sec">场馆介绍</view>
       <view class="u-card"><view class="pre-wrap">{{venue.description}}</view></view>
     </block>
+    <block wx:if="{{courts.length}}">
+      <view class="u-sec">场地与预约</view>
+      <view class="u-card" wx:for="{{courts}}" wx:key="_id">
+        <view class="court-head u-marker-title">{{item.displayLabel}}</view>
+      </view>
+    </block>
   </block>
 </view>

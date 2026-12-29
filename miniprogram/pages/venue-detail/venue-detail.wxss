@@ -18,3 +18,4 @@
 .contact-text { flex: 1; min-width: 0; word-break: break-all; }
 .action { flex: none; min-height: var(--tap); line-height: var(--tap);
           font-size: var(--fs-body); font-weight: 800; padding: 0 var(--s3); }
+.court-head { font-size: var(--fs-body); font-weight: 800; }

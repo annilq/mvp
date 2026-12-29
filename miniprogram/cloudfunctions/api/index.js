@@ -5,6 +5,7 @@ const meta = require('./session-meta');
 const announcements = require('./announcements');
 const app = require('./operator-application');
 const venueDomain = require('./venues');
+const courtDomain = require('./courts');
 
 const db = cloud.database();
 const _ = db.command;
@@ -19,12 +20,14 @@ const announcementsCol = db.collection('announcements');
 const adminLogs = db.collection('admin_logs');
 const venues = db.collection('venues');
 const courts = db.collection('courts');
+const venueSlots = db.collection('venue_slots');
+const venueReservations = db.collection('venue_reservations');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
   for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements',
-    'admin_logs', 'venues', 'courts']) {
+    'admin_logs', 'venues', 'courts', 'venue_slots', 'venue_reservations']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -1024,6 +1027,16 @@ async function handle(action, data, openid) {
   if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
   if (action === 'listNearbyVenues') return venueDomain.listNearbyVenues(venueCollections, data);
   if (action === 'listAllVenues') return venueDomain.listAllVenues(venueCollections, data);
+
+  const courtCollections = {
+    venues, courts, venueSlots, venueReservations, roles, remove: () => _.remove()
+  };
+  if (action === 'listVenueCourts') return courtDomain.listVenueCourts(courtCollections, data, openid);
+  if (action === 'addCourt') return courtDomain.addCourt(courtCollections, data, openid, new Date());
+  if (action === 'updateCourt') return courtDomain.updateCourt(courtCollections, data, openid, new Date());
+  if (action === 'reorderCourts') return courtDomain.reorderCourts(courtCollections, data, openid, new Date());
+  if (action === 'deleteCourt') return courtDomain.deleteCourt(courtCollections, data, openid, new Date());
+  if (action === 'setCourtStatus') return courtDomain.setCourtStatus(courtCollections, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }

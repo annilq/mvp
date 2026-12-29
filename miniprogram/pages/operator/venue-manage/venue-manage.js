@@ -1,0 +1,233 @@
+const api = require('../../../utils/api');
+const view = require('../../../utils/venue-view');
+
+function buildRows(courts, style) {
+  const list = (courts || []).slice().sort((a, b) => (a.entranceOrder || 0) - (b.entranceOrder || 0));
+  return list.map((c, i) => {
+    const codeDraft = c.code || '';
+    const physicalDraft = c.physicalLabel || '';
+    return Object.assign({}, c, {
+      codeDraft,
+      physicalDraft,
+      previewLabel: draftPreview(Object.assign({}, c, { codeDraft, physicalDraft }), style),
+      statusText: c.status === 'disabled' ? '已停用' : '已启用',
+      canMoveUp: i > 0,
+      canMoveDown: i < list.length - 1
+    });
+  });
+}
+
+function draftPreview(court, style) {
+  const oldDefault = view.defaultCourtName(style, court.code);
+  const baseName = court.name === oldDefault ? view.defaultCourtName(style, court.codeDraft) : court.name;
+  return view.formatCourtLabel({ code: court.codeDraft, name: baseName, physicalLabel: court.physicalDraft }, style);
+}
+
+Page({
+  data: {
+    venueId: '',
+    venueIndex: 0,
+    venues: [],
+    venueNames: [],
+    venue: null,
+    courts: [],
+    previewLines: [],
+    addCode: '',
+    addPhysicalLabel: '',
+    addPreview: '',
+    loading: true,
+    saving: false,
+    error: '',
+    authRequired: false
+  },
+
+  onLoad(options = {}) {
+    this.setData({ venueId: options.venueId || '' }, () => this.load());
+  },
+
+  onPullDownRefresh() {
+    this.load().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
+  },
+
+  isAuthenticated() {
+    const app = getApp();
+    return !!(app && app.globalData && app.globalData.openid);
+  },
+
+  load() {
+    if (!this.isAuthenticated()) {
+      this.setData({ venue: null, courts: [], previewLines: [], venues: [], loading: false,
+        authRequired: true, error: '请先登录后再管理场馆' });
+      return Promise.resolve();
+    }
+    this.setData({ loading: true, error: '', authRequired: false });
+    return api.call('listVenues', { review: true }).then(r => {
+      const venues = r.venues || [];
+      if (!venues.length) {
+        this.setData({ venues: [], venueNames: [], venue: null, courts: [], previewLines: [],
+          venueId: '', venueIndex: 0, loading: false, error: '' });
+        return;
+      }
+      let venueIndex = 0;
+      if (this.data.venueId) {
+        const found = venues.findIndex(v => v._id === this.data.venueId);
+        if (found >= 0) venueIndex = found;
+      }
+      this.setData({
+        venues,
+        venueNames: venues.map(v => v.name || '未命名场馆'),
+        venueIndex,
+        venueId: venues[venueIndex]._id
+      });
+      return this.loadCourts();
+    }).catch(e => this.setData({ loading: false, error: e.message }));
+  },
+
+  loadCourts() {
+    if (!this.data.venueId) return Promise.resolve();
+    return api.call('listVenueCourts', { venueId: this.data.venueId }).then(r => {
+      const venue = r.venue || {};
+      const style = venue.courtLabelStyle || 'number';
+      const layoutPhotoId = venue.layoutPhotoId || '';
+      return api.resolveAvatars(layoutPhotoId ? [layoutPhotoId] : []).then(urlMap => {
+        const courts = buildRows(r.courts || [], style);
+        const addCode = view.suggestCourtCode(courts, style);
+        this.setData({
+          venue: Object.assign({}, venue, {
+            layoutPhotoUrl: layoutPhotoId ? ((urlMap && urlMap[layoutPhotoId]) || layoutPhotoId) : ''
+          }),
+          courts,
+          previewLines: courts.map(c => c.previewLabel),
+          addCode,
+          addPreview: addCode ? view.defaultCourtName(style, addCode) : '已达 20 个场上限',
+          loading: false,
+          error: ''
+        });
+      });
+    }).catch(e => this.setData({ loading: false, error: e.message }));
+  },
+
+  run(action, data) {
+    this.setData({ saving: true, error: '' });
+    return api.call(action, data).then(() => {
+      this.setData({ saving: false });
+      return this.loadCourts();
+    }).catch(e => this.setData({ saving: false, error: e.message }));
+  },
+
+  onVenueChange(e) {
+    const index = Number((e.detail || {}).value || 0);
+    const venues = this.data.venues || [];
+    if (!venues[index]) return;
+    this.setData({ venueIndex: index, venueId: venues[index]._id }, () => this.loadCourts());
+  },
+
+  onCodeInput(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const value = ((e.detail || {}).value) || '';
+    const courts = (this.data.courts || []).slice();
+    if (!courts[index]) return;
+    const style = (this.data.venue && this.data.venue.courtLabelStyle) || 'number';
+    courts[index] = Object.assign({}, courts[index], {
+      codeDraft: value,
+      previewLabel: draftPreview(Object.assign({}, courts[index], { codeDraft: value }), style)
+    });
+    this.setData({ courts, previewLines: courts.map(c => c.previewLabel) });
+  },
+
+  onPhysicalInput(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const value = ((e.detail || {}).value) || '';
+    const courts = (this.data.courts || []).slice();
+    if (!courts[index]) return;
+    const style = (this.data.venue && this.data.venue.courtLabelStyle) || 'number';
+    courts[index] = Object.assign({}, courts[index], {
+      physicalDraft: value,
+      previewLabel: draftPreview(Object.assign({}, courts[index], { physicalDraft: value }), style)
+    });
+    this.setData({ courts, previewLines: courts.map(c => c.previewLabel) });
+  },
+
+  onSaveCourt(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const row = (this.data.courts || [])[index];
+    if (!row) return;
+    return this.run('updateCourt', {
+      courtId: row._id,
+      code: row.codeDraft,
+      physicalLabel: row.physicalDraft
+    });
+  },
+
+  move(index, delta) {
+    const courts = (this.data.courts || []).slice();
+    const target = index + delta;
+    if (!courts[index] || target < 0 || target >= courts.length) return;
+    const item = courts.splice(index, 1)[0];
+    courts.splice(target, 0, item);
+    const orders = courts.map((c, i) => ({ courtId: c._id, entranceOrder: i + 1 }));
+    return this.run('reorderCourts', { venueId: this.data.venueId, orders });
+  },
+
+  onMoveUp(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    return this.move(index, -1);
+  },
+
+  onMoveDown(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    return this.move(index, 1);
+  },
+
+  onAddCodeInput(e) {
+    const addCode = ((e.detail || {}).value) || '';
+    const style = (this.data.venue && this.data.venue.courtLabelStyle) || 'number';
+    this.setData({ addCode, addPreview: addCode ? view.defaultCourtName(style, addCode) : '' });
+  },
+
+  onAddPhysicalInput(e) {
+    const addPhysicalLabel = ((e.detail || {}).value) || '';
+    const style = (this.data.venue && this.data.venue.courtLabelStyle) || 'number';
+    const addCode = this.data.addCode;
+    this.setData({
+      addPhysicalLabel,
+      addPreview: addCode ? view.formatCourtLabel({ code: addCode, physicalLabel: addPhysicalLabel }, style) : ''
+    });
+  },
+
+  onAddCourt() {
+    return this.run('addCourt', {
+      venueId: this.data.venueId,
+      code: this.data.addCode,
+      physicalLabel: this.data.addPhysicalLabel
+    });
+  },
+
+  onToggleStatus(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const row = (this.data.courts || [])[index];
+    if (!row) return;
+    return this.run('setCourtStatus', {
+      courtId: row._id,
+      status: row.status === 'disabled' ? 'active' : 'disabled'
+    });
+  },
+
+  onDeleteCourt(e) {
+    const index = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const row = (this.data.courts || [])[index];
+    if (!row) return;
+    wx.showModal({
+      title: '删除场地',
+      content: '确认删除「' + row.previewLabel + '」？已有预约的场地不能删除。',
+      success: res => {
+        if (res && res.confirm) this.run('deleteCourt', { courtId: row._id });
+      }
+    });
+  },
+
+  onPreviewLayout() {
+    const url = this.data.venue && this.data.venue.layoutPhotoUrl;
+    if (url) wx.previewImage({ urls: [url], current: url });
+  }
+});

@@ -121,7 +121,35 @@ function todayDate(now = new Date()) {
   return now.getFullYear() + '-' + m + '-' + d;
 }
 
+function defaultCourtName(style, code) {
+  return style === 'letter' ? code + '场' : code + '号场';
+}
+
+function formatCourtLabel(court, style) {
+  const c = court || {};
+  const labelStyle = style || 'number';
+  const base = c.name || defaultCourtName(labelStyle, c.code);
+  const physical = String(c.physicalLabel || '').trim();
+  if (!physical || physical === String(c.code) || physical === base
+    || physical === defaultCourtName(labelStyle, c.code)) return base;
+  return base + '（现场标牌：' + physical + '）';
+}
+
+function suggestCourtCode(courts, style) {
+  let max = 0;
+  for (const c of courts || []) {
+    const raw = String((c && c.code) || '').trim().toUpperCase();
+    const n = style === 'letter'
+      ? (/^[A-T]$/.test(raw) ? raw.charCodeAt(0) - 64 : 0)
+      : (/^\d{1,2}$/.test(raw) ? Number(raw) : 0);
+    if (n > max) max = n;
+  }
+  if (max >= 20) return '';
+  return style === 'letter' ? String.fromCharCode(65 + max) : String(max + 1);
+}
+
 module.exports = {
   formatWeekdays, formatOpenRules, formatClaimStatus, contactSummary,
-  activeCourtCount, buildVenueCard, buildVenueView, todayDate
+  activeCourtCount, buildVenueCard, buildVenueView, todayDate,
+  defaultCourtName, formatCourtLabel, suggestCourtCode
 };

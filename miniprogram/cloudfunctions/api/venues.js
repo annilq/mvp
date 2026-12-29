@@ -478,6 +478,7 @@ module.exports = {
   validatePhotos, validateLayoutPhoto, validateLocation, validateOpenRules, validateClosedDates,
   createVenue, updateVenue, reviewVenue, resubmitVenue, transferVenueOwner, setVenueStatus,
   listVenues, getVenueDetail,
+  requireManager,
   validateRegion, haversineKm, buildNearbyResult, buildAllResult,
   listNearbyVenues, listAllVenues
 };

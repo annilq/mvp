@@ -55,12 +55,16 @@ Page({
         const venue = r.venue || {};
         const courts = (r.courts || []).filter(c => c && c.status === 'active')
           .sort((a, b) => (a.entranceOrder || 0) - (b.entranceOrder || 0));
+        const style = venue.courtLabelStyle || 'number';
+        const courtView = courts.map(c => Object.assign({}, c, {
+          displayLabel: view.formatCourtLabel(c, style)
+        }));
         const ids = (Array.isArray(venue.photoIds) ? venue.photoIds : [])
           .concat(venue.layoutPhotoId ? [venue.layoutPhotoId] : []);
         return api.resolveAvatars(ids).then(urlMap => {
           this.setData({
             venue: view.buildVenueView(venue, courts, urlMap),
-            courts,
+            courts: courtView,
             loading: false,
             error: ''
           });

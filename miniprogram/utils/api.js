@@ -103,7 +103,11 @@ function friendlyError(raw) {
     [/VENUE_NOT_RESUBMITTABLE/i, '当前场馆状态不能重提或审核'],
     [/VENUE_OPERATOR_NOT_ACTIVE/i, '仅可转交给已授权的场地运营者'],
     [/BAD_OPERATOR_OPENID/i, '请选择接手场馆的场地运营者'],
-    [/BAD_VENUE_STATUS/i, '场馆状态不正确']
+    [/BAD_VENUE_STATUS/i, '场馆状态不正确'],
+    [/BAD_COURT_TYPE/i, '请选择全场或半场'],
+    [/BAD_COURT_STATUS/i, '场地状态不正确'],
+    [/BAD_ENTRANCE_ORDER|BAD_ORDERS/i, '入口视角顺序不正确，请重新调整'],
+    [/BAD_COURT_DETAIL/i, '场地资料超出长度限制']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';
