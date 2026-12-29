@@ -122,7 +122,9 @@ function friendlyError(raw) {
     [/BAD_NOTE/i, '备注不能超过 300 字'],
     [/BAD_REJECT_REASON/i, '拒绝原因不能超过 300 字'],
     [/RESERVATION_NOT_APPLIED/i, '该申请已处理，请刷新后重试'],
-    [/BAD_SCOPE/i, '预约列表范围不正确']
+    [/BAD_SCOPE/i, '预约列表范围不正确'],
+    [/RESERVATION_NOT_OWNER/i, '只能撤回或取消自己的预约，或由场馆运营者取消'],
+    [/BAD_CANCEL_REASON/i, '取消原因不能超过 300 字']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';

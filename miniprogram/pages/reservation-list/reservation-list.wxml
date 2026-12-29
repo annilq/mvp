@@ -17,6 +17,15 @@
     <view class="u-hint">组织者：{{item.organizerName}} · {{item.contactPhone}}</view>
     <view class="u-note" wx:if="{{item.note}}">备注：{{item.note}}</view>
     <view class="u-err" wx:if="{{item.rejectReason}}">拒绝原因：{{item.rejectReason}}</view>
+    <view class="u-hint" wx:if="{{item.cancelReason}}">取消原因：{{item.cancelReason}}</view>
+    <view class="actions">
+      <view class="u-btn u-btn-ghost act" wx:if="{{item.canWithdraw}}" data-index="{{index}}"
+            bindtap="onWithdrawReservation" hover-class="u-tap-hover" aria-role="button"
+            aria-label="撤回预约申请">撤回申请</view>
+      <view class="u-btn u-btn-primary act" wx:if="{{item.canCancel}}" data-index="{{index}}"
+            bindtap="onCancelReservation" hover-class="u-tap-hover" aria-role="button"
+            aria-label="取消预约">取消预约</view>
+    </view>
     <view class="u-btn u-btn-ghost full" wx:if="{{item.venueId}}" data-venue-id="{{item.venueId}}"
           bindtap="onOpenVenue" hover-class="u-tap-hover" aria-role="button" aria-label="查看场馆">查看场馆</view>
   </view>

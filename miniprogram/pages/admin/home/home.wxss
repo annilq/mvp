@@ -49,3 +49,4 @@
 .photo-row { display: flex; align-items: center; gap: var(--s2); }
 .photo-preview { flex: none; width: 144rpx; height: 144rpx; border-radius: var(--radius-ctl); background: var(--board); }
 .photo-empty { background: var(--paper); }
+.log { padding: var(--s2) 0; border-top: 1rpx solid var(--paper-soft); }

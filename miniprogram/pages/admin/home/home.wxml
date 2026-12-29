@@ -257,4 +257,19 @@
       </view>
     </view>
   </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">取消预约日志</view>
+    <view wx:if="{{cancelLogError}}" class="u-err">
+      <text>{{cancelLogError}}</text>
+      <view class="retry" bindtap="loadCancelLogs" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载取消日志">重试</view>
+    </view>
+    <goat-loading wx:if="{{cancelLogLoading && !cancelLogError}}"/>
+    <view wx:if="{{!cancelLogLoading && !cancelLogError && !cancelLogs.length}}" class="u-empty">暂无取消预约记录</view>
+    <view wx:if="{{cancelLogTruncated}}" class="u-hint">仅显示最近 100 条取消日志</view>
+    <view wx:for="{{cancelLogs}}" wx:key="_id" class="log">
+      <view class="u-hint u-num">{{item.createdText}} · {{item.actionText}}</view>
+      <view class="meta">{{item.detail}}</view>
+    </view>
+  </view>
 </view>

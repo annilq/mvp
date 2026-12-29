@@ -10,3 +10,6 @@
 .badge.s-rejected { background: var(--red-soft); color: var(--red-pen); }
 .badge.s-expired, .badge.s-cancelled { background: var(--paper-soft); color: var(--ink-2); }
 .full { margin-top: var(--s2); }
+.actions { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.act { flex: 1; min-height: var(--tap); line-height: var(--tap); padding: 0 var(--s2);
+       font-size: var(--fs-sm); font-weight: 800; }

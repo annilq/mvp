@@ -1056,14 +1056,16 @@ async function handle(action, data, openid) {
   if (action === 'blockVenueSlot') return slotDomain.blockVenueSlot(slotCollections, data, openid, new Date());
   if (action === 'unblockVenueSlot') return slotDomain.unblockVenueSlot(slotCollections, data, openid, new Date());
 
-  const reservationCollections = Object.assign({}, slotCollections, { in: list => _.in(list) });
+  const reservationCollections = Object.assign({}, slotCollections, { adminLogs, in: list => _.in(list) });
   if (action === 'applyReservation') {
     await requirePlayer(openid);
     return reservationDomain.applyReservation(reservationCollections, data, openid, new Date());
   }
   if (action === 'confirmReservation') return reservationDomain.confirmReservation(reservationCollections, data, openid, new Date());
   if (action === 'rejectReservation') return reservationDomain.rejectReservation(reservationCollections, data, openid, new Date());
+  if (action === 'cancelReservation') return reservationDomain.cancelReservation(reservationCollections, data, openid, new Date());
   if (action === 'listReservations') return reservationDomain.listReservations(reservationCollections, data, openid, new Date());
+  if (action === 'listAdminLogs') return reservationDomain.listAdminLogs(reservationCollections, data, openid);
 
   fail('UNKNOWN_ACTION');
 }

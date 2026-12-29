@@ -128,6 +128,18 @@
     </view>
   </block>
 
+  <view class="u-card cancel-logs">
+    <view class="u-marker-title">取消预约日志</view>
+    <view class="u-hint" wx:if="{{cancelLogLoading}}">正在加载取消日志…</view>
+    <view class="u-err" wx:if="{{cancelLogError}}">{{cancelLogError}}</view>
+    <view class="u-empty" wx:if="{{!cancelLogLoading && !cancelLogError && !cancelLogs.length}}">暂无取消预约记录</view>
+    <view class="u-hint" wx:if="{{cancelLogTruncated}}">仅显示最近 100 条取消日志</view>
+    <view class="log" wx:for="{{cancelLogs}}" wx:key="_id">
+      <view class="u-hint u-num">{{item.createdText}}</view>
+      <view class="u-hint">{{item.detail}}</view>
+    </view>
+  </view>
+
   <view class="modal-root {{blockModalOpen ? 'open' : ''}}">
     <view class="modal-mask" bindtap="onCancelBlock"></view>
     <view class="modal-card">

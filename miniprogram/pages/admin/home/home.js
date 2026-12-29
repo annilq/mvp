@@ -45,18 +45,31 @@ Page({
     venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: '',
     transferVenues: [], activeOperators: [], transferOpen: false, transferVenueId: '',
     transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: '',
-    submittedVenues: []
+    submittedVenues: [],
+    cancelLogs: [], cancelLogLoading: false, cancelLogError: '', cancelLogTruncated: false
   },
 
   onShow() {
     this.load();
     this.loadApplications();
     this.loadVenues();
+    this.loadCancelLogs();
   },
 
   onPullDownRefresh() {
-    Promise.all([this.load(), this.loadApplications(), this.loadVenues()])
+    Promise.all([this.load(), this.loadApplications(), this.loadVenues(), this.loadCancelLogs()])
       .then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
+  },
+
+  loadCancelLogs() {
+    this.setData({ cancelLogLoading: true, cancelLogError: '' });
+    return api.call('listAdminLogs', { action: 'cancelReservation' }).then(r => {
+      const logs = (r.logs || []).map(l => Object.assign({}, l, {
+        createdText: formatDate(l.createdAt),
+        actionText: l.action === 'cancelReservation' ? '取消预约' : l.action
+      }));
+      this.setData({ cancelLogs: logs, cancelLogTruncated: !!r.truncated, cancelLogLoading: false });
+    }).catch(e => this.setData({ cancelLogLoading: false, cancelLogError: e.message }));
   },
 
   loadVenues() {
