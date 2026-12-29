@@ -6,7 +6,20 @@
     "pages/evaluations/evaluations",
     "pages/feedback/feedback",
     "pages/feedback-list/feedback-list",
-    "pages/session-list/session-list"
+    "pages/session-list/session-list",
+    "pages/admin/home/home",
+    "pages/announcement-list/announcement-list",
+    "pages/announcement-detail/announcement-detail",
+    "pages/admin/announcement-edit/announcement-edit",
+    "pages/venue-apply/venue-apply",
+    "pages/admin/venue-edit/venue-edit",
+    "pages/venue-list/venue-list",
+    "pages/venue-detail/venue-detail",
+    "pages/venue-explore/venue-explore",
+    "pages/operator/venue-manage/venue-manage",
+    "pages/venue-submit/venue-submit",
+    "pages/reservation-apply/reservation-apply",
+    "pages/reservation-list/reservation-list"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",
@@ -34,12 +47,24 @@
         "text": "排行",
         "iconPath": "assets/tab-rank.png",
         "selectedIconPath": "assets/tab-rank-active.png"
+      },
+      {
+        "pagePath": "pages/venue-explore/venue-explore",
+        "text": "球场",
+        "iconPath": "assets/tab-venue.png",
+        "selectedIconPath": "assets/tab-venue-active.png"
       }
     ]
   },
   "usingComponents": {
     "court-lines": "/components/court-lines/index",
     "goat-loading": "/components/goat-loading/index"
+  },
+  "requiredPrivateInfos": ["chooseLocation", "getLocation"],
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于选择场馆位置与查看附近球场"
+    }
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

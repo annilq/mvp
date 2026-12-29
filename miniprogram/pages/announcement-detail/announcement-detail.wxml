@@ -1,0 +1,17 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-card body" wx:if="{{announcement && !error}}">
+    <view class="row-head">
+      <view class="pin" wx:if="{{announcement.pinned}}">置顶</view>
+      <view class="title">{{announcement.title}}</view>
+    </view>
+    <view class="date u-hint u-num" wx:if="{{announcement.publishedAtText}}">{{announcement.publishedAtText}}</view>
+    <view class="content">{{announcement.content}}</view>
+  </view>
+  <button class="u-btn u-btn-primary cta" bindtap="onViewAll">查看全部公告</button>
+</view>

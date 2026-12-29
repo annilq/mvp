@@ -1,0 +1,19 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-empty" wx:if="{{!announcements.length && !loading && !error}}">暂无已发布公告</view>
+  <view class="card u-card" wx:for="{{announcements}}" wx:key="_id"
+        data-id="{{item._id}}" bindtap="onOpenDetail" hover-class="u-tap-hover" hover-stay-time="60"
+        aria-role="button" aria-label="查看公告：{{item.title}}">
+    <view class="row-head">
+      <view class="pin" wx:if="{{item.pinned}}">置顶</view>
+      <view class="title">{{item.title}}</view>
+    </view>
+    <view class="date u-hint u-num" wx:if="{{item.publishedAtText}}">{{item.publishedAtText}}</view>
+  </view>
+  <view class="u-hint note" wx:if="{{truncated}}">仅显示最新 50 条公告</view>
+</view>

@@ -1,6 +1,14 @@
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const auth = require('./auth');
 const meta = require('./session-meta');
+const announcements = require('./announcements');
+const operatorApp = require('./operator-application');
+const venueDomain = require('./venues');
+const courtDomain = require('./courts');
+const slotDomain = require('./slots');
+const reservationDomain = require('./reservations');
+const { fail } = require('./helpers');
 
 const db = cloud.database();
 const _ = db.command;
@@ -10,20 +18,23 @@ const players = db.collection('players');
 const ratings = db.collection('ratings');
 const tags = db.collection('tags');
 const feedbacks = db.collection('feedbacks');
-
-// 项目运营人员 openid 白名单；身份由微信上下文给出，客户端不提供也不持有角色
-const OPERATOR_OPENIDS = ['oviRfxixLa2JBTtS1R9NveiM9I0A'];
+const roles = db.collection('roles');
+const announcementsCol = db.collection('announcements');
+const adminLogs = db.collection('admin_logs');
+const venues = db.collection('venues');
+const courts = db.collection('courts');
+const venueSlots = db.collection('venue_slots');
+const venueReservations = db.collection('venue_reservations');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements',
+    'admin_logs', 'venues', 'courts', 'venue_slots', 'venue_reservations']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
 }
-
-function fail(msg) { throw new Error(msg); }
 
 function matchDate(m) {
   const raw = m.endedAt || m.createdAt;
@@ -247,7 +258,27 @@ async function loadSessionPayload(session) {
     currentPicker: currentPicker(session),
     suggestedTeamCount: Math.floor(pendingIds(session).length / teamSize(session)),
     setupLocked: meta.isSetupLocked(session),
-    standings, champion
+    standings, champion, venue: sessionVenueCard(await activeSessionVenue(session.venueId))
+  };
+}
+
+async function activeSessionVenue(venueId) {
+  if (typeof venueId !== 'string' || !venueId.trim()) return null;
+  const res = await venues.where({ _id: venueId.trim(), status: 'active' }).limit(1).get();
+  return res.data[0] || null;
+}
+
+function sessionVenueCard(venue) {
+  if (!venue) return null;
+  const loc = venue.location || {};
+  return {
+    _id: venue._id,
+    name: venue.name || '',
+    location: { address: loc.address || '', latitude: loc.latitude, longitude: loc.longitude },
+    entranceNote: venue.entranceNote || '',
+    operatorContact: venue.operatorContact || '',
+    contactPhone: venue.contactPhone || '',
+    contactWechat: venue.contactWechat || ''
   };
 }
 
@@ -258,6 +289,8 @@ async function handle(action, data, openid) {
     const size = Math.min(6, Math.max(2, Number(data.teamSize) || 4));
     const signed = [me._id];
     const details = meta.buildDetailsPatch(data, {});
+    const venue = await activeSessionVenue(data.venueId);
+    Object.assign(details, meta.buildVenuePatch(data, {}, venue));
     const added = await sessions.add({
       data: Object.assign({ creatorOpenid: openid, assignMode, teamSize: size, teams: {}, captains: {}, signed,
               matchIds: [], createdAt: new Date() }, details)
@@ -277,7 +310,9 @@ async function handle(action, data, openid) {
     const session = await getSession(data.sessionId);
     if (!isCreator(session, openid)) fail('NOT_CREATOR');
     const setup = meta.evaluateSetupEdit(data, session);
-    const patch = Object.assign(setup.patch, meta.buildDetailsPatch(data, session));
+    const venue = await activeSessionVenue(data.venueId);
+    const patch = Object.assign(setup.patch, meta.buildDetailsPatch(data, session),
+      meta.buildVenuePatch(data, session, venue));
     if (Object.keys(patch).length) await sessions.doc(session._id).update({ data: patch });
     return await loadSessionPayload(await getSession(session._id));
   }
@@ -394,9 +429,11 @@ async function handle(action, data, openid) {
     const points = inRange.reduce((s, m) => s + m.parts[me._id].points, 0);
     const fouls = inRange.reduce((s, m) => s + m.parts[me._id].fouls, 0);
     const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(1000).get()).data;
+    const capabilities = await auth.resolveCapabilities(openid, roles);
     return {
       player: me,
-      isOperator: OPERATOR_OPENIDS.includes(openid),
+      isOperator: capabilities.isOperator,
+      capabilities,
       profileStats: await summarizePlayer(me._id),
       years,
       stats: {
@@ -913,10 +950,120 @@ async function handle(action, data, openid) {
   }
 
   if (action === 'listFeedbacks') {
-    if (!OPERATOR_OPENIDS.includes(openid)) fail('NOT_OPERATOR');
+    auth.requireOperator(openid);
     const res = await feedbacks.orderBy('createdAt', 'desc').limit(100).get();
     return { feedbacks: res.data, truncated: res.data.length >= 100 };
   }
+
+  if (action === 'getAnnouncementBanner') return announcements.getBanner(announcementsCol);
+  if (action === 'listAnnouncements') return announcements.list(announcementsCol, data, openid);
+  if (action === 'createAnnouncement') return announcements.create(announcementsCol, data, openid, new Date());
+  if (action === 'updateAnnouncement') return announcements.update(announcementsCol, data, openid, new Date());
+  if (action === 'setAnnouncementStatus') return announcements.setStatus(announcementsCol, data, openid, new Date());
+
+  if (action === 'applyVenueOperator') {
+    await requirePlayer(openid);
+    const fields = operatorApp.normalizeOperatorApplication(data);
+    const existing = (await roles.where({ openid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const decision = operatorApp.applyDecision(existing, fields, new Date());
+    if (decision.create) {
+      const added = await roles.add({ data: Object.assign({ openid }, decision.doc) });
+      return { applicationId: added._id };
+    }
+    await roles.doc(decision.id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    return { applicationId: decision.id };
+  }
+
+  if (action === 'listVenueApplications') {
+    auth.requireOperator(openid);
+    const res = await roles.where({ role: 'venue_operator' }).orderBy('createdAt', 'desc').limit(100).get();
+    return { applications: res.data, truncated: res.data.length >= 100 };
+  }
+
+  if (action === 'approveVenueOperator') {
+    auth.requireOperator(openid);
+    const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
+    const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const now = new Date();
+    const decision = operatorApp.approveDecision(role, now, openid);
+    await roles.doc(role._id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: operatorApp.logEntry(openid, 'approveVenueOperator', 'role', role._id,
+      '审批通过场地运营者入驻申请：' + targetOpenid, now) });
+    return { role: (await roles.doc(role._id).get()).data };
+  }
+
+  if (action === 'disableVenueOperator') {
+    auth.requireOperator(openid);
+    const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
+    const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const now = new Date();
+    const reason = typeof data.reviewReason === 'string' ? data.reviewReason : data.reason;
+    const decision = operatorApp.disableDecision(role, reason, now, openid);
+    await roles.doc(role._id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: operatorApp.logEntry(openid, 'disableVenueOperator', 'role', role._id,
+      '停用或拒绝场地运营者：' + targetOpenid + (decision.set.reviewReason ? '，原因：' + decision.set.reviewReason : ''), now) });
+    return { role: (await roles.doc(role._id).get()).data };
+  }
+
+  if (action === 'grantVenueAccess') {
+    auth.requireOperator(openid);
+    const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
+    const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
+    const now = new Date();
+    const decision = operatorApp.grantDecision(role, data.venueIds, now);
+    await roles.doc(role._id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: operatorApp.logEntry(openid, 'grantVenueAccess', 'role', role._id,
+      '追加场馆授权：' + targetOpenid + '，' + decision.set.venueIds.join(','), now) });
+    return { role: (await roles.doc(role._id).get()).data };
+  }
+
+  const venueCollections = { venues, courts, venueSlots, venueReservations, roles, adminLogs,
+    remove: () => _.remove() };
+  if (action === 'createVenue') return venueDomain.createVenue(venueCollections, data, openid, new Date());
+  if (action === 'updateVenue') return venueDomain.updateVenue(venueCollections, data, openid, new Date());
+  if (action === 'reviewVenue') return venueDomain.reviewVenue(venueCollections, data, openid, new Date());
+  if (action === 'resubmitVenue') return venueDomain.resubmitVenue(venueCollections, data, openid, new Date());
+  if (action === 'listVenues') return venueDomain.listVenues(venueCollections, data, openid, new Date());
+  if (action === 'getVenueDetail') return venueDomain.getVenueDetail(venueCollections, data, openid, new Date());
+  if (action === 'transferVenueOwner') return venueDomain.transferVenueOwner(venueCollections, data, openid, new Date());
+  if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
+  if (action === 'listNearbyVenues') return venueDomain.listNearbyVenues(venueCollections, data);
+  if (action === 'listAllVenues') return venueDomain.listAllVenues(venueCollections, data);
+
+  const courtCollections = {
+    venues, courts, venueSlots, venueReservations, roles, remove: () => _.remove()
+  };
+  if (action === 'listVenueCourts') return courtDomain.listVenueCourts(courtCollections, data, openid);
+  if (action === 'addCourt') return courtDomain.addCourt(courtCollections, data, openid, new Date());
+  if (action === 'updateCourt') return courtDomain.updateCourt(courtCollections, data, openid, new Date());
+  if (action === 'reorderCourts') return courtDomain.reorderCourts(courtCollections, data, openid, new Date());
+  if (action === 'deleteCourt') return courtDomain.deleteCourt(courtCollections, data, openid, new Date());
+  if (action === 'setCourtStatus') return courtDomain.setCourtStatus(courtCollections, data, openid, new Date());
+
+  if (action === 'checkVenueDuplicate') {
+    await requirePlayer(openid);
+    return venueDomain.checkVenueDuplicate(venueCollections, data);
+  }
+  if (action === 'submitVenue') {
+    await requirePlayer(openid);
+    return venueDomain.submitVenue(venueCollections, data, openid, new Date());
+  }
+  if (action === 'claimVenue') return venueDomain.claimVenue(venueCollections, data, openid, new Date());
+
+  const slotCollections = Object.assign({}, courtCollections, { requireManager: venueDomain.requireManager });
+  if (action === 'getVenueSlots') return slotDomain.getVenueSlots(slotCollections, data, openid, new Date());
+  if (action === 'blockVenueSlot') return slotDomain.blockVenueSlot(slotCollections, data, openid, new Date());
+  if (action === 'unblockVenueSlot') return slotDomain.unblockVenueSlot(slotCollections, data, openid, new Date());
+
+  const reservationCollections = Object.assign({}, slotCollections, { adminLogs, in: list => _.in(list) });
+  if (action === 'applyReservation') {
+    await requirePlayer(openid);
+    return reservationDomain.applyReservation(reservationCollections, data, openid, new Date());
+  }
+  if (action === 'confirmReservation') return reservationDomain.confirmReservation(reservationCollections, data, openid, new Date());
+  if (action === 'rejectReservation') return reservationDomain.rejectReservation(reservationCollections, data, openid, new Date());
+  if (action === 'cancelReservation') return reservationDomain.cancelReservation(reservationCollections, data, openid, new Date());
+  if (action === 'listReservations') return reservationDomain.listReservations(reservationCollections, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }
@@ -929,6 +1076,9 @@ exports.main = async (event) => {
     const result = await handle(event.action, event.data || {}, OPENID);
     return Object.assign({ ok: true }, result);
   } catch (e) {
-    return { ok: false, error: e.message || String(e) };
+    const out = { ok: false, error: e.message || String(e) };
+    if (e.duplicates) out.duplicates = e.duplicates;
+    if (e.truncated) out.truncated = true;
+    return out;
   }
 };

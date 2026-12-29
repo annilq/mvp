@@ -1,0 +1,12 @@
+.form { padding: var(--s3); }
+.label { font-size: var(--fs-body); font-weight: 700; color: var(--ink-2); margin: var(--s3) 0 var(--s2); }
+.textarea { min-height: 320rpx; width: 100%; box-sizing: border-box; padding: 20rpx;
+            background: var(--paper-soft); border-radius: var(--radius-ctl);
+            font-size: var(--fs-body); color: var(--ink); line-height: 1.6; }
+.setting { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap);
+           margin-top: var(--s2); gap: var(--s2); }
+.setting-label { font-size: var(--fs-body); font-weight: 700; color: var(--ink-2); }
+.picker { min-height: var(--tap); display: flex; align-items: center; padding: 0 24rpx;
+          border-radius: var(--radius-ctl); background: var(--paper-soft);
+          font-size: var(--fs-body); color: var(--ink); }
+.submit { margin-top: var(--s4); }

@@ -1,0 +1,286 @@
+<view class="page">
+  <court-lines/>
+  <view class="u-card intro">
+    <view class="u-marker-title">管理后台</view>
+    <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览均可在此操作。</view>
+  </view>
+
+  <view class="u-card section">
+    <view class="head">
+      <view class="u-marker-title">场馆资料审核</view>
+      <view class="new-btn" bindtap="onCreateVenue" hover-class="u-tap-hover"
+            aria-role="button" aria-label="录入新场馆">+ 录入场馆</view>
+    </view>
+    <view wx:if="{{venueError}}" class="u-err">
+      <text>{{venueError}}</text>
+      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载场馆">重试</view>
+    </view>
+    <goat-loading wx:if="{{venueLoading && !venueError}}"/>
+    <view wx:if="{{!venueLoading && !venueError && !venues.length}}" class="u-empty">暂无待审核场馆或资料变更</view>
+    <view wx:if="{{venueTruncated}}" class="u-hint">仅显示最近 1000 条场馆</view>
+
+    <view wx:for="{{venues}}" wx:key="_id" class="venue">
+      <view class="row">
+        <view class="name">{{item.name}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta">{{item.location.address || '未填写地址'}} · {{item.createdText}}</view>
+      <view wx:if="{{item.reviewReason}}" class="meta reason">审核说明：{{item.reviewReason}}</view>
+      <view wx:if="{{item.hasPendingUpdate}}" class="diffs">
+        <view class="u-hint">待审核资料变更（球员仍看到旧资料）</view>
+        <view wx:for="{{item.diffs}}" wx:for-item="diff" wx:key="key" class="diff">
+          <view class="diff-label">{{diff.label}}</view>
+          <view class="u-hint u-num">原：{{diff.oldText}}</view>
+          <view class="diff-new u-num">新：{{diff.newText}}</view>
+        </view>
+      </view>
+      <view class="actions">
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onEditVenue"
+                aria-role="button" aria-label="编辑场馆 {{item.name}}">编辑资料</button>
+        <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveVenue"
+                aria-role="button" aria-label="审核通过场馆 {{item.name}}">通过</button>
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
+                bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="head">
+      <view class="u-marker-title">系统公告</view>
+      <view class="new-btn" bindtap="onCreate" hover-class="u-tap-hover"
+            aria-role="button" aria-label="新建公告">+ 新建</view>
+    </view>
+    <goat-loading wx:if="{{announcementLoading && !announcementError}}"/>
+    <view class="u-err" wx:if="{{announcementError}}">
+      <text>{{announcementError}}</text>
+      <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    </view>
+    <view class="u-empty" wx:if="{{!announcements.length && !announcementLoading && !announcementError}}">暂无公告</view>
+    <view class="item" wx:for="{{announcements}}" wx:key="_id">
+      <view class="item-head">
+        <view class="pin" wx:if="{{item.pinned}}">置顶</view>
+        <view class="item-title">{{item.title}}</view>
+      </view>
+      <view class="meta u-hint u-num">{{item.statusText}}<text wx:if="{{item.publishedAtText}}"> · {{item.publishedAtText}}</text></view>
+      <view class="ops">
+        <view class="op" data-id="{{item._id}}" bindtap="onEdit" hover-class="u-tap-hover"
+              aria-role="button" aria-label="编辑公告 {{item.title}}">编辑</view>
+        <view class="op" data-id="{{item._id}}" data-status="{{item.status}}" bindtap="onToggleStatus"
+              hover-class="u-tap-hover" aria-role="button"
+              aria-label="{{item.status === 'published' ? '下架公告' : '发布公告'}} {{item.title}}">{{item.status === 'published' ? '下架' : '发布'}}</view>
+        <view class="op" data-id="{{item._id}}" data-pinned="{{item.pinned}}" bindtap="onTogglePin"
+              hover-class="u-tap-hover" aria-role="button"
+              aria-label="{{item.pinned ? '取消置顶' : '置顶公告'}} {{item.title}}">{{item.pinned ? '取消置顶' : '置顶'}}</view>
+      </view>
+    </view>
+    <view class="u-hint note" wx:if="{{announcementTruncated}}">仅显示最新 50 条公告</view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">场地运营者审批</view>
+    <view wx:if="{{applicationError}}" class="u-err">{{applicationError}}<text class="retry" bindtap="onRetry">重试</text></view>
+    <view wx:if="{{applicationLoading}}" class="u-hint">加载中…</view>
+    <view wx:if="{{!applicationLoading && !applicationError && !applications.length}}" class="u-empty">暂无入驻申请</view>
+    <view wx:if="{{applicationTruncated}}" class="u-hint">仅显示最近 100 条申请</view>
+
+    <view wx:for="{{applications}}" wx:key="_id" class="application">
+      <view class="row">
+        <view class="name">{{item.contactName || '未填写联系人'}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta">电话 {{item.contactPhone || '未填'}} · 微信 {{item.contactWechat || '未填'}}</view>
+      <view wx:if="{{item.venueIntent}}" class="meta">场馆意向：{{item.venueIntent}}</view>
+      <view wx:if="{{item.reviewReason}}" class="meta reason">审批说明：{{item.reviewReason}}</view>
+      <view class="meta">授权场馆 {{item.venueIds.length || 0}} 个 · {{item.createdText}}</view>
+      <view class="actions">
+        <button wx:if="{{item.status === 'pending'}}" class="u-btn u-btn-primary btn" data-openid="{{item.openid}}" bindtap="onApprove">通过</button>
+        <button wx:if="{{item.status === 'pending'}}" class="u-btn u-btn-ghost btn" data-openid="{{item.openid}}"
+                data-action="reject" bindtap="onOpenReject">拒绝</button>
+        <button wx:if="{{item.status === 'active'}}" class="u-btn u-btn-ghost btn" data-openid="{{item.openid}}" bindtap="onOpenGrant">追加场馆</button>
+        <button wx:if="{{item.status === 'active'}}" class="u-btn u-btn-ghost btn" data-openid="{{item.openid}}"
+                data-action="disable" bindtap="onOpenReject">停用</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{rejectOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelReject" aria-hidden="true"></view>
+    <view wx:if="{{rejectOpen}}" class="modal-card">
+      <view class="u-marker-title">{{rejectAction === 'disable' ? '停用场地运营者' : '拒绝入驻申请'}}</view>
+      <view class="u-hint">请填写原因，申请人重新提交时可看到最近一次审批说明。</view>
+      <view wx:if="{{rejectOpen}}" class="u-field">
+        <textarea class="u-input reason-input" maxlength="300" value="{{rejectReason}}"
+                  placeholder="填写拒绝或停用原因" placeholder-class="u-placeholder"
+                  bindinput="onRejectReason" aria-label="审批原因" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelReject">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmReject">确认</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{grantOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelGrant" aria-hidden="true"></view>
+    <view wx:if="{{grantOpen}}" class="modal-card">
+      <view class="u-marker-title">追加场馆授权</view>
+      <view class="u-hint">填写要追加的场馆 ID，多个用逗号或空格分隔。</view>
+      <view wx:if="{{grantOpen}}" class="u-field">
+        <input class="u-input" maxlength="500" value="{{grantVenueIds}}"
+               placeholder="例如 venue-1,venue-2" placeholder-class="u-placeholder"
+               bindinput="onGrantVenueIds" aria-label="场馆 ID" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelGrant">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmGrant">确认</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{venueRejectOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelVenueReject" aria-hidden="true"></view>
+    <view wx:if="{{venueRejectOpen}}" class="modal-card">
+      <view class="u-marker-title">拒绝场馆审核</view>
+      <view class="u-hint">{{venueRejectName}}：请填写拒绝原因，修改后可由场馆负责人重提。</view>
+      <view wx:if="{{venueRejectOpen}}" class="u-field">
+        <textarea class="u-input reason-input" maxlength="300" value="{{venueRejectReason}}"
+                  placeholder="填写拒绝原因" placeholder-class="u-placeholder"
+                  bindinput="onVenueRejectReason" aria-label="场馆拒绝原因" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelVenueReject">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmVenueReject">确认拒绝</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">场馆转交与上下架</view>
+    <view wx:if="{{venueError}}" class="u-err">
+      <text>{{venueError}}</text>
+      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载场馆列表">重试</view>
+    </view>
+    <view wx:if="{{!venueLoading && !venueError && !transferVenues.length}}" class="u-empty">暂无可转交场馆</view>
+    <view wx:for="{{transferVenues}}" wx:key="_id" class="venue">
+      <view class="row">
+        <view class="name">{{item.name}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta">负责人 {{item.operatorText}}</view>
+      <view class="actions">
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onOpenTransfer"
+                aria-role="button" aria-label="转交场馆 {{item.name}}">转交负责人</button>
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-status="{{item.status}}"
+                bindtap="onToggleVenueStatus" aria-role="button"
+                aria-label="{{item.status === 'active' ? '暂时下架场馆' : '恢复上线场馆'}} {{item.name}}">{{item.status === 'active' ? '暂时下架' : '恢复上线'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{transferOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelTransfer" aria-hidden="true"></view>
+    <view wx:if="{{transferOpen}}" class="modal-card">
+      <view class="u-marker-title">转交场馆负责人</view>
+      <view class="u-hint">{{transferVenueName}}：转交后原运营者的场馆授权自动移除，场馆与预约记录保留。</view>
+      <picker wx:if="{{transferTargets.length}}" mode="selector" range="{{transferTargets}}"
+              range-key="label" bindchange="onTransferTarget">
+        <view class="field u-num">{{transferTargetLabel || '请选择接手人'}} ▾</view>
+      </picker>
+      <view wx:else class="u-hint">暂无其他已授权场地运营者，请先审批入驻申请。</view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelTransfer">取消</button>
+        <button class="u-btn u-btn-primary btn" disabled="{{!transferTargetOpenid}}" bindtap="onConfirmTransfer">确认转交</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">球员提交场馆审核</view>
+    <view wx:if="{{venueError}}" class="u-err">
+      <text>{{venueError}}</text>
+      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载球员提交场馆">重试</view>
+    </view>
+    <view wx:if="{{!venueLoading && !venueError && !submittedVenues.length}}" class="u-empty">暂无球员提交的待审核场馆</view>
+    <view wx:for="{{submittedVenues}}" wx:key="_id" class="venue submitted">
+      <view class="row">
+        <view class="name">{{item.name}}</view>
+        <view class="badge pending">待审核</view>
+      </view>
+      <view class="meta">球员提交 · {{item.submittedOpenidText}} · {{item.createdText}}</view>
+      <view wx:if="{{item.note}}" class="meta">意向说明：{{item.note}}</view>
+      <view class="inline-form">
+        <view class="u-field">
+          <input class="u-input" maxlength="40" value="{{item.draft.name}}"
+                 data-id="{{item._id}}" data-field="name" bindinput="onSubmittedFieldInput"
+                 placeholder="场馆名称" placeholder-class="u-placeholder" aria-label="场馆名称" />
+        </view>
+        <view class="u-field">
+          <input class="u-input" maxlength="120" value="{{item.draft.address}}"
+                 data-id="{{item._id}}" data-field="address" bindinput="onSubmittedFieldInput"
+                 placeholder="位置地址" placeholder-class="u-placeholder" aria-label="位置地址" />
+        </view>
+        <view class="field-row">
+          <view class="u-field cell">
+            <input class="u-input" maxlength="40" value="{{item.draft.province}}"
+                   data-id="{{item._id}}" data-field="province" bindinput="onSubmittedFieldInput"
+                   placeholder="省" placeholder-class="u-placeholder" aria-label="省" />
+          </view>
+          <view class="u-field cell">
+            <input class="u-input" maxlength="40" value="{{item.draft.city}}"
+                   data-id="{{item._id}}" data-field="city" bindinput="onSubmittedFieldInput"
+                   placeholder="市" placeholder-class="u-placeholder" aria-label="市" />
+          </view>
+          <view class="u-field cell">
+            <input class="u-input" maxlength="40" value="{{item.draft.district}}"
+                   data-id="{{item._id}}" data-field="district" bindinput="onSubmittedFieldInput"
+                   placeholder="区" placeholder-class="u-placeholder" aria-label="区" />
+          </view>
+        </view>
+        <view class="paid-row">
+          <text>是否收费</text>
+          <switch checked="{{item.draft.isPaid}}" color="#e66c1f"
+                  data-id="{{item._id}}" bindchange="onSubmittedPaidChange" aria-label="是否收费" />
+        </view>
+        <view class="photo-row">
+          <image wx:if="{{item.draft.photoUrl}}" class="photo-preview" src="{{item.draft.photoUrl}}" mode="aspectFill"/>
+          <view wx:else class="photo-preview photo-empty"></view>
+          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onChangeSubmittedPhoto"
+                  aria-role="button" aria-label="更换场馆照片">更换照片</button>
+        </view>
+      </view>
+      <view class="actions">
+        <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveSubmitted"
+                aria-role="button" aria-label="修改并通过场馆 {{item.name}}">修改并通过</button>
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
+                bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝并填原因</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">预约总览</view>
+    <view wx:if="{{reservationError}}" class="u-err">
+      <text>{{reservationError}}</text>
+      <view class="retry" bindtap="loadReservations" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载预约总览">重试</view>
+    </view>
+    <goat-loading wx:if="{{reservationLoading && !reservationError}}"/>
+    <view wx:if="{{!reservationLoading && !reservationError && !reservations.length}}" class="u-empty">暂无预约申请</view>
+    <view wx:if="{{reservationTruncated}}" class="u-hint">仅显示最近 1000 条预约</view>
+    <view wx:for="{{reservations}}" wx:key="_id" class="venue">
+      <view class="row">
+        <view class="name">{{item.venueName || '场馆'}} · {{item.courtLabel || '场地'}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta u-num">{{item.date}} {{item.timeRange}} · 组织者 {{item.organizerName}}</view>
+      <view class="meta u-num" wx:if="{{item.contactPhone}}">电话 {{item.contactPhone}}</view>
+      <view class="meta u-num">提交于 {{item.createdText}}</view>
+    </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">球友反馈</view>
+    <view class="u-btn u-btn-primary btn" bindtap="onOpenFeedback" hover-class="u-tap-hover"
+          aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
+  </view>
+</view>

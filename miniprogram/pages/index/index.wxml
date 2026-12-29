@@ -17,6 +17,16 @@
     <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
   </view>
 
+  <view class="announcement u-card" wx:if="{{banners.length}}">
+    <view class="horn" aria-hidden="true"></view>
+    <view class="banner-body" bindtap="onBannerTap" hover-class="u-tap-hover" hover-stay-time="60"
+          aria-role="button" aria-label="查看公告：{{bannerTitle}}">
+      <view class="banner-title" animation="{{bannerAnim}}">{{bannerTitle}}</view>
+    </view>
+    <view class="banner-all" bindtap="onBannerAll" hover-class="u-tap-hover"
+          aria-role="button" aria-label="查看全部公告">全部</view>
+  </view>
+
   <view class="u-card" wx:if="{{openid}}">
     <view class="card-head">
       <view class="title-with-jersey">
@@ -66,7 +76,7 @@
           hover-class="u-tap-hover" hover-stay-time="60" aria-role="button"
           aria-label="查看 {{item.locationText || '未填场地'}} 的球局，比赛时间 {{item.timeText || '未设比赛时间'}}，{{item.teamCount}} 队 {{item.matchCount}} 场">
       <view class="row-main">
-        <view class="row-title">{{item.locationText || '未填场地'}}</view>
+        <view class="row-title"><text class="venue-tag" wx:if="{{item.venueId}}">场馆</text>{{item.locationText || '未填场地'}}</view>
         <view class="row-sub">{{item.timeText || '未设比赛时间'}} · {{item.teamCount}} 队 {{item.matchCount}} 场</view>
       </view>
       <view class="chevron" aria-hidden="true">›</view>
@@ -104,9 +114,23 @@
           <view class="field u-num">{{timeDate ? timeClock : '选择时间'}} ▾</view>
         </picker>
       </view>
-      <view class="label">地点（选填）</view>
-      <!-- input 是原生组件，visibility/opacity 无法可靠隐藏 placeholder，关闭弹层时从渲染树移除 -->
-      <input wx:if="{{createOpen}}" class="u-input" type="text" maxlength="40" value="{{location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onLocation" confirm-type="done" aria-label="球局地点"/>
+      <view class="label">地点来源</view>
+      <view class="modes" aria-role="group" aria-label="地点来源">
+        <view class="mode {{venueMode==='venue'?'on':''}}" data-mode="venue" bindtap="onVenueMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{venueMode==='venue'}}">选择场馆</view>
+        <view class="mode {{venueMode==='manual'?'on':''}}" data-mode="manual" bindtap="onVenueMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{venueMode==='manual'}}">手动输入</view>
+      </view>
+      <view class="label" wx:if="{{venueMode==='venue'}}">场馆（选填）</view>
+      <picker wx:if="{{venueMode==='venue' && venues.length}}" mode="selector" range="{{venueNames}}" value="{{venueIndex}}" bindchange="onVenuePick">
+        <view class="field u-num">{{venueName || '选择已上线场馆'}} ▾</view>
+      </picker>
+      <view class="u-hint u-field" wx:elif="{{venueMode==='venue'}}">暂无已上线场馆，可切换手动输入地点</view>
+      <block wx:else>
+        <view class="label">地点（选填）</view>
+        <!-- input 是原生组件，visibility/opacity 无法可靠隐藏 placeholder，关闭弹层时从渲染树移除 -->
+        <input wx:if="{{createOpen}}" class="u-input" type="text" maxlength="40" value="{{location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onLocation" confirm-type="done" aria-label="球局地点"/>
+      </block>
       <view class="u-hint u-field">时间和地点会显示在微信群分享卡片上，创建后也可以修改</view>
       <button class="u-btn u-btn-primary cta" bindtap="onCreate">创建球局</button>
     </view>
@@ -114,6 +138,8 @@
 
   <profile-drawer id="profileDrawer" show="{{drawerOpen}}" nickName="{{profile.nickName}}" avatarUrl="{{profile.avatarUrl}}"
                   profileStats="{{profileStats}}" stats="{{stats}}" isOperator="{{isOperator}}"
+                  isVenueOperator="{{capabilities.isVenueOperator}}"
                   bind:close="onCloseDrawer" bind:saved="onDrawerSaved" bind:viewall="onViewAll"
-                  bind:feedback="onDrawerFeedback" bind:viewfeedback="onViewFeedback"/>
+                  bind:feedback="onDrawerFeedback" bind:viewfeedback="onViewFeedback" bind:adminhome="onAdminHome"
+                  bind:venueapply="onVenueApply" bind:myvenues="onMyVenues"/>
 </view>

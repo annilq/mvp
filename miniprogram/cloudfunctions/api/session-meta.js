@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk');
 const _ = cloud.database().command;
+const { fail } = require('./helpers');
 const TIME_MAX = 16;
 const LOCATION_MAX = 40;
 const DETAILS_KEYS = ['time', 'location'];
@@ -7,8 +8,6 @@ const TIME_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
 const ASSIGN_MODES = ['captain', 'self'];
 const TEAM_SIZE_MIN = 2;
 const TEAM_SIZE_MAX = 6;
-
-function fail(msg) { throw new Error(msg); }
 
 function isValidTime(raw) {
   if (raw.length !== TIME_MAX) return false;
@@ -26,6 +25,7 @@ function buildDetailsPatch(input, current) {
   const patch = {};
   for (const key of DETAILS_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
+    if (key === 'location' && typeof input.venueId === 'string' && input.venueId.trim()) continue;
     const raw = input[key];
     if (raw != null && typeof raw !== 'string') fail(key === 'time' ? 'BAD_TIME' : 'BAD_LOCATION');
     const text = typeof raw === 'string' ? raw.trim() : '';
@@ -43,8 +43,29 @@ function buildDetailsPatch(input, current) {
   return patch;
 }
 
+function buildVenuePatch(input, current, venue) {
+  const hasVenue = Object.prototype.hasOwnProperty.call(input, 'venueId');
+  const rawVenue = hasVenue ? input.venueId : '';
+  const venueId = rawVenue == null ? '' : String(rawVenue).trim();
+  const patch = {};
+  if (venueId) {
+    if (!venue || venue.status !== 'active') fail('VENUE_NOT_FOUND');
+    const name = typeof venue.name === 'string' ? venue.name.trim() : '';
+    const chars = Array.from(name);
+    if (!chars.length) fail('VENUE_NOT_FOUND');
+    const location = chars.length <= LOCATION_MAX ? name : chars.slice(0, LOCATION_MAX).join('');
+    if (venueId !== (current.venueId || '')) patch.venueId = venueId;
+    if (location !== (current.location || '')) patch.location = location;
+    return patch;
+  }
+  if (current.venueId && (hasVenue || Object.prototype.hasOwnProperty.call(input, 'location'))) {
+    patch.venueId = _.remove();
+  }
+  return patch;
+}
+
 function sessionDetailsView(session) {
-  return { time: session.time || '', location: session.location || '' };
+  return { time: session.time || '', location: session.location || '', venueId: session.venueId || '' };
 }
 
 function isSetupLocked(session) {
@@ -70,4 +91,4 @@ function evaluateSetupEdit(input, current) {
   return { patch, locked };
 }
 
-module.exports = { buildDetailsPatch, sessionDetailsView, evaluateSetupEdit, isSetupLocked };
+module.exports = { buildDetailsPatch, buildVenuePatch, sessionDetailsView, evaluateSetupEdit, isSetupLocked };

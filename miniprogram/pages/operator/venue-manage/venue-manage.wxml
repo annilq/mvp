@@ -1,0 +1,170 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-empty" wx:if="{{!loading && !error && !venues.length}}">暂无可管理的场馆</view>
+  <view class="u-hint" wx:if="{{pendingLoading}}">正在加载待确认预约…</view>
+  <view class="u-err" wx:if="{{pendingError}}">
+    <text>{{pendingError}}</text>
+    <view class="retry" bindtap="loadPending" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载待确认预约">重试</view>
+  </view>
+  <view class="u-hint" wx:if="{{slotLoading}}">正在加载时段…</view>
+  <view class="u-err" wx:if="{{slotError}}">
+    <text>{{slotError}}</text>
+    <view class="retry" bindtap="loadDaySlots" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载时段">重试</view>
+  </view>
+  <block wx:if="{{venue}}">
+    <view class="u-card pending-card">
+      <view class="pending-head">
+        <text class="u-marker-title">待确认预约</text>
+        <text class="badge u-num" wx:if="{{pendingCount > 0}}">{{pendingCount}}</text>
+      </view>
+      <view class="u-empty" wx:if="{{!pendingLoading && !pendingError && !pendingReservations.length}}">暂无待确认预约</view>
+      <view class="pending-item" wx:for="{{pendingReservations}}" wx:for-index="idx" wx:key="_id">
+        <view class="pending-title u-num">{{item.date}} {{item.timeRange}}</view>
+        <view class="u-hint" wx:if="{{item.venueName}}">{{item.venueName}}</view>
+        <view class="u-hint u-num" wx:if="{{item.courtLabel}}">{{item.courtLabel}}</view>
+        <view class="u-hint">组织者：{{item.organizerName}} · {{item.contactPhone}}</view>
+        <view class="u-note" wx:if="{{item.note}}">备注：{{item.note}}</view>
+        <view class="actions">
+          <view class="u-btn u-btn-ghost act" wx:if="{{item.contactPhone}}" data-index="{{idx}}"
+                bindtap="onContactApplicant" hover-class="u-tap-hover" aria-role="button" aria-label="联系申请人">联系申请人</view>
+          <view class="u-btn u-btn-primary act" data-index="{{idx}}" bindtap="onConfirmReservation"
+                hover-class="u-tap-hover" aria-role="button" aria-label="确认预约">确认</view>
+          <view class="u-btn u-btn-ghost act" data-index="{{idx}}" bindtap="onRejectReservation"
+                hover-class="u-tap-hover" aria-role="button" aria-label="拒绝预约">拒绝</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="u-card">
+      <view class="u-marker-title">我的场馆</view>
+      <picker wx:if="{{venues.length > 1}}" mode="selector" range="{{venueNames}}" value="{{venueIndex}}" bindchange="onVenueChange">
+        <view class="picker-row u-num">{{venue.name}} <text class="u-hint">切换场馆</text></view>
+      </picker>
+      <view class="u-num" wx:else>{{venue.name}}</view>
+      <view class="u-hint" wx:if="{{venue.entranceNote}}">入口视角：{{venue.entranceNote}}</view>
+      <image class="layout-img" wx:if="{{venue.layoutPhotoUrl}}" src="{{venue.layoutPhotoUrl}}" mode="aspectFit"
+             bindtap="onPreviewLayout" hover-class="u-tap-hover"
+             aria-role="button" aria-label="全屏查看入口视角示意图"></image>
+      <view class="actions">
+        <view class="u-btn u-btn-primary act" bindtap="onEditVenue" hover-class="u-tap-hover"
+              aria-role="button" aria-label="编辑场馆资料">编辑场馆资料</view>
+        <view class="u-btn u-btn-ghost act" bindtap="onOpenBooking" hover-class="u-tap-hover"
+              aria-role="button" aria-label="开放预约">开放预约</view>
+      </view>
+    </view>
+
+    <view class="u-sec">预约展示预览</view>
+    <view class="u-card">
+      <view class="u-hint">以下为球员在预约页看到的场地文字，随编号与现场标牌实时更新。</view>
+      <view class="preview-line u-num" wx:for="{{previewLines}}" wx:key="*this">{{item}}</view>
+    </view>
+
+    <view class="u-sec">按入口视角排序的场地</view>
+    <view class="u-card court" wx:for="{{courts}}" wx:for-index="idx" wx:key="_id">
+      <view class="court-top">
+        <view class="order u-num">{{idx + 1}}</view>
+        <view class="status {{item.status === 'disabled' ? 'off' : ''}}">{{item.statusText}}</view>
+        <view class="btn-pair">
+          <view class="u-btn u-btn-ghost mini" wx:if="{{item.canMoveUp}}" data-index="{{idx}}" bindtap="onMoveUp"
+                hover-class="u-tap-hover" aria-role="button" aria-label="上移场地">上移</view>
+          <view class="u-btn u-btn-ghost mini" wx:if="{{item.canMoveDown}}" data-index="{{idx}}" bindtap="onMoveDown"
+                hover-class="u-tap-hover" aria-role="button" aria-label="下移场地">下移</view>
+        </view>
+      </view>
+      <view class="label">场地编号（系统编号）</view>
+      <input class="u-input u-num" maxlength="4" value="{{item.codeDraft}}" data-index="{{idx}}"
+             bindinput="onCodeInput" placeholder="如 1 或 A" placeholder-class="u-placeholder"
+             aria-label="场地编号"/>
+      <view class="label">实际场地编号（现场标牌，留空表示与系统编号一致）</view>
+      <input class="u-input" maxlength="30" value="{{item.physicalDraft}}" data-index="{{idx}}"
+             bindinput="onPhysicalInput" placeholder="现场悬挂或喷涂的标牌文字"
+             placeholder-class="u-placeholder" aria-label="实际场地编号"/>
+      <view class="u-note preview u-num">预约页显示：{{item.previewLabel}}</view>
+      <view class="actions">
+        <view class="u-btn u-btn-primary act" data-index="{{idx}}" bindtap="onSaveCourt"
+              hover-class="u-tap-hover" aria-role="button" aria-label="保存场地">保存</view>
+        <view class="u-btn u-btn-ghost act" data-index="{{idx}}" bindtap="onToggleStatus"
+              hover-class="u-tap-hover" aria-role="button" aria-label="启停场地">{{item.status === 'disabled' ? '启用' : '停用'}}</view>
+        <view class="u-btn u-btn-ghost act" data-index="{{idx}}" bindtap="onDeleteCourt"
+              hover-class="u-tap-hover" aria-role="button" aria-label="删除场地">删除</view>
+      </view>
+    </view>
+
+    <view class="u-sec">新增场地</view>
+    <view class="u-card">
+      <view class="label">建议编号（取当前最大编号后一个值，可手动指定未使用编号）</view>
+      <input class="u-input u-num" maxlength="4" value="{{addCode}}" bindinput="onAddCodeInput"
+             placeholder="如 4 或 D" placeholder-class="u-placeholder" aria-label="新增场地编号"/>
+      <view class="label">现场标牌（选填）</view>
+      <input class="u-input" maxlength="30" value="{{addPhysicalLabel}}" bindinput="onAddPhysicalInput"
+             placeholder="现场标牌文字" placeholder-class="u-placeholder" aria-label="新增现场标牌"/>
+      <view class="u-note preview u-num" wx:if="{{addPreview}}">预约页显示：{{addPreview}}</view>
+      <view class="u-btn u-btn-primary full" wx:if="{{addCode}}" bindtap="onAddCourt"
+            hover-class="u-tap-hover" aria-role="button" aria-label="添加场地">添加场地</view>
+    </view>
+
+    <view class="u-sec">当日时段与锁场</view>
+    <view class="u-card">
+      <picker mode="date" start="{{dates[0]}}" end="{{dates[dates.length - 1]}}"
+              value="{{slotDate}}" bindchange="onSlotDateChange">
+        <view class="picker-row u-num">操作日期：{{slotDate}} <text class="u-hint">切换日期</text></view>
+      </picker>
+      <view class="legend">
+        <text class="slot-tag s-{{item.status}}" wx:for="{{legend}}" wx:key="status">{{item.text}}</text>
+      </view>
+      <view class="u-hint" wx:if="{{slotTruncated}}">时段较多，仅展示当日部分时段</view>
+    </view>
+    <view class="u-card slot-group" wx:for="{{slotGroups}}" wx:for-item="group" wx:key="courtId">
+      <view class="court-head u-marker-title">{{group.displayLabel}}</view>
+      <view class="slot-grid">
+        <view class="slot s-{{slot.status}}" wx:for="{{group.rows}}" wx:for-item="slot" wx:key="key"
+              data-status="{{slot.status}}" data-court-id="{{slot.courtId}}" data-hour="{{slot.hour}}"
+              data-range="{{slot.range}}" data-block-reason="{{slot.blockReason}}"
+              bindtap="onSlotTap" hover-class="u-tap-hover" aria-role="button"
+              aria-label="{{slot.range}} {{slot.statusText}}">
+          <view class="slot-range u-num">{{slot.range}}</view>
+          <view class="slot-status">{{slot.statusText}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view class="modal-root {{blockModalOpen ? 'open' : ''}}">
+    <view class="modal-mask" bindtap="onCancelBlock"></view>
+    <view class="modal-card">
+      <view class="u-marker-title">锁场原因</view>
+      <view class="u-hint u-num" wx:if="{{blockTarget}}">{{blockTarget.range}} 锁场后球员不可申请</view>
+      <input class="u-input" wx:if="{{blockModalOpen}}" maxlength="200" value="{{blockReason}}"
+             bindinput="onBlockReasonInput" placeholder="请填写锁场原因，如线下电话预约"
+             placeholder-class="u-placeholder" aria-label="锁场原因"/>
+      <view class="actions">
+        <view class="u-btn u-btn-ghost act" bindtap="onCancelBlock"
+              hover-class="u-tap-hover" aria-role="button" aria-label="取消锁场">取消</view>
+        <view class="u-btn u-btn-primary act" bindtap="onConfirmBlock"
+              hover-class="u-tap-hover" aria-role="button" aria-label="确认锁场">确认锁场</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{rejectModalOpen ? 'open' : ''}}">
+    <view class="modal-mask" bindtap="onCancelReject"></view>
+    <view class="modal-card">
+      <view class="u-marker-title">拒绝预约申请</view>
+      <view class="u-hint u-num" wx:if="{{rejectTarget}}">{{rejectTarget.date}} {{rejectTarget.timeRange}} · {{rejectTarget.organizerName}}</view>
+      <input class="u-input" wx:if="{{rejectModalOpen}}" maxlength="300" value="{{rejectReason}}"
+             bindinput="onRejectReasonInput" placeholder="请填写拒绝原因，会展示给申请人"
+             placeholder-class="u-placeholder" aria-label="拒绝原因"/>
+      <view class="actions">
+        <view class="u-btn u-btn-ghost act" bindtap="onCancelReject"
+              hover-class="u-tap-hover" aria-role="button" aria-label="取消拒绝">取消</view>
+        <view class="u-btn u-btn-primary act" bindtap="onConfirmReject"
+              hover-class="u-tap-hover" aria-role="button" aria-label="确认拒绝">确认拒绝</view>
+      </view>
+    </view>
+  </view>
+</view>

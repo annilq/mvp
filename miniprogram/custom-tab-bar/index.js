@@ -3,7 +3,8 @@ Component({
     selected: 0,
     list: [
       { path: '/pages/index/index', text: '我的战绩' },
-      { path: '/pages/evaluations/evaluations', text: '排行' }
+      { path: '/pages/evaluations/evaluations', text: '排行' },
+      { path: '/pages/venue-explore/venue-explore', text: '球场' }
     ]
   },
   methods: {

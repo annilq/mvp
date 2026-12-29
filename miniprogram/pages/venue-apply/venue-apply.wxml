@@ -1,0 +1,44 @@
+<view class="page apply-page">
+  <view wx:if="{{error}}" class="u-err">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试提交入驻申请">重试提交</view>
+  </view>
+
+  <view wx:if="{{submitted}}" class="u-card done-card">
+    <view class="u-marker-title">申请已提交</view>
+    <view class="u-hint">运营人员会尽快审核，审批通过后个人资料抽屉将出现「我的场馆」入口。</view>
+    <button class="u-btn u-btn-primary cta" bindtap="onBack">返回</button>
+  </view>
+
+  <view wx:else class="u-card form-card">
+    <view class="u-marker-title">场地运营者入驻</view>
+    <view class="u-hint">填写联系人与场馆意向，提交后由运营人员审批，无需手报 openid。</view>
+
+    <view class="u-field">
+      <view class="field-label">联系人</view>
+      <input class="u-input" maxlength="20" value="{{contactName}}" data-field="contactName"
+             placeholder="填写联系人姓名" placeholder-class="u-placeholder"
+             bindinput="onInput" aria-label="联系人" />
+    </view>
+    <view class="u-field">
+      <view class="field-label">联系电话</view>
+      <input class="u-input" type="number" maxlength="11" value="{{contactPhone}}" data-field="contactPhone"
+             placeholder="11 位手机号，与微信号至少填一项" placeholder-class="u-placeholder"
+             bindinput="onInput" aria-label="联系电话" />
+    </view>
+    <view class="u-field">
+      <view class="field-label">联系微信</view>
+      <input class="u-input" maxlength="40" value="{{contactWechat}}" data-field="contactWechat"
+             placeholder="微信号，与电话至少填一项" placeholder-class="u-placeholder"
+             bindinput="onInput" aria-label="联系微信" />
+    </view>
+    <view class="u-field">
+      <view class="field-label">场馆意向（选填）</view>
+      <textarea class="u-input intent-input" maxlength="500" value="{{venueIntent}}" data-field="venueIntent"
+                placeholder="想运营的场馆、所在区域与场地情况" placeholder-class="u-placeholder"
+                bindinput="onInput" aria-label="场馆意向" />
+    </view>
+
+    <button class="u-btn u-btn-primary cta {{submitting ? 'is-disabled' : ''}}" disabled="{{submitting}}" bindtap="onSubmit">提交申请</button>
+  </view>
+</view>

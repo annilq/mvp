@@ -7,7 +7,8 @@ Component({
     avatarUrl: { type: String, value: '' },
     profileStats: { type: Object, value: {} },
     stats: { type: Object, value: {} },
-    isOperator: { type: Boolean, value: false }
+    isOperator: { type: Boolean, value: false },
+    isVenueOperator: { type: Boolean, value: false }
   },
   data: { editingName: '', nameDirty: false },
   observers: {
@@ -20,6 +21,10 @@ Component({
     onViewAll() { this.triggerEvent('viewall'); },
     onFeedback() { this.triggerEvent('feedback'); },
     onViewFeedback() { this.triggerEvent('viewfeedback'); },
+    onAdminHome() { this.triggerEvent('adminhome'); },
+    onVenueApply() { this.triggerEvent('venueapply'); },
+    onMyVenues() { this.triggerEvent('myvenues'); },
+    onMyReservations() { wx.navigateTo({ url: '/pages/reservation-list/reservation-list' }); },
     onChooseAvatar(e) {
       const path = e.detail.avatarUrl;
       if (!path) return;

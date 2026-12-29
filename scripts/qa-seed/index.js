@@ -9,6 +9,17 @@ const QA_TAGS = [TAG, ...LEGACY_QA_TAGS];
 const isQaTag = v => QA_TAGS.indexOf(v) !== -1;
 const isLegacyOpenid = v => (v || '').indexOf('qa_local_') === 0;
 const isLegacySeedId = v => (v || '').indexOf('seed_') === 0;
+const NEW_COLLECTIONS = ['roles', 'announcements', 'venues', 'courts', 'venue_slots',
+  'venue_reservations', 'admin_logs'];
+const ALL_COLLECTIONS = ['players', 'sessions', 'matches', 'ratings', 'tags'].concat(NEW_COLLECTIONS);
+let collectionsReady = false;
+async function ensureCollections() {
+  if (collectionsReady) return;
+  for (const name of ALL_COLLECTIONS) {
+    try { await db.createCollection(name); } catch (e) {}
+  }
+  collectionsReady = true;
+}
 const NAMES = [
   '阿哲', '老周', '阿明', '阿飞', '小陈', '大壮', '小林', '胖虎',
   '阿凯', '栋栋', '亮亮', '大鹏', '老钱', '小宇', '铁柱'
@@ -76,20 +87,22 @@ function gcd(a, b) {
 }
 
 async function cleanup() {
+  await ensureCollections();
   const allPlayers = (await db.collection('players').limit(1000).get()).data;
   const allSessions = (await db.collection('sessions').limit(1000).get()).data;
   const qaPlayers = allPlayers.filter(p => isQaTag(p.qaTag) || isLegacyOpenid(p.openid));
   const qaSessions = allSessions.filter(s => isQaTag(s.qaTag) || isLegacySeedId(s._id));
   const qaIds = qaPlayers.map(p => p._id);
   const qaSessionIds = qaSessions.map(s => s._id);
-  const removed = { ratings: 0, tags: 0, matches: 0, sessions: 0, players: 0 };
+  const removed = {};
+  ALL_COLLECTIONS.forEach(c => { removed[c] = 0; });
   const del = (col, cond) => db.collection(col).where(cond).remove()
     .then(r => { removed[col] += (r.stats && r.stats.removed) || 0; });
 
   for (const sid of qaSessionIds) {
     await del('matches', { sessionId: sid });
   }
-  for (const col of ['matches', 'ratings', 'tags', 'sessions', 'players']) {
+  for (const col of ALL_COLLECTIONS) {
     await del(col, { qaTag: _.in(QA_TAGS) });
   }
   if (qaIds.length) {
@@ -104,6 +117,474 @@ async function cleanup() {
     if (!isQaTag(p.qaTag)) await del('players', { _id: p._id });
   }
   return { ok: true, action: 'cleanup', tag: TAG, removed };
+}
+
+function pad2(n) {
+  return n < 10 ? '0' + n : String(n);
+}
+
+function localDate(offsetDays, now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+async function seedVenueFlow(event) {
+  await cleanup();
+  const simulatorOpenid = event && event.simulatorOpenid;
+
+  const now = new Date();
+  const today = localDate(0, now);
+  const tomorrow = localDate(1, now);
+  const yesterday = localDate(-1, now);
+  const adminOpenid = 'oviRfxixLa2JBTtS1R9NveiM9I0A';
+  const operatorOpenid = 'qa_openid_venue_operator';
+  const photo = 'cloud://whoismvp-d5gv7x9b78f2ed337.7769-whoismvp-d5gv7x9b78f2ed337/avatars/venues/'
+    + operatorOpenid + '-1760000000000-0.jpg';
+  const layoutPhoto = 'cloud://whoismvp-d5gv7x9b78f2ed337.7769-whoismvp-d5gv7x9b78f2ed337/avatars/venue-layout/'
+    + operatorOpenid + '-1760000000001-0.jpg';
+  const submitterPhoto = 'cloud://whoismvp-d5gv7x9b78f2ed337.7769-whoismvp-d5gv7x9b78f2ed337/avatars/venues/'
+    + 'qa_openid_1-1760000000002-0.jpg';
+  const openRules = [{ weekdays: [1, 2, 3, 4, 5, 6, 7], start: '08:00', end: '22:00' }];
+  const region = { province: '广东省', city: '深圳市', district: '南山区' };
+
+  const MAIN_VENUE = 'qa_venue_main';
+  const DUP_VENUE = 'qa_venue_pending_dup';
+  const CLAIMABLE_VENUE = 'qa_venue_claimable';
+  const FREE_VENUE = 'qa_venue_free';
+  const PENDING_UPDATE_VENUE = 'qa_venue_pending_update';
+  const COURT_1 = 'qa_court_main_1';
+  const COURT_2 = 'qa_court_main_2';
+  const COURT_3 = 'qa_court_main_3';
+  const CLAIMABLE_COURT = 'qa_court_claimable_a';
+  const RES_CONFIRMED_1 = 'qa_reservation_confirmed_c1';
+  const RES_CONFIRMED_2 = 'qa_reservation_confirmed_c2';
+  const slotId = (courtId, date, hour) => courtId + '_' + date + '_' + hour;
+
+  const playerIds = await addMany('players', ['阿哲', '老周', '阿明', '阿飞'].map((nickName, i) => ({
+    _id: 'qa_venue_player_' + (i + 1),
+    openid: 'qa_openid_' + (i + 1),
+    nickName,
+    avatarUrl: '',
+    createdAt: now,
+    qaTag: TAG
+  })));
+
+  await addMany('roles', [
+    {
+      _id: 'qa_role_venue_operator',
+      openid: operatorOpenid,
+      role: 'venue_operator',
+      venueIds: [MAIN_VENUE, PENDING_UPDATE_VENUE],
+      contactName: 'QA场地运营者',
+      contactPhone: '13800138001',
+      contactWechat: 'qa_venue_op',
+      status: 'active',
+      grantedBy: adminOpenid,
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    },
+    {
+      _id: 'qa_role_pending_operator',
+      openid: 'qa_openid_pending_operator',
+      role: 'venue_operator',
+      venueIds: [],
+      contactName: 'QA待审批申请人',
+      contactPhone: '13800138002',
+      contactWechat: 'qa_pending_op',
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    },
+    {
+      _id: 'qa_role_disabled_operator',
+      openid: 'qa_openid_disabled_operator',
+      role: 'venue_operator',
+      venueIds: [],
+      contactName: 'QA已停用申请人',
+      contactPhone: '13800138003',
+      contactWechat: 'qa_disabled_op',
+      status: 'disabled',
+      reviewReason: 'QA 审批拒绝测试',
+      grantedBy: adminOpenid,
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    }
+  ]);
+
+  if (simulatorOpenid) {
+    const roleDoc = {
+      openid: simulatorOpenid,
+      role: 'venue_operator',
+      venueIds: [MAIN_VENUE, PENDING_UPDATE_VENUE, CLAIMABLE_VENUE],
+      contactName: 'QA场地运营者',
+      contactPhone: '13800138001',
+      contactWechat: 'qa_venue_op',
+      status: 'active',
+      grantedBy: adminOpenid,
+      updatedAt: now,
+      qaTag: TAG
+    };
+    const existing = (await db.collection('roles').where({ openid: simulatorOpenid }).limit(1).get()).data[0];
+    if (existing && isQaTag(existing.qaTag)) {
+      await db.collection('roles').doc(existing._id).update({ data: roleDoc });
+    } else {
+      await db.collection('roles').add({ data: Object.assign({ createdAt: now }, roleDoc) });
+    }
+  }
+
+  await addMany('announcements', [
+    { title: 'QA 公告一：场馆预约开放', status: 'published', publishedAt: new Date(now.getTime() - 4 * 86400000) },
+    { title: 'QA 公告二：锁场说明', status: 'published', publishedAt: new Date(now.getTime() - 3 * 86400000) },
+    { title: 'QA 公告三：入口视角指引', status: 'published', publishedAt: new Date(now.getTime() - 2 * 86400000) },
+    { title: 'QA 公告四：最新活动通知', status: 'published', publishedAt: new Date(now.getTime() - 86400000) },
+    { title: 'QA 公告五：已下架公告', status: 'offline', publishedAt: new Date(now.getTime() - 5 * 86400000) },
+    { title: 'QA 公告六：草稿公告', status: 'draft' }
+  ].map((a, i) => Object.assign({
+    _id: 'qa_announcement_' + (i + 1),
+    content: a.title + ' 的正文内容，用于 QA 公告模块验证。',
+    pinned: false,
+    createdBy: adminOpenid,
+    createdAt: a.publishedAt || now,
+    updatedAt: a.publishedAt || now,
+    qaTag: TAG
+  }, a)));
+
+  await addMany('venues', [
+    {
+      _id: MAIN_VENUE,
+      name: 'QA深圳湾体育公园篮球场',
+      operatorOpenid,
+      operatorContact: 'QA老张',
+      contactPhone: '13800138001',
+      contactWechat: 'qa_venue_op',
+      photoIds: [photo],
+      source: 'operator_created',
+      submittedBy: '',
+      region,
+      isPaid: true,
+      claimStatus: 'claimed',
+      claimedBy: operatorOpenid,
+      claimedAt: now,
+      location: {
+        address: '广东省深圳市南山区科苑南路2666号',
+        name: '深圳湾体育中心',
+        latitude: 22.5215,
+        longitude: 113.9495
+      },
+      openRules,
+      closedDates: [],
+      description: 'QA 主场馆，用于预约闭环验证',
+      notices: '入场请穿运动鞋',
+      priceHint: '120元/小时',
+      bookingNote: '提前预约，到场签到',
+      parkingNote: '南门地下停车场',
+      courtLabelStyle: 'number',
+      entranceNote: '从南门进入，面向球场从左到右依次为 1、2、3 号场',
+      layoutPhotoId: layoutPhoto,
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    },
+    {
+      _id: DUP_VENUE,
+      name: 'QA深圳湾体育公园篮球场',
+      photoIds: [submitterPhoto],
+      source: 'user_submitted',
+      submittedBy: 'qa_openid_1',
+      region,
+      isPaid: true,
+      claimStatus: 'unclaimed',
+      location: {
+        address: '广东省深圳市南山区科苑南路2668号',
+        name: '深圳湾体育中心南侧',
+        latitude: 22.52195,
+        longitude: 113.9495
+      },
+      note: 'QA 待审核重复场馆，距主场馆约 50 米',
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    },
+    {
+      _id: CLAIMABLE_VENUE,
+      name: 'QA南山科技园篮球馆',
+      photoIds: [submitterPhoto],
+      source: 'user_submitted',
+      submittedBy: 'qa_openid_2',
+      region,
+      isPaid: true,
+      claimStatus: 'unclaimed',
+      location: {
+        address: '广东省深圳市南山区科苑路15号',
+        name: '科技园篮球馆',
+        latitude: 22.5325,
+        longitude: 113.9515
+      },
+      openRules,
+      closedDates: [],
+      description: 'QA 可认领的收费场馆',
+      notices: '请自备饮水',
+      courtLabelStyle: 'letter',
+      entranceNote: '从东门进入，面向球场依次为 A 场',
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    },
+    {
+      _id: FREE_VENUE,
+      name: 'QA南山社区免费篮球场',
+      photoIds: [submitterPhoto],
+      source: 'user_submitted',
+      submittedBy: 'qa_openid_3',
+      region,
+      isPaid: false,
+      claimStatus: 'unclaimed',
+      location: {
+        address: '广东省深圳市南山区沙河西路2000号',
+        name: '社区篮球场',
+        latitude: 22.5405,
+        longitude: 113.9555
+      },
+      openRules,
+      closedDates: [],
+      description: 'QA 免费不可认领场馆',
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    },
+    {
+      _id: PENDING_UPDATE_VENUE,
+      name: 'QA南山文体中心篮球馆',
+      operatorOpenid,
+      operatorContact: 'QA老张',
+      contactPhone: '13800138001',
+      contactWechat: 'qa_venue_op',
+      photoIds: [photo],
+      source: 'operator_created',
+      submittedBy: '',
+      region,
+      isPaid: true,
+      claimStatus: 'claimed',
+      claimedBy: operatorOpenid,
+      claimedAt: now,
+      location: {
+        address: '广东省深圳市南山区南山大道3008号',
+        name: '南山文体中心',
+        latitude: 22.5515,
+        longitude: 113.9605
+      },
+      openRules,
+      closedDates: [],
+      description: 'QA 待审核资料变更场馆',
+      notices: '旧注意事项',
+      priceHint: '100元/小时',
+      bookingNote: '线上申请',
+      parkingNote: '地面停车场',
+      courtLabelStyle: 'number',
+      entranceNote: '从北门进入，面向球场依次为 1 号场',
+      pendingUpdate: { notices: '待审核的新注意事项' },
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      qaTag: TAG
+    }
+  ]);
+
+  await addMany('courts', [
+    {
+      _id: COURT_1, venueId: MAIN_VENUE, code: '1', name: '1号场', physicalLabel: '3号场',
+      entranceOrder: 1, courtType: 'full', status: 'active',
+      createdAt: now, updatedAt: now, qaTag: TAG
+    },
+    {
+      _id: COURT_2, venueId: MAIN_VENUE, code: '2', name: '2号场',
+      entranceOrder: 2, courtType: 'full', status: 'active',
+      createdAt: now, updatedAt: now, qaTag: TAG
+    },
+    {
+      _id: COURT_3, venueId: MAIN_VENUE, code: '3', name: '3号场',
+      entranceOrder: 3, courtType: 'half', status: 'disabled',
+      createdAt: now, updatedAt: now, qaTag: TAG
+    },
+    {
+      _id: CLAIMABLE_COURT, venueId: CLAIMABLE_VENUE, code: 'A', name: 'A场',
+      entranceOrder: 1, courtType: 'full', status: 'active',
+      createdAt: now, updatedAt: now, qaTag: TAG
+    }
+  ]);
+
+  const slotDocs = [];
+  for (const date of [today, tomorrow]) {
+    for (const courtId of [COURT_1, COURT_2]) {
+      for (let hour = 8; hour < 22; hour++) {
+        const doc = {
+          _id: slotId(courtId, date, hour),
+          venueId: MAIN_VENUE,
+          courtId,
+          date,
+          hour,
+          start: pad2(hour) + ':00',
+          end: pad2(hour + 1) + ':00',
+          status: 'open',
+          updatedAt: now,
+          qaTag: TAG
+        };
+        if (hour === 9) {
+          doc.status = 'reserved';
+          doc.reservationId = courtId === COURT_1 ? RES_CONFIRMED_1 : RES_CONFIRMED_2;
+        } else if (hour === 10) {
+          doc.status = 'blocked';
+          doc.blockReason = 'QA 锁场维护';
+          doc.blockedBy = operatorOpenid;
+        }
+        slotDocs.push(doc);
+      }
+    }
+  }
+  await addMany('venue_slots', slotDocs);
+
+  await addMany('venue_reservations', [
+    {
+      _id: RES_CONFIRMED_1,
+      venueId: MAIN_VENUE, courtId: COURT_1, date: today,
+      start: '09:00', end: '10:00', slotIds: [slotId(COURT_1, today, 9)],
+      status: 'confirmed', creatorOpenid: 'qa_openid_1',
+      organizerName: 'QA已确认组织者', contactPhone: '13900139001',
+      note: 'QA 已确认预约', confirmedAt: now, createdAt: now,
+      payStatus: 'none', amount: 0, qaTag: TAG
+    },
+    {
+      _id: RES_CONFIRMED_2,
+      venueId: MAIN_VENUE, courtId: COURT_2, date: today,
+      start: '09:00', end: '10:00', slotIds: [slotId(COURT_2, today, 9)],
+      status: 'confirmed', creatorOpenid: 'qa_openid_2',
+      organizerName: 'QA二号场组织者', contactPhone: '13900139002',
+      note: 'QA 已确认预约', confirmedAt: now, createdAt: now,
+      payStatus: 'none', amount: 0, qaTag: TAG
+    },
+    {
+      _id: 'qa_reservation_applied_today',
+      venueId: MAIN_VENUE, courtId: COURT_1, date: today,
+      start: '12:00', end: '13:00', slotIds: [slotId(COURT_1, today, 12)],
+      status: 'applied', creatorOpenid: 'qa_openid_3',
+      organizerName: 'QA待确认申请人', contactPhone: '13900139003',
+      note: 'QA 待确认申请', createdAt: now,
+      payStatus: 'none', amount: 0, qaTag: TAG
+    },
+    {
+      _id: 'qa_reservation_applied_tomorrow',
+      venueId: MAIN_VENUE, courtId: COURT_1, date: tomorrow,
+      start: '11:00', end: '12:00', slotIds: [slotId(COURT_1, tomorrow, 11)],
+      status: 'applied', creatorOpenid: 'qa_openid_3',
+      organizerName: 'QA明日待确认申请人', contactPhone: '13900139003',
+      note: 'QA 待确认角标验证', createdAt: now,
+      payStatus: 'none', amount: 0, qaTag: TAG
+    },
+    {
+      _id: 'qa_reservation_cancelled',
+      venueId: MAIN_VENUE, courtId: COURT_1, date: today,
+      start: '14:00', end: '15:00', slotIds: [slotId(COURT_1, today, 14)],
+      status: 'cancelled', creatorOpenid: 'qa_openid_4',
+      organizerName: 'QA已取消申请人', contactPhone: '13900139004',
+      note: 'QA 取消测试', cancelledAt: now, cancelReason: 'QA 主动取消',
+      createdAt: now, payStatus: 'none', amount: 0, qaTag: TAG
+    },
+    {
+      _id: 'qa_reservation_expired',
+      venueId: MAIN_VENUE, courtId: COURT_1, date: yesterday,
+      start: '12:00', end: '13:00', slotIds: [slotId(COURT_1, yesterday, 12)],
+      status: 'applied', creatorOpenid: 'qa_openid_3',
+      organizerName: 'QA过期申请人', contactPhone: '13900139003',
+      note: 'QA 过期推导测试', createdAt: new Date(now.getTime() - 86400000),
+      payStatus: 'none', amount: 0, qaTag: TAG
+    }
+  ]);
+
+  await addMany('admin_logs', [
+    {
+      _id: 'qa_log_approve_operator',
+      actorOpenid: adminOpenid, action: 'approveVenueOperator',
+      targetType: 'role', targetId: 'qa_role_venue_operator',
+      detail: 'QA 审批场地运营者通过', createdAt: now, qaTag: TAG
+    },
+    {
+      _id: 'qa_log_review_venue',
+      actorOpenid: adminOpenid, action: 'reviewVenue',
+      targetType: 'venue', targetId: MAIN_VENUE,
+      detail: 'QA 审核通过场馆：QA深圳湾体育公园篮球场', createdAt: now, qaTag: TAG
+    },
+    {
+      _id: 'qa_log_block_slot',
+      actorOpenid: operatorOpenid, action: 'blockVenueSlot',
+      targetType: 'slot', targetId: slotId(COURT_1, today, 10),
+      detail: 'QA 锁场维护', createdAt: now, qaTag: TAG
+    }
+  ]);
+
+  const sessionId = await add('sessions', {
+    _id: 'qa_session_with_venue',
+    creatorOpenid: 'qa_openid_1',
+    assignMode: 'self',
+    teamSize: 4,
+    teams: {},
+    captains: {},
+    signed: playerIds,
+    matchIds: [],
+    format: 'round_robin',
+    time: tomorrow + ' 19:00',
+    location: 'QA深圳湾体育公园篮球场',
+    venueId: MAIN_VENUE,
+    createdAt: now,
+    qaTag: TAG
+  });
+
+  return {
+    ok: true,
+    action: 'seedVenueFlow',
+    tag: TAG,
+    simulatorOpenid: simulatorOpenid || '',
+    dates: { yesterday, today, tomorrow },
+    ids: {
+      mainVenueId: MAIN_VENUE, claimableVenueId: CLAIMABLE_VENUE,
+      court1: COURT_1, court2: COURT_2, sessionId, playerIds
+    },
+    counts: {
+      roles: 3 + (simulatorOpenid ? 1 : 0), announcements: 6, venues: 5, courts: 4,
+      venue_slots: slotDocs.length, venue_reservations: 6,
+      admin_logs: 3, players: playerIds.length, sessions: 1
+    }
+  };
+}
+
+async function cleanupSince(event) {
+  await ensureCollections();
+  const since = new Date((event && event.since) || Date.now() - 3600000);
+  const actorOpenid = (event && event.actorOpenid) || '';
+  const cols = ['venues', 'courts', 'venue_reservations', 'sessions', 'admin_logs'];
+  const removed = {};
+  for (const col of cols) {
+    const rows = (await db.collection(col).limit(1000).get()).data;
+    const targets = rows.filter(d => {
+      if (d.qaTag) return false;
+      const t = d.createdAt && new Date(d.createdAt.$date || d.createdAt);
+      if (!t || t < since) return false;
+      if (col === 'sessions' || col === 'admin_logs') return d.creatorOpenid === actorOpenid || d.actorOpenid === actorOpenid;
+      return true;
+    });
+    removed[col] = 0;
+    for (const d of targets) {
+      const r = await db.collection(col).doc(d._id).remove();
+      removed[col] += (r.stats && r.stats.removed) || 0;
+    }
+  }
+  return { ok: true, action: 'cleanupSince', since: since.toISOString(), removed };
 }
 
 async function seedLight(event) {
@@ -458,7 +939,9 @@ exports.main = async (event) => {
     if (action === 'seed') return await seed();
     if (action === 'seedLight') return await seedLight(event);
     if (action === 'seedRanking') return await seedRanking();
+    if (action === 'seedVenueFlow') return await seedVenueFlow(event);
     if (action === 'cleanup') return await cleanup();
+    if (action === 'cleanupSince') return await cleanupSince(event);
     if (action === 'listRecent') {
       const since = new Date('2026-12-23T10:00:00Z');
       const data = (await db.collection('sessions').where({ createdAt: _.gte(since) }).limit(50).get()).data;
@@ -471,8 +954,9 @@ exports.main = async (event) => {
       return { ok: true, removed: (r.stats && r.stats.removed) || 0, id };
     }
     if (action === 'counts') {
+      await ensureCollections();
       const res = {};
-      for (const c of ['players', 'sessions', 'matches', 'ratings', 'tags']) {
+      for (const c of ALL_COLLECTIONS) {
         res[c] = (await db.collection(c).limit(1000).get()).data.length;
       }
       return { ok: true, counts: res };

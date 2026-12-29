@@ -1,0 +1,29 @@
+<view class="page">
+  <court-lines/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-card form" wx:if="{{ready && !error}}">
+    <view class="u-marker-title">{{announcementId ? '编辑公告' : '新建公告'}}</view>
+    <view class="label">标题（不超过 40 字）</view>
+    <input wx:if="{{ready}}" class="u-input" type="text" maxlength="40" value="{{title}}"
+           placeholder="填写公告标题" placeholder-class="u-placeholder"
+           bindinput="onTitleInput" aria-label="公告标题"/>
+    <view class="label">正文（不超过 1000 字，支持换行）</view>
+    <textarea wx:if="{{ready}}" class="textarea" maxlength="1000" value="{{content}}"
+              placeholder="填写公告正文" placeholder-class="u-placeholder"
+              bindinput="onContentInput" aria-label="公告正文"></textarea>
+    <view class="setting">
+      <view class="setting-label">置顶展示</view>
+      <switch checked="{{pinned}}" bindchange="onPinned" color="#ff7a29" aria-label="置顶展示"/>
+    </view>
+    <view class="setting">
+      <view class="setting-label">状态</view>
+      <picker mode="selector" range="{{statusLabels}}" value="{{statusIndex}}" bindchange="onStatus">
+        <view class="picker u-num">{{statusLabels[statusIndex]}} ▾</view>
+      </picker>
+    </view>
+    <button class="u-btn u-btn-primary submit" disabled="{{submitting}}" bindtap="onSubmit">保存公告</button>
+  </view>
+</view>

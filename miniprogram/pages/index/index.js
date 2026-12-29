@@ -7,14 +7,17 @@ Page({
     profile: { nickName: '', avatarUrl: '' },
     profileStats: {},
     isOperator: false,
+    capabilities: { isOperator: false, isVenueOperator: false, venueIds: [] },
     drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
     timeDate: '', timeClock: '19:00', location: '',
+    venueMode: 'manual', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0,
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
-    sessions: []
+    sessions: [],
+    banners: [], bannerIndex: 0, bannerTitle: '', bannerAnim: {}
   },
 
   onLoad() {
@@ -29,6 +32,9 @@ Page({
     if (tb) tb.setData({ selected: 0 });
     if (this.data.openid) this.loadDashboard();
   },
+
+  onHide() { this.stopBanner(); },
+  onUnload() { this.stopBanner(); },
 
   onPullDownRefresh() {
     if (!this.data.openid) { wx.stopPullDownRefresh(); return; }
@@ -67,13 +73,15 @@ Page({
       this._healed = false;
       this.setData({
         stats: r.stats,
-        isOperator: !!r.isOperator,
+        capabilities: r.capabilities || this.data.capabilities,
+        isOperator: !!(r.capabilities && r.capabilities.isOperator),
         years: r.years && r.years.length ? r.years : this.data.years,
         sessions: (r.sessions || []).slice(0, 3).map(s => Object.assign({}, s, {
           timeText: meta.formatTimeShort(s.time),
           locationText: meta.normalizeLocation(s.location)
         }))
       });
+      this.loadBanner();
       if (r.player) this.applyProfile(r.player);
       if (r.profileStats) this.setData({ profileStats: r.profileStats });
     }).catch(e => {
@@ -94,6 +102,51 @@ Page({
     });
   },
 
+  loadBanner() {
+    return api.call('getAnnouncementBanner').then(r => {
+      const banners = r.banners || [];
+      this.setData({ banners, bannerIndex: 0, bannerTitle: banners.length ? banners[0].title : '' },
+        () => this.scheduleBanner());
+    }).catch(() => {
+      this.stopBanner();
+      this.setData({ banners: [], bannerIndex: 0, bannerTitle: '' });
+    });
+  },
+
+  scheduleBanner() {
+    this.stopBanner();
+    if (this.data.banners.length < 2) return;
+    this._bannerTimer = setInterval(() => this.flipBanner(), 3200);
+  },
+
+  stopBanner() {
+    if (this._bannerTimer) { clearInterval(this._bannerTimer); this._bannerTimer = null; }
+  },
+
+  flipBanner() {
+    const next = (this.data.bannerIndex + 1) % this.data.banners.length;
+    const out = wx.createAnimation({ duration: 180, timingFunction: 'ease-in' });
+    out.translateY(-24).opacity(0).step();
+    this.setData({ bannerAnim: out.export() }, () => {
+      const enter = wx.createAnimation({ duration: 0 });
+      enter.translateY(24).opacity(0).step();
+      this.setData({ bannerIndex: next, bannerTitle: this.data.banners[next].title, bannerAnim: enter.export() }, () => {
+        const show = wx.createAnimation({ duration: 220, timingFunction: 'ease-out' });
+        show.translateY(0).opacity(1).step();
+        this.setData({ bannerAnim: show.export() });
+      });
+    });
+  },
+
+  onBannerTap() {
+    const cur = this.data.banners[this.data.bannerIndex];
+    if (cur) wx.navigateTo({ url: '/pages/announcement-detail/announcement-detail?id=' + cur._id });
+  },
+
+  onBannerAll() {
+    wx.navigateTo({ url: '/pages/announcement-list/announcement-list' });
+  },
+
   onOpenDrawer() { this.setData({ drawerOpen: true }); },
   onCloseDrawer() { this.setData({ drawerOpen: false }); },
   onDrawerSaved() { this.loadDashboard(); },
@@ -109,29 +162,69 @@ Page({
     this.setData({ drawerOpen: false });
     wx.navigateTo({ url: '/pages/feedback-list/feedback-list' });
   },
+  onAdminHome() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/admin/home/home' });
+  },
+  onVenueApply() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/venue-apply/venue-apply' });
+  },
+  onMyVenues() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/operator/venue-manage' });
+  },
 
-  onOpenCreate() { this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '' }); },
+  loadActiveVenues() {
+    return api.call('listVenues').then(r => {
+      const venues = (r.venues || []).filter(v => v && v.status === 'active');
+      this.setData({ venues, venueNames: venues.map(v => v.name || ''), venueIndex: 0 });
+    }).catch(() => {
+      this.setData({ venues: [], venueNames: [], venueIndex: 0 });
+    });
+  },
+
+  onOpenCreate() {
+    this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '',
+      venueMode: 'manual', venueId: '', venueName: '', venueIndex: 0 });
+    return this.loadActiveVenues();
+  },
   onCloseCreate() { this.setData({ createOpen: false }); },
   onMode(e) { this.setData({ assignMode: e.currentTarget.dataset.mode }); },
   onSize(e) { this.setData({ teamSize: Number(e.currentTarget.dataset.size) }); },
   onTimeDate(e) { this.setData({ timeDate: e.detail.value }); },
   onTimeClock(e) { this.setData({ timeClock: e.detail.value }); },
   onLocation(e) { this.setData({ location: e.detail.value }); },
+  onVenueMode(e) {
+    const mode = e.currentTarget.dataset.mode === 'venue' ? 'venue' : 'manual';
+    this.setData({ venueMode: mode, location: '', venueId: '', venueName: '', venueIndex: 0 });
+  },
+  onVenuePick(e) {
+    const idx = Number(e.detail.value) || 0;
+    const venue = this.data.venues[idx];
+    if (venue) this.setData({ venueIndex: idx, venueId: venue._id, venueName: venue.name || '' });
+  },
 
   onCreate() {
     if (this.data.createOpen) this.setData({ createOpen: false });
     wx.showLoading({ title: '创建中' });
-    api.call('createSession', {
+    const payload = {
       assignMode: this.data.assignMode,
       teamSize: this.data.teamSize,
-      time: meta.composeTime(this.data.timeDate, this.data.timeClock),
-      location: this.data.location
-    })
+      time: meta.composeTime(this.data.timeDate, this.data.timeClock)
+    };
+    if (this.data.venueMode === 'venue' && this.data.venueId) payload.venueId = this.data.venueId;
+    else payload.location = this.data.location;
+    return api.call('createSession', payload)
       .then(r => {
         wx.hideLoading();
         wx.navigateTo({ url: '/pages/session/session?id=' + r.session._id });
       })
-      .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+      .catch(e => {
+        wx.hideLoading();
+        this.setData({ createOpen: true });
+        wx.showToast({ title: e.message, icon: 'none' });
+      });
   },
 
   onPeriod(e) {

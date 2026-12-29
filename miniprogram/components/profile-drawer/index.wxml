@@ -57,6 +57,14 @@
     </view>
 
     <view class="drawer-footer">
+      <view class="feedback-entry" bindtap="onMyReservations" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="我的预约">我的预约</view>
+      <view wx:if="{{isVenueOperator}}" class="feedback-entry admin-entry" bindtap="onMyVenues" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="我的场馆">我的场馆</view>
+      <view wx:if="{{!isVenueOperator && !isOperator}}" class="feedback-entry admin-entry" bindtap="onVenueApply" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="申请成为场地运营者">申请成为场地运营者</view>
+      <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onAdminHome" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="管理后台">管理后台</view>
       <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onViewFeedback" hover-class="u-tap-hover" hover-stay-time="60"
             aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
       <view class="feedback-entry" bindtap="onFeedback" hover-class="u-tap-hover" hover-stay-time="60"
