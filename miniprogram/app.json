@@ -16,7 +16,8 @@
     "pages/venue-list/venue-list",
     "pages/venue-detail/venue-detail",
     "pages/venue-explore/venue-explore",
-    "pages/operator/venue-manage/venue-manage"
+    "pages/operator/venue-manage/venue-manage",
+    "pages/venue-submit/venue-submit"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",

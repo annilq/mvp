@@ -1038,6 +1038,15 @@ async function handle(action, data, openid) {
   if (action === 'deleteCourt') return courtDomain.deleteCourt(courtCollections, data, openid, new Date());
   if (action === 'setCourtStatus') return courtDomain.setCourtStatus(courtCollections, data, openid, new Date());
 
+  if (action === 'checkVenueDuplicate') {
+    await requirePlayer(openid);
+    return venueDomain.checkVenueDuplicate(venueCollections, data);
+  }
+  if (action === 'submitVenue') {
+    await requirePlayer(openid);
+    return venueDomain.submitVenue(venueCollections, data, openid, new Date());
+  }
+
   fail('UNKNOWN_ACTION');
 }
 
@@ -1049,6 +1058,9 @@ exports.main = async (event) => {
     const result = await handle(event.action, event.data || {}, OPENID);
     return Object.assign({ ok: true }, result);
   } catch (e) {
-    return { ok: false, error: e.message || String(e) };
+    const out = { ok: false, error: e.message || String(e) };
+    if (e.duplicates) out.duplicates = e.duplicates;
+    if (e.truncated) out.truncated = true;
+    return out;
   }
 };

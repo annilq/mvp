@@ -2,6 +2,7 @@ function errorCode(raw) {
   const msg = String(raw || 'REQUEST_FAILED');
   if (/PLAYER_NOT_FOUND/i.test(msg)) return 'PLAYER_NOT_FOUND';
   if (/does not exist|NO_MATCH/i.test(msg)) return 'NOT_FOUND';
+  if (/DUPLICATE_VENUE/i.test(msg)) return 'DUPLICATE_VENUE';
   return 'REQUEST_FAILED';
 }
 
@@ -12,6 +13,8 @@ function call(action, data) {
       if (!r.ok) {
         const err = new Error(friendlyError(r.error));
         err.code = errorCode(r.error);
+        if (r.duplicates) err.duplicates = r.duplicates;
+        if (r.truncated) err.truncated = r.truncated;
         throw err;
       }
       return r;
@@ -107,7 +110,8 @@ function friendlyError(raw) {
     [/BAD_COURT_TYPE/i, '请选择全场或半场'],
     [/BAD_COURT_STATUS/i, '场地状态不正确'],
     [/BAD_ENTRANCE_ORDER|BAD_ORDERS/i, '入口视角顺序不正确，请重新调整'],
-    [/BAD_COURT_DETAIL/i, '场地资料超出长度限制']
+    [/BAD_COURT_DETAIL/i, '场地资料超出长度限制'],
+    [/BAD_IS_PAID/i, '请选择是否收费']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';
@@ -185,4 +189,4 @@ function submitFeedback(input) {
     });
 }
 
-module.exports = { call, label, resolveAvatar, resolveAvatars, errorCode, submitFeedback };
+module.exports = { call, label, resolveAvatar, resolveAvatars, errorCode, friendlyError, submitFeedback };

@@ -194,4 +194,67 @@
       </view>
     </view>
   </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">球员提交场馆审核</view>
+    <view wx:if="{{venueError}}" class="u-err">
+      <text>{{venueError}}</text>
+      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载球员提交场馆">重试</view>
+    </view>
+    <view wx:if="{{!venueLoading && !venueError && !submittedVenues.length}}" class="u-empty">暂无球员提交的待审核场馆</view>
+    <view wx:for="{{submittedVenues}}" wx:key="_id" class="venue submitted">
+      <view class="row">
+        <view class="name">{{item.name}}</view>
+        <view class="badge pending">待审核</view>
+      </view>
+      <view class="meta">球员提交 · {{item.submittedOpenidText}} · {{item.createdText}}</view>
+      <view wx:if="{{item.note}}" class="meta">意向说明：{{item.note}}</view>
+      <view class="inline-form">
+        <view class="u-field">
+          <input class="u-input" maxlength="40" value="{{item.draft.name}}"
+                 data-id="{{item._id}}" data-field="name" bindinput="onSubmittedFieldInput"
+                 placeholder="场馆名称" placeholder-class="u-placeholder" aria-label="场馆名称" />
+        </view>
+        <view class="u-field">
+          <input class="u-input" maxlength="120" value="{{item.draft.address}}"
+                 data-id="{{item._id}}" data-field="address" bindinput="onSubmittedFieldInput"
+                 placeholder="位置地址" placeholder-class="u-placeholder" aria-label="位置地址" />
+        </view>
+        <view class="field-row">
+          <view class="u-field cell">
+            <input class="u-input" maxlength="40" value="{{item.draft.province}}"
+                   data-id="{{item._id}}" data-field="province" bindinput="onSubmittedFieldInput"
+                   placeholder="省" placeholder-class="u-placeholder" aria-label="省" />
+          </view>
+          <view class="u-field cell">
+            <input class="u-input" maxlength="40" value="{{item.draft.city}}"
+                   data-id="{{item._id}}" data-field="city" bindinput="onSubmittedFieldInput"
+                   placeholder="市" placeholder-class="u-placeholder" aria-label="市" />
+          </view>
+          <view class="u-field cell">
+            <input class="u-input" maxlength="40" value="{{item.draft.district}}"
+                   data-id="{{item._id}}" data-field="district" bindinput="onSubmittedFieldInput"
+                   placeholder="区" placeholder-class="u-placeholder" aria-label="区" />
+          </view>
+        </view>
+        <view class="paid-row">
+          <text>是否收费</text>
+          <switch checked="{{item.draft.isPaid}}" color="#e66c1f"
+                  data-id="{{item._id}}" bindchange="onSubmittedPaidChange" aria-label="是否收费" />
+        </view>
+        <view class="photo-row">
+          <image wx:if="{{item.draft.photoUrl}}" class="photo-preview" src="{{item.draft.photoUrl}}" mode="aspectFill"/>
+          <view wx:else class="photo-preview photo-empty"></view>
+          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onChangeSubmittedPhoto"
+                  aria-role="button" aria-label="更换场馆照片">更换照片</button>
+        </view>
+      </view>
+      <view class="actions">
+        <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveSubmitted"
+                aria-role="button" aria-label="修改并通过场馆 {{item.name}}">修改并通过</button>
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
+                bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝并填原因</button>
+      </view>
+    </view>
+  </view>
 </view>

@@ -1,0 +1,84 @@
+<view class="page">
+  <court-lines/>
+  <view class="u-card section">
+    <view class="u-marker-title">提交新场馆</view>
+    <view class="u-hint">填写场馆名称、1 张照片、位置、省市区与是否收费。提交后由运营人员审核，审核通过后出现在球场列表。</view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-field">
+      <view class="u-hint label">场馆名称</view>
+      <input class="u-input" maxlength="40" value="{{name}}" data-field="name" bindinput="onFieldInput"
+             placeholder="例如 天河体育中心篮球场" placeholder-class="u-placeholder" aria-label="场馆名称" />
+    </view>
+
+    <view class="u-field">
+      <view class="u-hint label">场馆照片（1 张）</view>
+      <view class="photo-row">
+        <image wx:if="{{photoUrl}}" class="photo-preview" src="{{photoUrl}}" mode="aspectFill"/>
+        <view wx:else class="photo-preview photo-empty"></view>
+        <button class="u-btn u-btn-ghost btn" bindtap="onChoosePhoto"
+                aria-role="button" aria-label="上传场馆照片">{{photoId ? '更换照片' : '上传照片'}}</button>
+      </view>
+    </view>
+
+    <view class="u-field">
+      <view class="u-hint label">位置</view>
+      <button class="u-btn u-btn-ghost btn" bindtap="onChooseLocation"
+              aria-role="button" aria-label="选择场馆位置">选择位置</button>
+      <input class="u-input" maxlength="120" value="{{locationAddress}}" data-field="locationAddress"
+             bindinput="onFieldInput" placeholder="或手工填写地址" placeholder-class="u-placeholder"
+             aria-label="位置地址" />
+      <view wx:if="{{locationName}}" class="u-hint">位置点：{{locationName}}</view>
+    </view>
+
+    <view class="field-row">
+      <view class="u-field cell">
+        <view class="u-hint label">省</view>
+        <input class="u-input" maxlength="40" value="{{province}}" data-field="province" bindinput="onFieldInput"
+               placeholder="广东省" placeholder-class="u-placeholder" aria-label="省" />
+      </view>
+      <view class="u-field cell">
+        <view class="u-hint label">市</view>
+        <input class="u-input" maxlength="40" value="{{city}}" data-field="city" bindinput="onFieldInput"
+               placeholder="广州市" placeholder-class="u-placeholder" aria-label="市" />
+      </view>
+      <view class="u-field cell">
+        <view class="u-hint label">区</view>
+        <input class="u-input" maxlength="40" value="{{district}}" data-field="district" bindinput="onFieldInput"
+               placeholder="天河区" placeholder-class="u-placeholder" aria-label="区" />
+      </view>
+    </view>
+
+    <view class="paid-row">
+      <text>是否收费</text>
+      <switch checked="{{isPaid}}" color="#e66c1f" bindchange="onPaidChange" aria-label="是否收费" />
+    </view>
+
+    <view class="u-field">
+      <view class="u-hint label">场馆意向说明（选填）</view>
+      <textarea class="u-input note-input" maxlength="500" value="{{note}}" data-field="note"
+                bindinput="onFieldInput" placeholder="补充开放时间、场地数量等线索"
+                placeholder-class="u-placeholder" aria-label="场馆意向说明" />
+    </view>
+  </view>
+
+  <view wx:if="{{duplicateWarning}}" class="u-card section warn">
+    <view class="u-marker-title">疑似重复场馆</view>
+    <view class="u-hint">{{duplicateWarning}}</view>
+    <view wx:for="{{duplicates}}" wx:key="_id" class="dup">
+      <view class="dup-name">{{item.name}}</view>
+      <view class="dup-dist u-num">{{item.distanceText}}</view>
+    </view>
+    <view wx:if="{{truncated}}" class="u-hint">场馆数据较多，超出一次读取上限，提交后将由运营人员人工核对。</view>
+  </view>
+
+  <view wx:if="{{error}}" class="u-err err">{{error}}</view>
+
+  <view class="actions">
+    <button class="u-btn u-btn-ghost btn" disabled="{{submitting}}" bindtap="onPrecheck"
+            aria-role="button" aria-label="预检重复场馆">预检重复</button>
+    <button class="u-btn u-btn-primary btn" disabled="{{submitting}}" bindtap="onSubmit"
+            aria-role="button" aria-label="提交场馆">提交场馆</button>
+  </view>
+</view>

@@ -1,0 +1,23 @@
+.section { padding: var(--s3); margin-top: var(--s2); }
+.section .u-marker-title { margin-bottom: var(--s2); }
+.u-field { margin-top: var(--s2); }
+.label { margin-bottom: 8rpx; }
+.u-input { min-height: var(--tap); padding: 0 16rpx; box-sizing: border-box; }
+.note-input { min-height: 160rpx; padding: 16rpx 20rpx; box-sizing: border-box; }
+.btn { min-height: var(--tap); margin: 0 !important; font-size: var(--fs-sm); }
+.photo-row { display: flex; align-items: center; gap: var(--s2); margin-top: 8rpx; }
+.photo-preview { flex: none; width: 200rpx; height: 200rpx; border-radius: var(--radius-ctl); background: var(--board); }
+.photo-empty { background: var(--paper-soft); }
+.field-row { display: flex; gap: 8rpx; }
+.cell { flex: 1; min-width: 0; }
+.paid-row { min-height: var(--tap); display: flex; align-items: center; justify-content: space-between;
+            margin-top: var(--s2); font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
+.warn { background: var(--red-soft); }
+.dup { display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+       min-height: var(--tap); border-top: 1rpx solid var(--paper-soft); }
+.dup-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dup-dist { flex: none; font-size: var(--fs-sm); font-weight: 700; color: var(--red-pen); }
+.err { margin: var(--s2) var(--s3); }
+.actions { display: flex; gap: var(--s2); padding: var(--s2) var(--s3) var(--s4); }
+.actions .btn { flex: 1; }

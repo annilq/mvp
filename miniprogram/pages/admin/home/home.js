@@ -44,7 +44,8 @@ Page({
     venues: [], venueLoading: false, venueError: '', venueTruncated: false,
     venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: '',
     transferVenues: [], activeOperators: [], transferOpen: false, transferVenueId: '',
-    transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: ''
+    transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: '',
+    submittedVenues: []
   },
 
   onShow() {
@@ -79,6 +80,7 @@ Page({
       const venues = all.filter(v => v.status === 'pending' || v.hasPendingUpdate);
       const transferVenues = all.filter(v => v.status === 'active' || v.status === 'disabled');
       this.setData({ venues, transferVenues, venueTruncated: !!r.truncated, venueLoading: false });
+      this.buildSubmittedVenues(all);
     }).catch(e => {
       this.setData({ venueLoading: false, venueError: e.message });
     });
@@ -288,6 +290,113 @@ Page({
         this.setData({ grantOpen: false, grantVenueIds: '' });
         wx.showToast({ title: '已追加场馆', icon: 'none' });
         return this.loadApplications();
+      })
+      .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
+  },
+
+  buildSubmittedVenues(all) {
+    const list = (all || []).filter(v => v.source === 'user_submitted' && v.status === 'pending')
+      .map(v => {
+        const loc = v.location || {};
+        const reg = v.region || {};
+        const photoIds = Array.isArray(v.photoIds) ? v.photoIds : [];
+        return Object.assign({}, v, {
+          submittedOpenidText: shortOpenid(v.submittedBy),
+          draft: {
+            name: v.name || '',
+            address: loc.address || '',
+            province: reg.province || '',
+            city: reg.city || '',
+            district: reg.district || '',
+            isPaid: !!v.isPaid,
+            photoId: photoIds[0] || '',
+            photoUrl: photoIds[0] || ''
+          }
+        });
+      });
+    this.setData({ submittedVenues: list });
+    const ids = list.map(v => v.draft.photoId).filter(Boolean);
+    return api.resolveAvatars(ids).then(map => {
+      const decorated = list.map(v => Object.assign({}, v, {
+        draft: Object.assign({}, v.draft, { photoUrl: map[v.draft.photoId] || v.draft.photoUrl })
+      }));
+      this.setData({ submittedVenues: decorated });
+    }).catch(() => {});
+  },
+
+  patchSubmittedDraft(venueId, patch) {
+    const venues = this.data.submittedVenues.map(v => v._id === venueId
+      ? Object.assign({}, v, { draft: Object.assign({}, v.draft, patch) }) : v);
+    this.setData({ submittedVenues: venues });
+  },
+
+  onSubmittedFieldInput(e) {
+    const { id, field } = e.currentTarget.dataset;
+    this.patchSubmittedDraft(id, { [field]: e.detail.value });
+  },
+
+  onSubmittedPaidChange(e) {
+    this.patchSubmittedDraft(e.currentTarget.dataset.id, { isPaid: !!e.detail.value });
+  },
+
+  onChangeSubmittedPhoto(e) {
+    const venueId = e.currentTarget.dataset.id;
+    wx.chooseMedia({
+      count: 1, mediaType: ['image'], sourceType: ['album', 'camera'],
+      success: res => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        const openid = (getApp().globalData || {}).openid || 'unknown';
+        const ext = (String(path).split('.').pop() || 'png').replace(/[^a-zA-Z0-9]/g, '') || 'png';
+        const cloudPath = 'avatars/venues/' + openid + '-' + Date.now() + '-0.' + ext;
+        wx.showLoading({ title: '上传中', mask: true });
+        wx.cloud.uploadFile({ cloudPath, filePath: path })
+          .then(uploaded => api.resolveAvatar(uploaded.fileID)
+            .then(url => {
+              wx.hideLoading();
+              this.patchSubmittedDraft(venueId, { photoId: uploaded.fileID, photoUrl: url });
+            })
+            .catch(err => {
+              wx.cloud.deleteFile({ fileList: [uploaded.fileID] }).catch(() => {});
+              throw err;
+            }))
+          .catch(() => {
+            wx.hideLoading();
+            wx.showToast({ title: '图片上传失败，请稍后重试', icon: 'none' });
+          });
+      },
+      fail: () => {}
+    });
+  },
+
+  onApproveSubmitted(e) {
+    const venueId = e.currentTarget.dataset.id;
+    const venue = this.data.submittedVenues.find(v => v._id === venueId);
+    if (!venue) return;
+    const draft = venue.draft;
+    if (!draft.name.trim() || !draft.address.trim() || !draft.province.trim()
+      || !draft.city.trim() || !draft.district.trim() || !draft.photoId) {
+      wx.showToast({ title: '请补全名称、照片、地址与省市区', icon: 'none' });
+      return;
+    }
+    const fields = {
+      name: draft.name.trim(),
+      location: Object.assign({}, venue.location || {}, { address: draft.address.trim() }),
+      region: {
+        province: draft.province.trim(),
+        city: draft.city.trim(),
+        district: draft.district.trim()
+      },
+      isPaid: !!draft.isPaid
+    };
+    const originalPhoto = (venue.photoIds && venue.photoIds[0]) || '';
+    if (draft.photoId !== originalPhoto) fields.photoIds = [draft.photoId];
+    wx.showLoading({ title: '审核中', mask: true });
+    api.call('reviewVenue', { venueId, action: 'approve', fields })
+      .then(() => {
+        wx.hideLoading();
+        wx.showToast({ title: '已通过', icon: 'none' });
+        return this.loadVenues();
       })
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   }
