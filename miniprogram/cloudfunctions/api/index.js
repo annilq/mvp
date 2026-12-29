@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const auth = require('./auth');
 const meta = require('./session-meta');
 
 const db = cloud.database();
@@ -10,14 +11,12 @@ const players = db.collection('players');
 const ratings = db.collection('ratings');
 const tags = db.collection('tags');
 const feedbacks = db.collection('feedbacks');
-
-// 项目运营人员 openid 白名单；身份由微信上下文给出，客户端不提供也不持有角色
-const OPERATOR_OPENIDS = ['oviRfxixLa2JBTtS1R9NveiM9I0A'];
+const roles = db.collection('roles');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -394,9 +393,11 @@ async function handle(action, data, openid) {
     const points = inRange.reduce((s, m) => s + m.parts[me._id].points, 0);
     const fouls = inRange.reduce((s, m) => s + m.parts[me._id].fouls, 0);
     const sess = (await sessions.where({ signed: me._id }).orderBy('createdAt', 'desc').limit(1000).get()).data;
+    const capabilities = await auth.resolveCapabilities(openid, roles);
     return {
       player: me,
-      isOperator: OPERATOR_OPENIDS.includes(openid),
+      isOperator: capabilities.isOperator,
+      capabilities,
       profileStats: await summarizePlayer(me._id),
       years,
       stats: {
@@ -913,7 +914,7 @@ async function handle(action, data, openid) {
   }
 
   if (action === 'listFeedbacks') {
-    if (!OPERATOR_OPENIDS.includes(openid)) fail('NOT_OPERATOR');
+    auth.requireOperator(openid);
     const res = await feedbacks.orderBy('createdAt', 'desc').limit(100).get();
     return { feedbacks: res.data, truncated: res.data.length >= 100 };
   }

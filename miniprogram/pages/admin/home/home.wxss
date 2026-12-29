@@ -1,0 +1,2 @@
+.intro { padding: var(--s3); }
+.intro .u-hint { margin-top: var(--s2); }

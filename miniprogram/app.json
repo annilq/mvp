@@ -6,7 +6,8 @@
     "pages/evaluations/evaluations",
     "pages/feedback/feedback",
     "pages/feedback-list/feedback-list",
-    "pages/session-list/session-list"
+    "pages/session-list/session-list",
+    "pages/admin/home"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",

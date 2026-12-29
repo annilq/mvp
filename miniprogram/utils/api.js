@@ -31,7 +31,7 @@ function friendlyError(raw) {
     [/TOO_MANY_ATTACHMENTS/i, '最多上传 3 张图片'],
     [/BAD_ATTACHMENT/i, '图片上传失败，请重新选择'],
     [/BAD_WECHAT_ID/i, '微信号不能超过 40 个字'],
-    [/NOT_OPERATOR/i, '只有运营人员可以查看意见反馈'],
+    [/NOT_OPERATOR/i, '只有运营人员可以执行此操作'],
     [/UPLOAD_FAILED|STORAGE_PERMISSION_DENIED|uploadFile/i, '图片上传失败，请稍后重试'],
     [/NOT_YOUR_TURN/i, '还没轮到你的队伍挑人'],
     [/TEAM_FULL/i, '这支队伍已满员'],

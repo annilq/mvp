@@ -20,6 +20,7 @@ Component({
     onViewAll() { this.triggerEvent('viewall'); },
     onFeedback() { this.triggerEvent('feedback'); },
     onViewFeedback() { this.triggerEvent('viewfeedback'); },
+    onAdminHome() { this.triggerEvent('adminhome'); },
     onChooseAvatar(e) {
       const path = e.detail.avatarUrl;
       if (!path) return;

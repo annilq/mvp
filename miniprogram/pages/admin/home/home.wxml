@@ -1,0 +1,6 @@
+<view class="page">
+  <view class="u-card intro">
+    <view class="u-marker-title">管理后台</view>
+    <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览将在此开放。</view>
+  </view>
+</view>

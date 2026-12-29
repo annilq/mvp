@@ -7,6 +7,7 @@ Page({
     profile: { nickName: '', avatarUrl: '' },
     profileStats: {},
     isOperator: false,
+    capabilities: { isOperator: false, isVenueOperator: false, venueIds: [] },
     drawerOpen: false, createOpen: false,
     assignMode: 'captain', teamSize: 4,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
@@ -67,7 +68,8 @@ Page({
       this._healed = false;
       this.setData({
         stats: r.stats,
-        isOperator: !!r.isOperator,
+        capabilities: r.capabilities || this.data.capabilities,
+        isOperator: !!(r.capabilities && r.capabilities.isOperator),
         years: r.years && r.years.length ? r.years : this.data.years,
         sessions: (r.sessions || []).slice(0, 3).map(s => Object.assign({}, s, {
           timeText: meta.formatTimeShort(s.time),
@@ -108,6 +110,10 @@ Page({
   onViewFeedback() {
     this.setData({ drawerOpen: false });
     wx.navigateTo({ url: '/pages/feedback-list/feedback-list' });
+  },
+  onAdminHome() {
+    this.setData({ drawerOpen: false });
+    wx.navigateTo({ url: '/pages/admin/home' });
   },
 
   onOpenCreate() { this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '' }); },
