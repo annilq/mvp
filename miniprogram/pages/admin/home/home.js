@@ -2,6 +2,9 @@ const api = require('../../../utils/api');
 
 const STATUS_TEXT = { draft: '草稿', published: '已发布', offline: '已下架' };
 const VENUE_STATUS_TEXT = { pending: '待审核', active: '已上线', disabled: '已停用' };
+const RESERVATION_STATUS_TEXT = {
+  applied: '待确认', confirmed: '已确认', rejected: '已拒绝', expired: '已过期', cancelled: '已取消'
+};
 const VENUE_FIELD_LABELS = {
   photoIds: '场馆照片', layoutPhotoId: '入口视角示意图', operatorContact: '运营者联系人',
   contactPhone: '联系电话', contactWechat: '联系微信', description: '场馆介绍',
@@ -46,30 +49,38 @@ Page({
     transferVenues: [], activeOperators: [], transferOpen: false, transferVenueId: '',
     transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: '',
     submittedVenues: [],
-    cancelLogs: [], cancelLogLoading: false, cancelLogError: '', cancelLogTruncated: false
+    reservations: [], reservationLoading: false, reservationError: '', reservationTruncated: false
   },
 
   onShow() {
     this.load();
     this.loadApplications();
     this.loadVenues();
-    this.loadCancelLogs();
+    this.loadReservations();
   },
 
   onPullDownRefresh() {
-    Promise.all([this.load(), this.loadApplications(), this.loadVenues(), this.loadCancelLogs()])
+    Promise.all([this.load(), this.loadApplications(), this.loadVenues(), this.loadReservations()])
       .then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
-  loadCancelLogs() {
-    this.setData({ cancelLogLoading: true, cancelLogError: '' });
-    return api.call('listAdminLogs', { action: 'cancelReservation' }).then(r => {
-      const logs = (r.logs || []).map(l => Object.assign({}, l, {
-        createdText: formatDate(l.createdAt),
-        actionText: l.action === 'cancelReservation' ? '取消预约' : l.action
+  loadReservations() {
+    this.setData({ reservationLoading: true, reservationError: '' });
+    return api.call('listReservations', { scope: 'all' }).then(r => {
+      const reservations = (r.reservations || []).map(item => Object.assign({}, item, {
+        statusText: RESERVATION_STATUS_TEXT[item.status] || item.status,
+        timeRange: item.start && item.end ? item.start + '-' + item.end : '',
+        createdText: formatDate(item.createdAt)
       }));
-      this.setData({ cancelLogs: logs, cancelLogTruncated: !!r.truncated, cancelLogLoading: false });
-    }).catch(e => this.setData({ cancelLogLoading: false, cancelLogError: e.message }));
+      this.setData({
+        reservations, reservationTruncated: !!r.truncated,
+        reservationLoading: false, reservationError: ''
+      });
+    }).catch(e => this.setData({ reservationLoading: false, reservationError: e.message }));
+  },
+
+  onOpenFeedback() {
+    wx.navigateTo({ url: '/pages/feedback-list/feedback-list' });
   },
 
   loadVenues() {

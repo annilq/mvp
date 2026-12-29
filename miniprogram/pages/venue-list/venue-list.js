@@ -68,6 +68,10 @@ Page({
               card.activeCourtCount = view.activeCourtCount(d.venue, d.courts);
               card.activeCourtCountText = card.activeCourtCount === null
                 ? '' : '已启用 ' + card.activeCourtCount + ' 个场地';
+              if (Array.isArray(d.slots) && d.slots.length) {
+                card.openSlotCount = d.slots.filter(s => s && s.status === 'open').length;
+                card.openSlotCountText = '当日可约 ' + card.openSlotCount + ' 个时段';
+              }
               return card;
             })
             .catch(() => card)

@@ -1,19 +1,11 @@
 const auth = require('./auth');
+const { fail, text } = require('./helpers');
 
 const TITLE_MAX = 40;
 const CONTENT_MAX = 1000;
 const BANNER_LIMIT = 3;
 const LIST_LIMIT = 50;
 const STATUSES = ['draft', 'published', 'offline'];
-
-function fail(msg) { throw new Error(msg); }
-
-function text(value, max) {
-  if (typeof value !== 'string') fail('BAD_ANNOUNCEMENT');
-  const s = value.trim();
-  if (!s || Array.from(s).length > max) fail('BAD_ANNOUNCEMENT');
-  return s;
-}
 
 function status(value) {
   if (STATUSES.indexOf(value) < 0) fail('BAD_ANNOUNCEMENT');
@@ -36,8 +28,8 @@ function buildCreate(input, now = new Date()) {
   const data = input || {};
   const st = data.status === undefined ? 'draft' : status(data.status);
   const doc = {
-    title: text(data.title, TITLE_MAX),
-    content: text(data.content, CONTENT_MAX),
+    title: text(data.title, TITLE_MAX, 'BAD_ANNOUNCEMENT'),
+    content: text(data.content, CONTENT_MAX, 'BAD_ANNOUNCEMENT'),
     pinned: data.pinned === undefined ? false : pinned(data.pinned),
     status: st,
     createdBy: data.createdBy || '',
@@ -52,8 +44,8 @@ function buildUpdate(input, current, now = new Date()) {
   const data = input || {};
   const has = k => Object.prototype.hasOwnProperty.call(data, k);
   const patch = {};
-  if (has('title')) patch.title = text(data.title, TITLE_MAX);
-  if (has('content')) patch.content = text(data.content, CONTENT_MAX);
+  if (has('title')) patch.title = text(data.title, TITLE_MAX, 'BAD_ANNOUNCEMENT');
+  if (has('content')) patch.content = text(data.content, CONTENT_MAX, 'BAD_ANNOUNCEMENT');
   if (has('pinned')) patch.pinned = pinned(data.pinned);
   if (has('status')) patch.status = status(data.status);
   if (!Object.keys(patch).length) fail('BAD_ANNOUNCEMENT');

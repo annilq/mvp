@@ -18,6 +18,20 @@
       <view class="u-note">提交申请不会立即占用时段，运营者联系确认后才会锁场。</view>
     </view>
 
+    <view class="u-sec">选择连续时段</view>
+    <view class="u-card">
+      <picker wx:if="{{startOptions.length}}" mode="selector" range="{{startOptions}}"
+              range-key="label" value="{{startIndex}}" bindchange="onStartChange">
+        <view class="field picker-row u-num">开始时间：{{startOptions[startIndex].label}} <text class="u-hint">切换</text></view>
+      </picker>
+      <picker wx:if="{{durationOptions.length > 1}}" mode="selector" range="{{durationOptions}}"
+              range-key="label" value="{{duration - 1}}" bindchange="onDurationChange">
+        <view class="field picker-row u-num">连续时长：{{durationOptions[duration - 1].label}} <text class="u-hint">切换</text></view>
+      </picker>
+      <view class="info u-num">已选时段：{{timeRange}}</view>
+      <view class="u-hint" wx:if="{{!startOptions.length}}">暂无可选开放时段，请返回场馆详情刷新后重试。</view>
+    </view>
+
     <block wx:if="{{entranceNote}}">
       <view class="u-sec">入口视角</view>
       <view class="u-card"><view class="pre-wrap">{{entranceNote}}</view></view>

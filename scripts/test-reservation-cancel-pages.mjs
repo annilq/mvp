@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const api = require('../miniprogram/utils/api.js');
@@ -30,6 +31,7 @@ function env(respond, modalResults = [{ confirm: true, content: '临时有事' }
   const calls = [];
   const toasts = [];
   const modals = [];
+  const navigations = [];
   global.wx = {
     cloud: {
       callFunction({ name, data }) {
@@ -52,11 +54,11 @@ function env(respond, modalResults = [{ confirm: true, content: '临时有事' }
     },
     showLoading() {},
     hideLoading() {},
-    navigateTo() {},
+    navigateTo(o) { navigations.push(o); },
     makePhoneCall() {}
   };
   global.getApp = () => ({ globalData: { openid: 'o-123' } });
-  return { calls, toasts, modals };
+  return { calls, toasts, modals, navigations };
 }
 
 async function settle() {
@@ -121,13 +123,14 @@ test('reservation-list renders expired, cancelled and withdraw/cancel actions', 
   assert.equal(e.toasts[1].title, '已取消预约');
 });
 
-test('admin home loads and displays cancellation logs', async () => {
-  const logs = [
-    { _id: 'l1', actorOpenid: 'o-123', action: 'cancelReservation', targetType: 'reservation',
-      targetId: 'r1', detail: '取消预约：南城篮球馆 2026-12-30 09:00-10:00', createdAt: new Date(0) }
+test('admin home loads reservation overview and links to feedback list without exposing cancel logs', async () => {
+  const reservations = [
+    { _id: 'r1', venueId: 'v1', courtId: 'c1', venueName: '南城篮球馆', courtLabel: '1号场',
+      date: '2026-12-30', start: '09:00', end: '10:00', status: 'confirmed',
+      organizerName: '张三', contactPhone: '13800138000', createdAt: new Date(0) }
   ];
   const e = env((name, data) => {
-    if (data.action === 'listAdminLogs') return { ok: true, logs, truncated: false };
+    if (data.action === 'listReservations') return { ok: true, reservations, truncated: false };
     return { ok: true, announcements: [], applications: [], venues: [] };
   });
   const config = loadPage('../miniprogram/pages/admin/home/home.js');
@@ -135,23 +138,33 @@ test('admin home loads and displays cancellation logs', async () => {
   config.onShow.call(page);
   await settle();
 
-  assert.equal(page.cancelLogs.length, 1);
-  assert.equal(page.cancelLogs[0].detail, logs[0].detail);
-  assert.equal(e.calls.some(c => c.data && c.data.action === 'listAdminLogs'
-    && c.data.data.action === 'cancelReservation'), true);
+  assert.equal(page.reservations.length, 1);
+  assert.equal(page.reservations[0].statusText, '已确认');
+  assert.equal(page.reservations[0].timeRange, '09:00-10:00');
+  assert.equal(e.calls.some(c => c.data && c.data.action === 'listReservations'
+    && c.data.data.scope === 'all'), true);
+  assert.equal(e.calls.some(c => c.data && c.data.action === 'listAdminLogs'), false);
+  config.onOpenFeedback.call(page);
+  assert.equal(e.navigations[0].url, '/pages/feedback-list/feedback-list');
+
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/admin/home/home.wxml'), 'utf8');
+  assert.equal(wxml.includes('取消预约日志'), false);
+  assert.match(wxml, /bindtap="onOpenFeedback"[\s\S]*?查看球友反馈/);
 });
 
-test('venue-manage loads cancellation logs for its venue operators', async () => {
-  const logs = [
-    { _id: 'l1', actorOpenid: 'o-123', action: 'cancelReservation', targetType: 'reservation',
-      targetId: 'r1', detail: '取消预约：南城篮球馆 2026-12-30 09:00-10:00', createdAt: new Date(0) }
-  ];
+test('venue-manage keeps error and loading states outside venue data and recovers by retry', async () => {
+  let failPending = true;
+  let failSlots = true;
   const e = env((name, data) => {
     if (data.action === 'listVenues') return { ok: true, venues: [venue] };
     if (data.action === 'listVenueCourts') return { ok: true, venue, courts };
-    if (data.action === 'getVenueSlots') return { ok: true, slots: [], truncated: false };
-    if (data.action === 'listReservations') return { ok: true, reservations: [], pendingCount: 0, truncated: false };
-    if (data.action === 'listAdminLogs') return { ok: true, logs, truncated: false };
+    if (data.action === 'getVenueSlots') {
+      return failSlots ? { ok: false, error: 'REQUEST_FAILED' } : { ok: true, slots: [], truncated: false };
+    }
+    if (data.action === 'listReservations') {
+      return failPending ? { ok: false, error: 'REQUEST_FAILED' }
+        : { ok: true, reservations: [], pendingCount: 0, truncated: false };
+    }
     return { ok: true };
   });
   const config = loadPage('../miniprogram/pages/operator/venue-manage/venue-manage.js');
@@ -159,8 +172,25 @@ test('venue-manage loads cancellation logs for its venue operators', async () =>
   config.onLoad.call(page, {});
   await settle();
 
-  assert.equal(page.cancelLogs.length, 1);
-  assert.equal(page.cancelLogs[0].detail, logs[0].detail);
-  assert.equal(e.calls.some(c => c.data && c.data.action === 'listAdminLogs'
-    && c.data.data.action === 'cancelReservation'), true);
+  assert.match(page.pendingError, /请求未完成/);
+  assert.match(page.slotError, /请求未完成/);
+  assert.equal(e.calls.some(c => c.data && c.data.action === 'listAdminLogs'), false);
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/operator/venue-manage/venue-manage.wxml'), 'utf8');
+  assert.equal(wxml.includes('取消预约日志'), false);
+  const venueBlockStart = wxml.indexOf('<block wx:if="{{venue}}">');
+  const venueBlockEnd = wxml.indexOf('</block>', venueBlockStart);
+  const outside = wxml.slice(0, venueBlockStart) + wxml.slice(venueBlockEnd);
+  assert.match(outside, /wx:if="{{pendingError}}"/);
+  assert.match(outside, /bindtap="loadPending"/);
+  assert.match(outside, /wx:if="{{slotError}}"/);
+  assert.match(outside, /bindtap="loadDaySlots"/);
+  assert.equal(wxml.slice(venueBlockStart, venueBlockEnd).includes('class="u-err"'), false);
+
+  failPending = false;
+  failSlots = false;
+  config.loadPending.call(page);
+  config.loadDaySlots.call(page);
+  await settle();
+  assert.equal(page.pendingError, '');
+  assert.equal(page.slotError, '');
 });

@@ -19,7 +19,7 @@ Page({
   },
 
   onLoad(options = {}) {
-    this.setData({ venueId: options.id || '', date: options.date || view.todayDate() },
+    this.setData({ venueId: options.venueId || options.id || '', date: options.date || view.todayDate() },
       () => this.load());
   },
 
@@ -118,11 +118,13 @@ Page({
     const status = dataset.status;
     if (status === 'open' && dataset.courtId && Number.isInteger(Number(dataset.hour))) {
       const hour = Number(dataset.hour);
+      const group = (this.data.slotGroups || []).find(g => g && g.courtId === dataset.courtId);
+      const hours = view.consecutiveOpenHours(group && group.rows, hour);
       wx.navigateTo({
         url: '/pages/reservation-apply/reservation-apply?venueId=' + encodeURIComponent(this.data.venueId)
           + '&courtId=' + encodeURIComponent(dataset.courtId)
           + '&date=' + encodeURIComponent(this.data.date)
-          + '&hours=' + hour
+          + '&hours=' + hours.join(',')
       });
       return;
     }

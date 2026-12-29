@@ -38,7 +38,9 @@
     {{subTab==='nearby' ? '附近 5 公里内暂无已审核球场' : '暂无符合条件的球场'}}
   </view>
 
-  <view class="card u-card" wx:for="{{venues}}" wx:key="_id">
+  <view class="card u-card" wx:for="{{venues}}" wx:key="_id"
+        data-id="{{item._id}}" bindtap="onOpenDetail" hover-class="u-tap-hover"
+        aria-role="button" aria-label="查看 {{item.name}} 详情">
     <view class="thumb-wrap">
       <image wx:if="{{item.thumbnail}}" class="thumb" src="{{item.thumbnail}}" mode="aspectFill"/>
       <view wx:else class="thumb thumb-empty"></view>

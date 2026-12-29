@@ -264,6 +264,42 @@ test('applyReservation writes applied reservation without changing slots and gua
   assert.equal(closed.error, 'SLOT_CLOSED');
 });
 
+test('applyReservation rejects blocked and reserved slots before writing an application', async () => {
+  const db = createStore();
+  const date = dateOffset(1);
+  seed(db, date);
+  const input = { venueId: 'v1', courtId: 'c1', date, hours: [9, 10],
+    organizerName: '张三', contactPhone: '13800138000' };
+
+  const blocked = await db.call('blockVenueSlot', {
+    venueId: 'v1', courtId: 'c1', date, hour: 9, blockReason: '线下电话预约'
+  }, OPERATOR);
+  assert.equal(blocked.ok, true, blocked.error);
+
+  const onBlocked = await db.call('applyReservation', input, PLAYER);
+  assert.equal(onBlocked.ok, false);
+  assert.equal(onBlocked.error, 'SLOT_CLOSED');
+  assert.equal(db.store.venue_reservations.length, 0);
+
+  const unblocked = await db.call('unblockVenueSlot', {
+    venueId: 'v1', courtId: 'c1', date, hour: 9
+  }, OPERATOR);
+  assert.equal(unblocked.ok, true, unblocked.error);
+
+  const applied = await db.call('applyReservation', input, PLAYER);
+  assert.equal(applied.ok, true, applied.error);
+  const confirmed = await db.call('confirmReservation', { reservationId: applied.reservation._id }, OPERATOR);
+  assert.equal(confirmed.ok, true, confirmed.error);
+
+  const onReserved = await db.call('applyReservation', Object.assign({}, input, { hours: [10] }), OTHER);
+  assert.equal(onReserved.ok, false);
+  assert.equal(onReserved.error, 'SLOT_TAKEN');
+  assert.equal(db.store.venue_reservations.length, 1);
+
+  const onClosedHour = await db.call('applyReservation', Object.assign({}, input, { hours: [3] }), OTHER);
+  assert.equal(onClosedHour.error, 'SLOT_CLOSED');
+});
+
 test('confirmReservation atomically reserves slots, rolls back on SLOT_TAKEN and converges on repeat', async () => {
   const db = createStore();
   const date = dateOffset(1);

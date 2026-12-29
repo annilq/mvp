@@ -2,7 +2,7 @@
   <court-lines/>
   <view class="u-card intro">
     <view class="u-marker-title">管理后台</view>
-    <view class="u-hint">公告管理已开放，场馆审核、场地运营者审批与预约总览将在此开放。</view>
+    <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览均可在此操作。</view>
   </view>
 
   <view class="u-card section">
@@ -259,17 +259,28 @@
   </view>
 
   <view class="u-card section">
-    <view class="u-marker-title">取消预约日志</view>
-    <view wx:if="{{cancelLogError}}" class="u-err">
-      <text>{{cancelLogError}}</text>
-      <view class="retry" bindtap="loadCancelLogs" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载取消日志">重试</view>
+    <view class="u-marker-title">预约总览</view>
+    <view wx:if="{{reservationError}}" class="u-err">
+      <text>{{reservationError}}</text>
+      <view class="retry" bindtap="loadReservations" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载预约总览">重试</view>
     </view>
-    <goat-loading wx:if="{{cancelLogLoading && !cancelLogError}}"/>
-    <view wx:if="{{!cancelLogLoading && !cancelLogError && !cancelLogs.length}}" class="u-empty">暂无取消预约记录</view>
-    <view wx:if="{{cancelLogTruncated}}" class="u-hint">仅显示最近 100 条取消日志</view>
-    <view wx:for="{{cancelLogs}}" wx:key="_id" class="log">
-      <view class="u-hint u-num">{{item.createdText}} · {{item.actionText}}</view>
-      <view class="meta">{{item.detail}}</view>
+    <goat-loading wx:if="{{reservationLoading && !reservationError}}"/>
+    <view wx:if="{{!reservationLoading && !reservationError && !reservations.length}}" class="u-empty">暂无预约申请</view>
+    <view wx:if="{{reservationTruncated}}" class="u-hint">仅显示最近 1000 条预约</view>
+    <view wx:for="{{reservations}}" wx:key="_id" class="venue">
+      <view class="row">
+        <view class="name">{{item.venueName || '场馆'}} · {{item.courtLabel || '场地'}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta u-num">{{item.date}} {{item.timeRange}} · 组织者 {{item.organizerName}}</view>
+      <view class="meta u-num" wx:if="{{item.contactPhone}}">电话 {{item.contactPhone}}</view>
+      <view class="meta u-num">提交于 {{item.createdText}}</view>
     </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="u-marker-title">球友反馈</view>
+    <view class="u-btn u-btn-primary btn" bindtap="onOpenFeedback" hover-class="u-tap-hover"
+          aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
   </view>
 </view>

@@ -1,7 +1,10 @@
 const auth = require('./auth');
-const app = require('./operator-application');
+const operatorApp = require('./operator-application');
 const duplicate = require('./venue-duplicate');
 const slotDomain = require('./slots');
+const {
+  fail, text, optionalText, validCoords, haversineKm, pad2, requireVenueManager
+} = require('./helpers');
 
 const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'region', 'isPaid'];
 const PENDING_FIELDS = ['photoIds', 'layoutPhotoId', 'operatorContact', 'contactPhone', 'contactWechat',
@@ -15,22 +18,8 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PHONE_RE = /^\d{11}$/;
 
-function fail(msg) { throw new Error(msg); }
-
 function has(input, key) {
   return Object.prototype.hasOwnProperty.call(input, key);
-}
-
-function text(value, max, code) {
-  if (typeof value !== 'string') fail(code);
-  const s = value.trim();
-  if (!s || Array.from(s).length > max) fail(code);
-  return s;
-}
-
-function optionalText(value, max, code) {
-  if (value === undefined || value === null || value === '') return '';
-  return text(value, max, code);
 }
 
 function isOwnedPhoto(fileID, openid, prefix) {
@@ -174,11 +163,10 @@ function buildFirstCourt(style, options = {}, now = new Date()) {
   if (labelStyle !== 'number' && labelStyle !== 'letter') fail('BAD_COURT_LABEL_STYLE');
   const code = labelStyle === 'letter' ? 'A' : '1';
   const defaultName = labelStyle === 'letter' ? 'A场' : '1号场';
-  const name = options && options.firstCourtName ? text(options.firstCourtName, 20, 'BAD_COURT_NAME') : defaultName;
   const physicalLabel = options && options.firstCourtPhysicalLabel
     ? optionalText(options.firstCourtPhysicalLabel, 30, 'BAD_PHYSICAL_LABEL') : '';
   const court = {
-    code, name, entranceOrder: 1, courtType: 'full', status: 'active',
+    code, name: defaultName, entranceOrder: 1, courtType: 'full', status: 'active',
     createdAt: now, updatedAt: now
   };
   if (physicalLabel) court.physicalLabel = physicalLabel;
@@ -373,21 +361,6 @@ function publicVenue(venue) {
 const EARTH_RADIUS_KM = 6371;
 const DEFAULT_NEARBY_RADIUS_KM = 5;
 
-function haversineKm(lat1, lng1, lat2, lng2) {
-  const rad = d => d * Math.PI / 180;
-  const dLat = rad(lat2 - lat1);
-  const dLng = rad(lng2 - lng1);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
-function validCoords(lat, lng) {
-  return typeof lat === 'number' && typeof lng === 'number'
-    && Number.isFinite(lat) && Number.isFinite(lng)
-    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-}
-
 function buildNearbyResult(rows, input) {
   const data = input || {};
   const lat = data.latitude;
@@ -438,10 +411,8 @@ async function findById(col, id) {
   return doc;
 }
 
-async function requireManager(venue, collections, openid) {
-  const caps = await auth.resolveCapabilities(openid, collections.roles);
-  if (caps.isOperator || venue.operatorOpenid === openid || caps.venueIds.indexOf(venue._id) >= 0) return caps;
-  fail('NOT_VENUE_OPERATOR');
+function requireManager(venue, collections, openid) {
+  return requireVenueManager(collections, venue, openid);
 }
 
 async function createVenue(collections, data, openid, now = new Date()) {
@@ -458,7 +429,7 @@ async function createVenue(collections, data, openid, now = new Date()) {
       await collections.roles.doc(role._id).update({ data: { venueIds, updatedAt: now } });
     }
   }
-  await collections.adminLogs.add({ data: app.logEntry(openid, 'createVenue', 'venue', added._id,
+  await collections.adminLogs.add({ data: operatorApp.logEntry(openid, 'createVenue', 'venue', added._id,
     '创建场馆：' + venue.name + '，首场地 ' + court.name, now) });
   return {
     venue: Object.assign({ _id: added._id }, venue),
@@ -488,7 +459,7 @@ async function reviewVenue(collections, data, openid, now = new Date()) {
   const patch = Object.assign({}, parts ? parts.direct : {}, decision.set);
   for (const key of decision.remove) patch[key] = collections.remove();
   await collections.venues.where({ _id: current._id }).update({ data: patch });
-  await collections.adminLogs.add({ data: app.logEntry(openid, 'reviewVenue', 'venue', current._id,
+  await collections.adminLogs.add({ data: operatorApp.logEntry(openid, 'reviewVenue', 'venue', current._id,
     (data.action === 'reject' ? '审核拒绝场馆：' : '审核通过场馆：') + current.name, now) });
   return { venue: await findById(collections.venues, current._id) };
 }
@@ -526,7 +497,7 @@ async function transferVenueOwner(collections, data, openid, now = new Date()) {
   const newVenueIds = Array.from(new Set((Array.isArray(newRole.venueIds) ? newRole.venueIds : [])
     .concat([current._id])));
   await collections.roles.doc(newRole._id).update({ data: { venueIds: newVenueIds, updatedAt: now } });
-  await collections.adminLogs.add({ data: app.logEntry(openid, 'transferVenueOwner', 'venue', current._id,
+  await collections.adminLogs.add({ data: operatorApp.logEntry(openid, 'transferVenueOwner', 'venue', current._id,
     '转交场馆负责人：' + (oldOpenid || '无') + ' -> ' + newOperatorOpenid, now) });
   return { venue: await findById(collections.venues, current._id) };
 }
@@ -538,12 +509,12 @@ async function setVenueStatus(collections, data, openid, now = new Date()) {
   const patch = Object.assign({}, decision.set);
   for (const key of decision.remove) patch[key] = collections.remove();
   await collections.venues.where({ _id: current._id }).update({ data: patch });
-  await collections.adminLogs.add({ data: app.logEntry(openid, 'setVenueStatus', 'venue', current._id,
+  await collections.adminLogs.add({ data: operatorApp.logEntry(openid, 'setVenueStatus', 'venue', current._id,
     (decision.set.status === 'disabled' ? '暂时下架场馆：' : '恢复上线场馆：') + current.name, now) });
   return { venue: await findById(collections.venues, current._id) };
 }
 
-async function listVenues(collections, data, openid) {
+async function listVenues(collections, data, openid, now = new Date()) {
   if ((data || {}).review) {
     const caps = await auth.resolveCapabilities(openid, collections.roles);
     if (!caps.isOperator && !caps.isVenueOperator) fail('NOT_OPERATOR');
@@ -552,13 +523,28 @@ async function listVenues(collections, data, openid) {
       v.operatorOpenid === openid || caps.venueIds.indexOf(v._id) >= 0);
     return { venues, truncated: res.data.length >= 1000 };
   }
+  const input = data || {};
+  const date = input.date ? slotDomain.validateDate(input.date) : '';
   const res = await collections.venues.where({ status: 'active' }).limit(1000).get();
-  return { venues: res.data.map(publicVenue), truncated: res.data.length >= 1000 };
+  const venues = [];
+  for (const doc of res.data) {
+    const venue = publicVenue(doc);
+    if (date) {
+      const courtsRes = await collections.courts.where({ venueId: doc._id, status: 'active' }).limit(1000).get();
+      const courts = slotDomain.sortCourts(courtsRes.data);
+      const ensured = await slotDomain.ensureVenueSlots(collections, venue, courts, date, now);
+      const myHours = await slotDomain.loadMyHours(collections, venue._id, date, '', openid, now);
+      const grid = slotDomain.buildSlotGrid(venue, courts, date, ensured.rows, myHours, now);
+      venue.activeCourtCount = courts.length;
+      venue.openSlotCount = (grid.slots || []).filter(s => s.status === 'open').length;
+    }
+    venues.push(venue);
+  }
+  return { venues, truncated: res.data.length >= 1000 };
 }
 
 function todayDate(now = new Date()) {
-  const pad = n => String(n).padStart(2, '0');
-  return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  return now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
 }
 
 async function getVenueDetail(collections, data, openid, now = new Date()) {

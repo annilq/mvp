@@ -1,3 +1,4 @@
+const { fail, validCoords, haversineKm } = require('./helpers');
 const GENERIC_SUFFIXES = [
   '篮球场', '篮球馆', '羽毛球场', '羽毛球馆', '足球场', '网球场', '乒乓球馆',
   '体育馆', '体育场', '运动场', '球场', '球馆', '场馆'
@@ -6,8 +7,6 @@ const DUPLICATE_DISTANCE_M = 100;
 const MIN_NAME_SIMILARITY = 0.8;
 const EARTH_RADIUS_M = 6371000;
 const MAX_SCAN = 1000;
-
-function fail(msg) { throw new Error(msg); }
 
 function normalizeName(raw) {
   let s = String(raw || '').toLowerCase().replace(/[\s·•.,，。()（）\-_]/g, '');
@@ -41,19 +40,8 @@ function nameSimilarity(a, b) {
   return (2 * shared) / (bx.length + by.length);
 }
 
-function validCoords(lat, lng) {
-  return typeof lat === 'number' && typeof lng === 'number'
-    && Number.isFinite(lat) && Number.isFinite(lng)
-    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-}
-
 function haversineMeters(lat1, lng1, lat2, lng2) {
-  const rad = d => d * Math.PI / 180;
-  const dLat = rad(lat2 - lat1);
-  const dLng = rad(lng2 - lng1);
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
+  return haversineKm(lat1, lng1, lat2, lng2) * 1000;
 }
 
 function sameRegion(a, b) {

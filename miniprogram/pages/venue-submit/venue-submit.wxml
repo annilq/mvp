@@ -73,7 +73,10 @@
     <view wx:if="{{truncated}}" class="u-hint">场馆数据较多，超出一次读取上限，提交后将由运营人员人工核对。</view>
   </view>
 
-  <view wx:if="{{error}}" class="u-err err">{{error}}</view>
+  <view wx:if="{{error}}" class="u-err err">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试提交场馆">重试提交</view>
+  </view>
 
   <view class="actions">
     <button class="u-btn u-btn-ghost btn" disabled="{{submitting}}" bindtap="onPrecheck"

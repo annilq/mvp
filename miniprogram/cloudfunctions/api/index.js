@@ -3,11 +3,12 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const auth = require('./auth');
 const meta = require('./session-meta');
 const announcements = require('./announcements');
-const app = require('./operator-application');
+const operatorApp = require('./operator-application');
 const venueDomain = require('./venues');
 const courtDomain = require('./courts');
 const slotDomain = require('./slots');
 const reservationDomain = require('./reservations');
+const { fail } = require('./helpers');
 
 const db = cloud.database();
 const _ = db.command;
@@ -34,8 +35,6 @@ async function ensureCollections() {
   }
   collectionsReady = true;
 }
-
-function fail(msg) { throw new Error(msg); }
 
 function matchDate(m) {
   const raw = m.endedAt || m.createdAt;
@@ -964,14 +963,14 @@ async function handle(action, data, openid) {
 
   if (action === 'applyVenueOperator') {
     await requirePlayer(openid);
-    const fields = app.normalizeApplication(data);
+    const fields = operatorApp.normalizeOperatorApplication(data);
     const existing = (await roles.where({ openid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
-    const decision = app.applyDecision(existing, fields, new Date());
+    const decision = operatorApp.applyDecision(existing, fields, new Date());
     if (decision.create) {
       const added = await roles.add({ data: Object.assign({ openid }, decision.doc) });
       return { applicationId: added._id };
     }
-    await roles.doc(decision.id).update({ data: app.toUpdateData(decision, () => _.remove()) });
+    await roles.doc(decision.id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
     return { applicationId: decision.id };
   }
 
@@ -986,9 +985,9 @@ async function handle(action, data, openid) {
     const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
     const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
     const now = new Date();
-    const decision = app.approveDecision(role, now, openid);
-    await roles.doc(role._id).update({ data: app.toUpdateData(decision, () => _.remove()) });
-    await adminLogs.add({ data: app.logEntry(openid, 'approveVenueOperator', 'role', role._id,
+    const decision = operatorApp.approveDecision(role, now, openid);
+    await roles.doc(role._id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: operatorApp.logEntry(openid, 'approveVenueOperator', 'role', role._id,
       '审批通过场地运营者入驻申请：' + targetOpenid, now) });
     return { role: (await roles.doc(role._id).get()).data };
   }
@@ -999,9 +998,9 @@ async function handle(action, data, openid) {
     const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
     const now = new Date();
     const reason = typeof data.reviewReason === 'string' ? data.reviewReason : data.reason;
-    const decision = app.disableDecision(role, reason, now, openid);
-    await roles.doc(role._id).update({ data: app.toUpdateData(decision, () => _.remove()) });
-    await adminLogs.add({ data: app.logEntry(openid, 'disableVenueOperator', 'role', role._id,
+    const decision = operatorApp.disableDecision(role, reason, now, openid);
+    await roles.doc(role._id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: operatorApp.logEntry(openid, 'disableVenueOperator', 'role', role._id,
       '停用或拒绝场地运营者：' + targetOpenid + (decision.set.reviewReason ? '，原因：' + decision.set.reviewReason : ''), now) });
     return { role: (await roles.doc(role._id).get()).data };
   }
@@ -1011,9 +1010,9 @@ async function handle(action, data, openid) {
     const targetOpenid = typeof data.openid === 'string' ? data.openid.trim() : '';
     const role = (await roles.where({ openid: targetOpenid, role: 'venue_operator' }).limit(1).get()).data[0] || null;
     const now = new Date();
-    const decision = app.grantDecision(role, data.venueIds, now);
-    await roles.doc(role._id).update({ data: app.toUpdateData(decision, () => _.remove()) });
-    await adminLogs.add({ data: app.logEntry(openid, 'grantVenueAccess', 'role', role._id,
+    const decision = operatorApp.grantDecision(role, data.venueIds, now);
+    await roles.doc(role._id).update({ data: operatorApp.toUpdateData(decision, () => _.remove()) });
+    await adminLogs.add({ data: operatorApp.logEntry(openid, 'grantVenueAccess', 'role', role._id,
       '追加场馆授权：' + targetOpenid + '，' + decision.set.venueIds.join(','), now) });
     return { role: (await roles.doc(role._id).get()).data };
   }
@@ -1024,7 +1023,7 @@ async function handle(action, data, openid) {
   if (action === 'updateVenue') return venueDomain.updateVenue(venueCollections, data, openid, new Date());
   if (action === 'reviewVenue') return venueDomain.reviewVenue(venueCollections, data, openid, new Date());
   if (action === 'resubmitVenue') return venueDomain.resubmitVenue(venueCollections, data, openid, new Date());
-  if (action === 'listVenues') return venueDomain.listVenues(venueCollections, data, openid);
+  if (action === 'listVenues') return venueDomain.listVenues(venueCollections, data, openid, new Date());
   if (action === 'getVenueDetail') return venueDomain.getVenueDetail(venueCollections, data, openid, new Date());
   if (action === 'transferVenueOwner') return venueDomain.transferVenueOwner(venueCollections, data, openid, new Date());
   if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
@@ -1065,7 +1064,6 @@ async function handle(action, data, openid) {
   if (action === 'rejectReservation') return reservationDomain.rejectReservation(reservationCollections, data, openid, new Date());
   if (action === 'cancelReservation') return reservationDomain.cancelReservation(reservationCollections, data, openid, new Date());
   if (action === 'listReservations') return reservationDomain.listReservations(reservationCollections, data, openid, new Date());
-  if (action === 'listAdminLogs') return reservationDomain.listAdminLogs(reservationCollections, data, openid);
 
   fail('UNKNOWN_ACTION');
 }

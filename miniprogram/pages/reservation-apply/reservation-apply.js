@@ -5,12 +5,28 @@ const PHONE_RE = /^1\d{10}$/;
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
+function durationOptions(max) {
+  const list = [];
+  for (let n = 1; n <= Math.max(1, max); n++) list.push({ value: n, label: n + ' 小时' });
+  return list;
+}
+
+function timeRangeOf(hours) {
+  if (!hours || !hours.length) return '';
+  return pad2(hours[0]) + ':00-' + pad2(hours[hours.length - 1] + 1) + ':00';
+}
+
 Page({
   data: {
     venueId: '',
     courtId: '',
     date: '',
     hours: [],
+    openHours: [],
+    startOptions: [],
+    startIndex: 0,
+    duration: 1,
+    durationOptions: [],
     venue: null,
     courtCode: '',
     physicalLabel: '',
@@ -78,15 +94,32 @@ Page({
       const court = (r.courts || []).find(c => c && c._id === courtId && c.status === 'active');
       if (!court) throw new Error(api.friendlyError('COURT_NOT_FOUND'));
       const sorted = hours.slice().sort((a, b) => a - b);
-      const timeRange = pad2(sorted[0]) + ':00-' + pad2(sorted[sorted.length - 1] + 1) + ':00';
+      const openHours = view.openHoursForCourt(r.slots || [], courtId);
+      const exactStart = openHours.indexOf(sorted[0]);
+      const startIndex = openHours.length && exactStart >= 0 ? exactStart : 0;
+      const maxDuration = openHours.length ? view.maxConsecutiveFrom(openHours, startIndex) : sorted.length;
+      let duration = 1;
+      if (!openHours.length) duration = sorted.length;
+      else if (exactStart >= 0) {
+        let matched = 0;
+        while (matched < sorted.length && sorted[matched] === openHours[startIndex + matched]) matched++;
+        duration = Math.min(Math.max(1, matched), maxDuration);
+      }
+      const selectedHours = openHours.length
+        ? openHours.slice(startIndex, startIndex + duration) : sorted;
       this.setData({
         venue: view.buildVenueView(venue, r.courts || [], {}),
         courtCode: String(court.code || ''),
         physicalLabel: String(court.physicalLabel || '').trim(),
         courtLabel: view.formatCourtLabel(court, style),
         entranceNote: venue.entranceNote || '',
-        timeRange,
-        hours: sorted,
+        timeRange: timeRangeOf(selectedHours),
+        hours: selectedHours,
+        openHours,
+        startOptions: openHours.map(h => ({ hour: h, label: pad2(h) + ':00' })),
+        startIndex,
+        duration,
+        durationOptions: durationOptions(maxDuration),
         loading: false,
         error: ''
       });
@@ -105,6 +138,30 @@ Page({
 
   onNoteInput(e) {
     this.setData({ note: (e.detail && e.detail.value) || '', formError: '' });
+  },
+
+  onStartChange(e) {
+    const { openHours, duration } = this.data;
+    if (!openHours.length) return;
+    const startIndex = Number(e.detail && e.detail.value);
+    if (!Number.isInteger(startIndex) || startIndex < 0 || startIndex >= openHours.length) return;
+    const max = view.maxConsecutiveFrom(openHours, startIndex);
+    const nextDuration = Math.min(duration, max);
+    const hours = openHours.slice(startIndex, startIndex + nextDuration);
+    this.setData({
+      startIndex, duration: nextDuration,
+      durationOptions: durationOptions(max),
+      hours, timeRange: timeRangeOf(hours), formError: ''
+    });
+  },
+
+  onDurationChange(e) {
+    const { openHours, startIndex } = this.data;
+    if (!openHours.length) return;
+    const max = view.maxConsecutiveFrom(openHours, startIndex);
+    const duration = Math.min(Math.max(1, Number(e.detail && e.detail.value) + 1), max);
+    const hours = openHours.slice(startIndex, startIndex + duration);
+    this.setData({ duration, hours, timeRange: timeRangeOf(hours), formError: '' });
   },
 
   onSubmit() {

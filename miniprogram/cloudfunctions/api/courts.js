@@ -1,26 +1,15 @@
-const auth = require('./auth');
 const venueDomain = require('./venues');
+const {
+  fail, text, optionalText, defaultCourtName, formatCourtLabel,
+  sortByEntranceOrder, requireVenueManager, pad2
+} = require('./helpers');
 
 const MAX_COURTS = 20;
 const COURT_TYPES = ['full', 'half'];
 const COURT_STATUSES = ['active', 'disabled'];
 
-function fail(msg) { throw new Error(msg); }
-
 function has(input, key) {
   return Object.prototype.hasOwnProperty.call(input || {}, key);
-}
-
-function text(value, max, code) {
-  if (typeof value !== 'string') fail(code);
-  const s = value.trim();
-  if (!s || Array.from(s).length > max) fail(code);
-  return s;
-}
-
-function optionalText(value, max, code) {
-  if (value === undefined || value === null || value === '') return '';
-  return text(value, max, code);
 }
 
 function codeForIndex(style, index) {
@@ -45,20 +34,6 @@ function parseCode(style, raw) {
   return { code: style === 'letter' ? s : String(index), index };
 }
 
-function defaultCourtName(style, code) {
-  return style === 'letter' ? code + '场' : code + '号场';
-}
-
-function formatCourtLabel(court, style) {
-  const c = court || {};
-  const labelStyle = style || 'number';
-  const base = c.name || defaultCourtName(labelStyle, c.code);
-  const physical = String(c.physicalLabel || '').trim();
-  if (!physical || physical === String(c.code) || physical === base
-    || physical === defaultCourtName(labelStyle, c.code)) return base;
-  return base + '（现场标牌：' + physical + '）';
-}
-
 function suggestNextCode(courts, style) {
   let max = 0;
   for (const c of courts || []) {
@@ -74,18 +49,11 @@ function nextEntranceOrder(courts) {
   return (courts || []).reduce((max, c) => Math.max(max, Number(c && c.entranceOrder) || 0), 0) + 1;
 }
 
-function sortByEntranceOrder(courts) {
-  return (courts || []).slice().sort((a, b) =>
-    (Number(a.entranceOrder) || 0) - (Number(b.entranceOrder) || 0)
-    || String(a._id || '').localeCompare(String(b._id || '')));
-}
-
 function bookingDates(now = new Date()) {
-  const pad = n => String(n).padStart(2, '0');
   const dates = [];
   for (let i = 0; i <= 7; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    dates.push(d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()));
+    dates.push(d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()));
   }
   return dates;
 }
@@ -117,12 +85,6 @@ async function findCourt(col, courtId) {
 async function venueCourts(collections, venueId) {
   const res = await collections.courts.where({ venueId }).limit(1000).get();
   return sortByEntranceOrder(res.data);
-}
-
-async function requireVenueManager(collections, venue, openid) {
-  const caps = await auth.resolveCapabilities(openid, collections.roles);
-  if (caps.isOperator || venue.operatorOpenid === openid || caps.venueIds.indexOf(venue._id) >= 0) return caps;
-  fail('NOT_VENUE_OPERATOR');
 }
 
 async function loadBlockingBookings(collections, venueId, courtId, dates) {
@@ -251,20 +213,11 @@ async function reorderCourts(collections, data, openid, now = new Date()) {
   const byId = Object.create(null);
   existing.forEach(c => { byId[c._id] = c; });
   const requested = Object.create(null);
-  if (rawOrders.length && typeof rawOrders[0] === 'string') {
-    const seen = new Set();
-    for (const id of rawOrders) {
-      if (!byId[id] || seen.has(id)) fail('COURT_NOT_FOUND');
-      seen.add(id);
-      requested[id] = seen.size;
-    }
-  } else {
-    for (const item of rawOrders) {
-      if (!item || !byId[item.courtId]) fail('COURT_NOT_FOUND');
-      const n = Number(item.entranceOrder);
-      if (!Number.isInteger(n) || n < 1) fail('BAD_ORDERS');
-      requested[item.courtId] = n;
-    }
+  for (const item of rawOrders) {
+    if (!item || !byId[item.courtId]) fail('COURT_NOT_FOUND');
+    const n = Number(item.entranceOrder);
+    if (!Number.isInteger(n) || n < 1) fail('BAD_ORDERS');
+    requested[item.courtId] = n;
   }
   const ordered = existing.slice().sort((a, b) =>
     (requested[a._id] || a.entranceOrder || 0) - (requested[b._id] || b.entranceOrder || 0)
