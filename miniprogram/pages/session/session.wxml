@@ -32,6 +32,27 @@
     <button class="u-btn u-btn-ink share" open-type="share">分享到微信群邀请队员</button>
   </view>
 
+  <view class="u-card venue-card" wx:if="{{venueCard}}">
+    <view class="venue-head" bindtap="onOpenVenueDetail" hover-class="u-tap-hover" hover-stay-time="60"
+          aria-role="button" aria-label="查看场馆详情：{{venueCard.name}}">
+      <view class="venue-name">{{venueCard.name}}</view>
+      <view class="venue-more">场馆详情 ›</view>
+    </view>
+    <view class="venue-address" wx:if="{{venueCard.address}}">{{venueCard.address}}</view>
+    <view class="venue-note" wx:if="{{venueCard.entranceNote}}">入口视角：{{venueCard.entranceNote}}</view>
+    <view class="venue-contact" wx:if="{{venueCard.operatorContact || venueCard.contactPhone || venueCard.contactWechat}}">
+      <text wx:if="{{venueCard.operatorContact}}">联系人：{{venueCard.operatorContact}}　</text>
+      <text wx:if="{{venueCard.contactPhone}}">电话：{{venueCard.contactPhone}}　</text>
+      <text wx:if="{{venueCard.contactWechat}}">微信：{{venueCard.contactWechat}}</text>
+    </view>
+    <view class="venue-actions">
+      <button class="u-btn u-btn-primary mini" wx:if="{{venueCard.canNavigate}}" bindtap="onNavigateVenue"
+              aria-role="button" aria-label="导航前往 {{venueCard.name}}">导航前往</button>
+      <button class="u-btn u-btn-ghost mini" bindtap="onOpenVenueDetail"
+              aria-role="button" aria-label="进入 {{venueCard.name}} 场馆详情">查看场馆详情</button>
+    </view>
+  </view>
+
   <view class="not-signed" wx:if="{{notSignedView.length}}">
     <view class="join-banner">
       <view class="nm">你还没报名参加本次约球</view>
@@ -223,13 +244,29 @@
       <view class="clear-row">
         <view class="clear" bindtap="onClearTime" hover-class="u-tap-hover" aria-role="button" aria-label="清除时间">清除时间</view>
       </view>
-      <view class="label">地点（选填）</view>
-      <!-- input 是原生组件，关闭弹层时从渲染树移除，避免 placeholder 透出 -->
-      <input wx:if="{{editModal}}" class="u-input" type="text" maxlength="40" value="{{metaDraft.location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onEditLocation" confirm-type="done" aria-label="球局地点"/>
-      <view class="clear-row">
-        <view class="clear" bindtap="onClearLocation" hover-class="u-tap-hover" aria-role="button" aria-label="清除地点">清除地点</view>
+      <view class="label">地点来源</view>
+      <view class="modes" aria-role="group" aria-label="地点来源">
+        <view class="mode {{metaDraft.venueMode==='venue'?'on':''}}" data-mode="venue" bindtap="onEditVenueMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{metaDraft.venueMode==='venue'}}">选择场馆</view>
+        <view class="mode {{metaDraft.venueMode==='manual'?'on':''}}" data-mode="manual" bindtap="onEditVenueMode"
+              hover-class="u-tap-hover" aria-role="button" aria-selected="{{metaDraft.venueMode==='manual'}}">手动输入</view>
       </view>
-      <view class="u-hint u-field">清除后将从球局与分享卡片中移除，群内成员刷新即可看到更新</view>
+      <block wx:if="{{metaDraft.venueMode==='venue'}}">
+        <view class="label">场馆（选填）</view>
+        <picker wx:if="{{metaDraft.venues.length}}" mode="selector" range="{{metaDraft.venueNames}}" value="{{metaDraft.venueIndex}}" bindchange="onEditVenuePick">
+          <view class="field u-num">{{metaDraft.venueName || '选择已上线场馆'}} ▾</view>
+        </picker>
+        <view class="u-hint u-field" wx:else>暂无已上线场馆，可切换手动输入地点</view>
+      </block>
+      <block wx:else>
+        <view class="label">地点（选填）</view>
+        <!-- input 是原生组件，关闭弹层时从渲染树移除，避免 placeholder 透出 -->
+        <input wx:if="{{editModal}}" class="u-input" type="text" maxlength="40" value="{{metaDraft.location}}" placeholder="如：奥体中心 2 号场" placeholder-class="u-placeholder" bindinput="onEditLocation" confirm-type="done" aria-label="球局地点"/>
+        <view class="clear-row">
+          <view class="clear" bindtap="onClearLocation" hover-class="u-tap-hover" aria-role="button" aria-label="清除地点">清除地点</view>
+        </view>
+      </block>
+      <view class="u-hint u-field">修改后会更新球局与分享卡片中的地点，群内成员刷新即可看到更新</view>
       <button class="u-btn u-btn-primary cta" bindtap="onSaveDetails">保存</button>
     </view>
   </view>

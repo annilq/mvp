@@ -1,0 +1,326 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import Module from 'node:module';
+
+const require = createRequire(import.meta.url);
+const RESET = { __remove: true };
+const store = {};
+const context = { OPENID: 'player-a' };
+let seq = 0;
+const calls = [];
+
+function matches(doc, where) {
+  return Object.keys(where).every(k => {
+    const expected = where[k];
+    if (expected && expected.__in) return expected.__in.indexOf(doc[k]) >= 0;
+    if (expected && expected.__gte) return doc[k] >= expected.__gte;
+    if (Array.isArray(doc[k])) return doc[k].indexOf(expected) >= 0;
+    return doc[k] === expected;
+  });
+}
+
+function applyUpdate(doc, data) {
+  for (const [k, v] of Object.entries(data)) {
+    if (v && v.__remove) delete doc[k];
+    else doc[k] = v;
+  }
+}
+
+function collection(name) {
+  const rows = () => (store[name] = store[name] || []);
+  const query = { where: {}, limit: 1000 };
+  const chain = {
+    where(w) { query.where = Object.assign({}, query.where, w); return chain; },
+    orderBy() { return chain; },
+    limit(n) { query.limit = n; return chain; },
+    get() {
+      const found = rows().filter(r => matches(r, query.where)).slice(0, query.limit);
+      return Promise.resolve({ data: found.map(r => Object.assign({}, r)) });
+    },
+    add({ data }) {
+      const doc = Object.assign({ _id: 'id-' + (++seq) }, data);
+      rows().push(doc);
+      return Promise.resolve({ _id: doc._id });
+    },
+    doc(id) {
+      return {
+        get() {
+          const found = rows().find(r => r._id === id);
+          return Promise.resolve({ data: found ? Object.assign({}, found) : null });
+        },
+        update({ data }) {
+          const found = rows().find(r => r._id === id);
+          if (found) applyUpdate(found, data);
+          return Promise.resolve({ stats: { updated: found ? 1 : 0 } });
+        }
+      };
+    }
+  };
+  return chain;
+}
+
+const serverStub = {
+  init() {},
+  DYNAMIC_CURRENT_ENV: 'env',
+  getWXContext() { return Object.assign({}, context); },
+  database() {
+    return {
+      command: {
+        remove: () => RESET,
+        in: list => ({ __in: list }),
+        gte: value => ({ __gte: value })
+      },
+      createCollection(name) { store[name] = store[name] || []; return Promise.resolve(); },
+      collection
+    };
+  }
+};
+
+const originalLoad = Module._load;
+Module._load = function (request) {
+  if (request === 'wx-server-sdk') return serverStub;
+  return originalLoad.apply(this, arguments);
+};
+const meta = require('../miniprogram/cloudfunctions/api/session-meta.js');
+const apiPath = require.resolve('../miniprogram/cloudfunctions/api/index.js');
+require(apiPath);
+Module._load = originalLoad;
+const main = require(apiPath).main;
+
+function cloudCall(action, data, openid) {
+  context.OPENID = openid || 'player-a';
+  return main({ action, data: data || {} });
+}
+
+function pageInstance(config) {
+  return Object.assign({}, config, {
+    data: JSON.parse(JSON.stringify(config.data)),
+    setData(patch, cb) {
+      for (const [k, v] of Object.entries(patch)) {
+        if (k.includes('.')) {
+          const [a, b] = k.split('.');
+          this.data[a] = Object.assign({}, this.data[a], { [b]: v });
+        } else this.data[k] = v;
+      }
+      if (cb) cb();
+    }
+  });
+}
+
+globalThis.wx = {
+  cloud: {
+    callFunction({ name, data }) {
+      calls.push({ name, data });
+      if (name === 'login') return Promise.resolve({ result: { openid: 'player-a', player: store.players[0] } });
+      return cloudCall(data.action, data.data).then(result => ({ result }));
+    }
+  },
+  showLoading() {}, hideLoading() {}, showToast() {}, stopPullDownRefresh() {},
+  navigateTo(args) { calls.push({ navigateTo: args }); },
+  openLocation(args) { calls.push({ openLocation: args }); },
+  createAnimation() { return { translateY() { return this; }, opacity() { return this; }, step() { return this; }, export() { return {}; } }; }
+};
+globalThis.getApp = () => ({ globalData: { openid: 'player-a', playerId: 'p1' } });
+let indexConfig, sessionConfig;
+globalThis.Page = config => {
+  if (config.onOpenCreate) indexConfig = config;
+  else if (config.onSaveDetails) sessionConfig = config;
+};
+require('../miniprogram/utils/api.js');
+require('../miniprogram/pages/index/index.js');
+require('../miniprogram/pages/session/session.js');
+delete globalThis.Page;
+
+const ACTIVE_VENUE = {
+  _id: 'v-active', status: 'active', name: '南城篮球馆',
+  location: { address: '南城区体育路 1 号', latitude: 23.02, longitude: 113.75 },
+  entranceNote: '从南门进入，从左到右依次为 1、2、3、4 号场',
+  operatorContact: '张三', contactPhone: '13800138000', contactWechat: 'zs-ball',
+  pendingUpdate: { entranceNote: '未审核的新说明' }
+};
+const DISABLED_VENUE = { _id: 'v-off', status: 'disabled', name: '已下架球馆' };
+
+function seed() {
+  for (const k of Object.keys(store)) delete store[k];
+  calls.length = 0;
+  seq = 0;
+  store.players = [{ _id: 'p1', openid: 'player-a', nickName: '张三' }];
+  store.venues = [Object.assign({}, ACTIVE_VENUE, { location: Object.assign({}, ACTIVE_VENUE.location) }),
+    Object.assign({}, DISABLED_VENUE)];
+}
+
+test('venue patch derives location and clears venueId on manual input', () => {
+  assert.deepEqual(meta.buildVenuePatch({ venueId: 'v-active', location: '手动地点' }, {}, ACTIVE_VENUE),
+    { venueId: 'v-active', location: '南城篮球馆' });
+  assert.deepEqual(meta.buildVenuePatch({ venueId: 'v-active' }, {},
+    { _id: 'v-active', status: 'active', name: '篮'.repeat(45) }),
+    { venueId: 'v-active', location: '篮'.repeat(40) });
+  assert.throws(() => meta.buildVenuePatch({ venueId: 'v-off' }, {}, DISABLED_VENUE), /^Error: VENUE_NOT_FOUND$/);
+  assert.deepEqual(meta.buildVenuePatch({ venueId: '' }, { venueId: 'v-active' }, null), { venueId: RESET });
+  assert.deepEqual(meta.buildVenuePatch({ location: '手动地点' }, { venueId: 'v-active' }, null), { venueId: RESET });
+  assert.deepEqual(meta.buildDetailsPatch({ venueId: 'v-active', location: '手动地点' }, {}), {});
+  assert.deepEqual(meta.sessionDetailsView({ time: '2026-12-30 19:00', location: '南城篮球馆', venueId: 'v-active' }),
+    { time: '2026-12-30 19:00', location: '南城篮球馆', venueId: 'v-active' });
+  assert.deepEqual(meta.sessionDetailsView({ time: '', location: '旧球场' }),
+    { time: '', location: '旧球场', venueId: '' });
+});
+
+test('createSession and updateSessionDetails enforce active venue and mutual exclusion', async () => {
+  seed();
+  const created = await cloudCall('createSession', { venueId: 'v-active', location: '不应写入', time: '2026-12-30 19:00' });
+  assert.equal(created.ok, true, created.error);
+  assert.equal(created.session.venueId, 'v-active');
+  assert.equal(created.session.location, '南城篮球馆');
+  assert.equal(created.venue.name, '南城篮球馆');
+  assert.equal(created.venue.entranceNote, '从南门进入，从左到右依次为 1、2、3、4 号场');
+  assert.equal(created.venue.location.address, '南城区体育路 1 号');
+  assert.equal('pendingUpdate' in created.venue, false);
+  assert.equal((store.venue_slots || []).length, 0);
+
+  const disabled = await cloudCall('createSession', { venueId: 'v-off' });
+  assert.equal(disabled.error, 'VENUE_NOT_FOUND');
+  const missing = await cloudCall('createSession', { venueId: 'v-missing' });
+  assert.equal(missing.error, 'VENUE_NOT_FOUND');
+
+  const manual = await cloudCall('createSession', { location: '手动球场' });
+  assert.equal(manual.ok, true, manual.error);
+  assert.equal(manual.session.location, '手动球场');
+  assert.equal('venueId' in manual.session, false);
+  assert.equal(manual.venue, null);
+
+  const switchedToManual = await cloudCall('updateSessionDetails',
+    { sessionId: created.session._id, location: '改手填地点' });
+  assert.equal(switchedToManual.ok, true, switchedToManual.error);
+  assert.equal(switchedToManual.session.location, '改手填地点');
+  assert.equal('venueId' in switchedToManual.session, false);
+  assert.equal('venueId' in store.sessions.find(s => s._id === created.session._id), false);
+
+  const switchedToVenue = await cloudCall('updateSessionDetails',
+    { sessionId: switchedToManual.session._id, venueId: 'v-active', location: '忽略的地点' });
+  assert.equal(switchedToVenue.ok, true, switchedToVenue.error);
+  assert.equal(switchedToVenue.session.venueId, 'v-active');
+  assert.equal(switchedToVenue.session.location, '南城篮球馆');
+
+  const badSwitch = await cloudCall('updateSessionDetails',
+    { sessionId: switchedToVenue.session._id, venueId: 'v-off' });
+  assert.equal(badSwitch.error, 'VENUE_NOT_FOUND');
+  assert.equal(store.sessions.find(s => s._id === switchedToVenue.session._id).location, '南城篮球馆');
+
+  const longVenue = { _id: 'v-long', status: 'active', name: '篮'.repeat(45) };
+  store.venues.push(longVenue);
+  const capped = await cloudCall('createSession', { venueId: 'v-long' });
+  assert.equal(capped.ok, true, capped.error);
+  assert.equal(Array.from(capped.session.location).length, 40);
+
+  store.venues.find(v => v._id === 'v-active').status = 'disabled';
+  const offline = await cloudCall('getSession', { sessionId: switchedToVenue.session._id });
+  assert.equal(offline.venue, null);
+  assert.equal(offline.session.location, '南城篮球馆');
+});
+
+test('session dashboard, list and summary projections carry venueId without changing history', async () => {
+  seed();
+  const created = await cloudCall('createSession', { venueId: 'v-active' });
+  store.sessions.push({ _id: 'legacy', creatorOpenid: 'player-a', assignMode: 'captain', teamSize: 4,
+    teams: {}, captains: {}, signed: ['p1'], matchIds: [], location: '旧球场' });
+  store.matches = store.matches || [];
+  store.matches.push({ _id: 'm1', sessionId: created.session._id, a: 'A', b: 'B', winner: 'A',
+    ended: true, parts: { p1: { team: 'A', points: 10, pts1: 10, pts2: 0, pts3: 0, fouls: 0 } } });
+  store.sessions.find(s => s._id === created.session._id).matchIds = ['m1'];
+
+  const dash = await cloudCall('getDashboard', {});
+  const dashVenue = dash.sessions.find(s => s._id === created.session._id);
+  const dashLegacy = dash.sessions.find(s => s._id === 'legacy');
+  assert.equal(dashVenue.venueId, 'v-active');
+  assert.equal(dashVenue.location, '南城篮球馆');
+  assert.equal(dashLegacy.venueId, '');
+  assert.equal(dashLegacy.location, '旧球场');
+
+  const list = await cloudCall('listMySessions', {});
+  assert.equal(list.sessions.find(s => s._id === created.session._id).venueId, 'v-active');
+  assert.equal(list.sessions.find(s => s._id === 'legacy').venueId, '');
+
+  const summary = await cloudCall('getSessionSummary', { sessionId: created.session._id });
+  assert.equal(summary.ok, true, summary.error);
+  assert.equal(summary.summary.venueId, 'v-active');
+});
+
+test('client maps VENUE_NOT_FOUND to friendly message', async () => {
+  const api = require('../miniprogram/utils/api.js');
+  const orig = wx.cloud.callFunction;
+  wx.cloud.callFunction = () => Promise.resolve({ result: { ok: false, error: 'VENUE_NOT_FOUND' } });
+  await assert.rejects(() => api.call('createSession', { venueId: 'v-off' }), /场馆不存在或已下线/);
+  wx.cloud.callFunction = orig;
+});
+
+test('create-session modal sends venueId or manual location exclusively', async () => {
+  seed();
+  calls.length = 0;
+  const p = pageInstance(indexConfig);
+  await p.onOpenCreate();
+  assert.deepEqual(p.data.venues.map(v => v._id), ['v-active']);
+
+  p.onVenueMode({ currentTarget: { dataset: { mode: 'venue' } } });
+  p.onVenuePick({ detail: { value: 0 } });
+  p.onLocation({ detail: { value: '残留手动地点' } });
+  await p.onCreate();
+  const venueCall = calls.find(c => c.data && c.data.action === 'createSession');
+  assert.equal(venueCall.data.data.venueId, 'v-active');
+  assert.equal('location' in venueCall.data.data, false);
+
+  calls.length = 0;
+  p.onVenueMode({ currentTarget: { dataset: { mode: 'manual' } } });
+  p.onLocation({ detail: { value: '手动输入球场' } });
+  await p.onCreate();
+  const manualCall = calls.find(c => c.data && c.data.action === 'createSession');
+  assert.equal(manualCall.data.data.location, '手动输入球场');
+  assert.equal('venueId' in manualCall.data.data, false);
+});
+
+test('session detail renders venue card, navigation and switching before creating teams', async () => {
+  seed();
+  const created = await cloudCall('createSession', { venueId: 'v-active' });
+  calls.length = 0;
+  const s = pageInstance(sessionConfig);
+  s.data.sessionId = created.session._id;
+  await s.ensureMe();
+  await s.refresh();
+  assert.equal(s.data.error, '');
+  assert.equal(s.data.venueCard.name, '南城篮球馆');
+  assert.equal(s.data.venueCard.address, '南城区体育路 1 号');
+  assert.equal(s.data.venueCard.entranceNote, '从南门进入，从左到右依次为 1、2、3、4 号场');
+  assert.equal(s.data.venueCard.contactPhone, '13800138000');
+  assert.equal(s.data.venueCard.canNavigate, true);
+
+  s.onNavigateVenue();
+  const nav = calls.find(c => c.openLocation);
+  assert.equal(nav.openLocation.latitude, 23.02);
+  assert.equal(nav.openLocation.address, '南城区体育路 1 号');
+  s.onOpenVenueDetail();
+  assert.equal(calls.find(c => c.navigateTo).navigateTo.url, '/pages/venue-detail/venue-detail?venueId=v-active');
+
+  await s.onOpenEdit();
+  assert.equal(s.data.metaDraft.venueMode, 'venue');
+  assert.equal(s.data.metaDraft.venueId, 'v-active');
+
+  calls.length = 0;
+  s.onEditVenueMode({ currentTarget: { dataset: { mode: 'manual' } } });
+  s.onEditLocation({ detail: { value: '改手填地点' } });
+  await s.onSaveDetails();
+  const editManual = calls.find(c => c.data && c.data.action === 'updateSessionDetails');
+  assert.equal(editManual.data.data.venueId, '');
+  assert.equal(editManual.data.data.location, '改手填地点');
+  assert.equal('venueId' in store.sessions.find(x => x._id === created.session._id), false);
+
+  calls.length = 0;
+  await Promise.resolve();
+  s.onOpenEdit();
+  s.onEditVenueMode({ currentTarget: { dataset: { mode: 'venue' } } });
+  s.onEditVenuePick({ detail: { value: 0 } });
+  await s.onSaveDetails();
+  const editVenue = calls.find(c => c.data && c.data.action === 'updateSessionDetails');
+  assert.equal(editVenue.data.data.venueId, 'v-active');
+  assert.equal('location' in editVenue.data.data, false);
+  assert.equal(store.sessions.find(x => x._id === created.session._id).location, '南城篮球馆');
+});

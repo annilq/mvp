@@ -6,6 +6,25 @@ const meta = require('../../utils/session-meta');
 function nameOf(id, playerMap) { return api.label(id, playerMap); }
 const TONES = ['a', 'b', 'c', 'd'];
 
+function buildVenueCard(venue) {
+  if (!venue) return null;
+  const loc = venue.location || {};
+  const latitude = loc.latitude;
+  const longitude = loc.longitude;
+  return {
+    _id: venue._id,
+    name: venue.name || '',
+    address: loc.address || '',
+    entranceNote: venue.entranceNote || '',
+    operatorContact: venue.operatorContact || '',
+    contactPhone: venue.contactPhone || '',
+    contactWechat: venue.contactWechat || '',
+    latitude,
+    longitude,
+    canNavigate: typeof latitude === 'number' && typeof longitude === 'number'
+  };
+}
+
 Page({
   data: {
     sessionId: '', session: null, matchesView: [], teamsView: [], pendingView: [],
@@ -17,7 +36,9 @@ Page({
     canEditDetails: false, setupLocked: false, canEditSetup: false,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
     metaLine: '', editModal: false, gone: false,
-    metaDraft: { date: '', clock: '19:00', location: '', assignMode: 'captain', teamSize: 4 }
+    venueCard: null,
+    metaDraft: { date: '', clock: '19:00', location: '', assignMode: 'captain', teamSize: 4,
+      venueMode: 'manual', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0 }
   },
 
   onLoad(options) {
@@ -217,6 +238,7 @@ Page({
         snakeView, teamChoices,
         isCreator, canEditDetails: isCreator, setupLocked: !!r.setupLocked,
         canEditSetup: isCreator && !r.setupLocked, metaLine: meta.formatSessionLine(s),
+        venueCard: buildVenueCard(r.venue),
         myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canGenerate: isCreator && keys.length >= 2 && !hasMatches,
@@ -300,9 +322,16 @@ Page({
         clock: parts.clock || '19:00',
         location: meta.normalizeLocation(s.location),
         assignMode: s.assignMode === 'captain' ? 'captain' : 'self',
-        teamSize: Number(s.teamSize) || 4
+        teamSize: Number(s.teamSize) || 4,
+        venueMode: s.venueId ? 'venue' : 'manual',
+        venueId: s.venueId || '',
+        venueName: s.venueId ? meta.normalizeLocation(s.location) : '',
+        venues: this.data.metaDraft.venues || [],
+        venueNames: this.data.metaDraft.venueNames || [],
+        venueIndex: 0
       }
     });
+    return this.loadActiveVenues();
   },
   onCloseEdit() { this.setData({ editModal: false }); },
   onEditTimeDate(e) { this.setData({ 'metaDraft.date': e.detail.value }); },
@@ -315,12 +344,15 @@ Page({
   onSaveDetails() {
     const s = this.data.session || {};
     const d = this.data.metaDraft;
-    const patch = {
-      time: meta.composeTime(d.date, d.clock),
-      location: (d.location || '').trim()
-    };
+    const patch = { time: meta.composeTime(d.date, d.clock) };
     if (patch.time === (s.time || '')) delete patch.time;
-    if (patch.location === (s.location || '')) delete patch.location;
+    if (d.venueMode === 'venue' && d.venueId) {
+      if (d.venueId !== (s.venueId || '')) patch.venueId = d.venueId;
+    } else {
+      if (s.venueId) patch.venueId = '';
+      const location = (d.location || '').trim();
+      if (location !== (s.location || '')) patch.location = location;
+    }
     if (this.data.canEditSetup) {
       if (d.assignMode !== s.assignMode) patch.assignMode = d.assignMode;
       if (Number(d.teamSize) !== (Number(s.teamSize) || 4)) patch.teamSize = Number(d.teamSize);
@@ -328,7 +360,7 @@ Page({
     if (!Object.keys(patch).length) { this.setData({ editModal: false }); return; }
     realtime.markActivity(this);
     wx.showLoading({ title: '处理中' });
-    api.call('updateSessionDetails', Object.assign({ sessionId: this.data.sessionId }, patch))
+    return api.call('updateSessionDetails', Object.assign({ sessionId: this.data.sessionId }, patch))
       .then(() => { wx.hideLoading(); return this.refresh(); })
       .then(() => {
         if (!this.data.error) this.setData({ editModal: false });
@@ -376,5 +408,50 @@ Page({
   },
   onOpenMatch(e) {
     wx.navigateTo({ url: '/pages/match/match?id=' + e.currentTarget.dataset.id + (this.data.isCreator ? '&creator=1' : '') });
+  },
+
+  onOpenVenueDetail() {
+    const venue = this.data.venueCard;
+    if (!venue) return;
+    wx.navigateTo({
+      url: '/pages/venue-detail/venue-detail?venueId=' + venue._id,
+      fail: () => wx.showToast({ title: '暂时无法打开场馆详情', icon: 'none' })
+    });
+  },
+
+  onNavigateVenue() {
+    const venue = this.data.venueCard;
+    if (!venue || !venue.canNavigate) return;
+    wx.openLocation({
+      latitude: venue.latitude,
+      longitude: venue.longitude,
+      name: venue.name,
+      address: venue.address,
+      scale: 18
+    });
+  },
+
+  loadActiveVenues() {
+    return api.call('listVenues').then(r => {
+      const venues = (r.venues || []).filter(v => v && v.status === 'active');
+      this.setData({ 'metaDraft.venues': venues, 'metaDraft.venueNames': venues.map(v => v.name || ''),
+        'metaDraft.venueIndex': 0 });
+    }).catch(() => {
+      this.setData({ 'metaDraft.venues': [], 'metaDraft.venueNames': [], 'metaDraft.venueIndex': 0 });
+    });
+  },
+
+  onEditVenueMode(e) {
+    const mode = e.currentTarget.dataset.mode === 'venue' ? 'venue' : 'manual';
+    this.setData({ 'metaDraft.venueMode': mode, 'metaDraft.venueId': '', 'metaDraft.venueName': '',
+      'metaDraft.location': '', 'metaDraft.venueIndex': 0 });
+  },
+
+  onEditVenuePick(e) {
+    const idx = Number(e.detail.value) || 0;
+    const venues = this.data.metaDraft.venues || [];
+    const venue = venues[idx];
+    if (venue) this.setData({ 'metaDraft.venueIndex': idx, 'metaDraft.venueId': venue._id,
+      'metaDraft.venueName': venue.name || '' });
   }
 });
