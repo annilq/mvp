@@ -40,3 +40,11 @@
 .stem { width: 5rpx; height: 6rpx; background: #9fb0bd; }
 .base { width: 16rpx; height: 4rpx; border-radius: 2rpx; background: #9fb0bd; }
 .tab.on .handle, .tab.on .cup, .tab.on .stem, .tab.on .base { background: #ffe14d; }
+
+/* 球场篮球图标：纯几何填充，十字缝线用底色镂空 */
+.icon-venue { position: relative; width: 30rpx; height: 30rpx; }
+.vb-ball { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 50%; background: #9fb0bd; }
+.vb-cut { position: absolute; background: #1b2733; }
+.vb-v { left: 13rpx; top: 0; width: 4rpx; height: 30rpx; }
+.vb-h { top: 13rpx; left: 0; width: 30rpx; height: 4rpx; }
+.tab.on .vb-ball { background: #ffe14d; }

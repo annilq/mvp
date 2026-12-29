@@ -14,4 +14,11 @@
     </view>
     <text class="label">排行</text>
   </view>
+  <view class="tab {{selected===2?'on':''}}" data-index="2" data-path="/pages/venue-explore/venue-explore"
+        bindtap="onTap" hover-class="u-tap-hover" aria-role="button" aria-label="球场" aria-selected="{{selected===2}}">
+    <view class="icon-venue" aria-hidden="true">
+      <view class="vb-ball"></view><view class="vb-cut vb-v"></view><view class="vb-cut vb-h"></view>
+    </view>
+    <text class="label">球场</text>
+  </view>
 </view>

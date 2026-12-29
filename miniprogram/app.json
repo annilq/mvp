@@ -12,7 +12,8 @@
     "pages/announcement-detail/announcement-detail",
     "pages/admin/announcement-edit/announcement-edit",
     "pages/venue-apply",
-    "pages/admin/venue-edit/venue-edit"
+    "pages/admin/venue-edit/venue-edit",
+    "pages/venue-explore/venue-explore"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",
@@ -40,6 +41,12 @@
         "text": "排行",
         "iconPath": "assets/tab-rank.png",
         "selectedIconPath": "assets/tab-rank-active.png"
+      },
+      {
+        "pagePath": "pages/venue-explore/venue-explore",
+        "text": "球场",
+        "iconPath": "assets/tab-venue.png",
+        "selectedIconPath": "assets/tab-venue-active.png"
       }
     ]
   },
