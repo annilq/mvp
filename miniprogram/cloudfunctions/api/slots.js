@@ -305,7 +305,7 @@ module.exports = {
   DATE_RE, MAX_SLOTS_PER_DAY, HOURS_PER_DAY, MAX_BLOCK_REASON,
   fail, validateDate, parseHour, parseMinutes, weekdayOf, hoursForRules,
   effectiveRules, mergedClosedDates, dayHours, slotTimeRange, slotDoc, deriveSlotStatus,
-  sortCourts, findActiveVenue, findActiveCourt, loadVenueSlots, ensureVenueSlots,
+  sortCourts, findActiveVenue, findActiveCourt, loadVenueSlots, ensureVenueSlots, isPast,
   reservationHours, loadMyHours, buildSlotGrid, getVenueSlots,
   blockVenueSlot, unblockVenueSlot
 };

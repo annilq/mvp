@@ -7,6 +7,31 @@
   </view>
   <view class="u-empty" wx:if="{{!loading && !error && !venues.length}}">暂无可管理的场馆</view>
   <block wx:if="{{venue}}">
+    <view class="u-card pending-card">
+      <view class="pending-head">
+        <text class="u-marker-title">待确认预约</text>
+        <text class="badge u-num" wx:if="{{pendingCount > 0}}">{{pendingCount}}</text>
+      </view>
+      <view class="u-hint" wx:if="{{pendingLoading}}">正在加载待确认预约…</view>
+      <view class="u-err" wx:if="{{pendingError}}">{{pendingError}}</view>
+      <view class="u-empty" wx:if="{{!pendingLoading && !pendingError && !pendingReservations.length}}">暂无待确认预约</view>
+      <view class="pending-item" wx:for="{{pendingReservations}}" wx:for-index="idx" wx:key="_id">
+        <view class="pending-title u-num">{{item.date}} {{item.timeRange}}</view>
+        <view class="u-hint" wx:if="{{item.venueName}}">{{item.venueName}}</view>
+        <view class="u-hint u-num" wx:if="{{item.courtLabel}}">{{item.courtLabel}}</view>
+        <view class="u-hint">组织者：{{item.organizerName}} · {{item.contactPhone}}</view>
+        <view class="u-note" wx:if="{{item.note}}">备注：{{item.note}}</view>
+        <view class="actions">
+          <view class="u-btn u-btn-ghost act" wx:if="{{item.contactPhone}}" data-index="{{idx}}"
+                bindtap="onContactApplicant" hover-class="u-tap-hover" aria-role="button" aria-label="联系申请人">联系申请人</view>
+          <view class="u-btn u-btn-primary act" data-index="{{idx}}" bindtap="onConfirmReservation"
+                hover-class="u-tap-hover" aria-role="button" aria-label="确认预约">确认</view>
+          <view class="u-btn u-btn-ghost act" data-index="{{idx}}" bindtap="onRejectReservation"
+                hover-class="u-tap-hover" aria-role="button" aria-label="拒绝预约">拒绝</view>
+        </view>
+      </view>
+    </view>
+
     <view class="u-card">
       <view class="u-marker-title">我的场馆</view>
       <picker wx:if="{{venues.length > 1}}" mode="selector" range="{{venueNames}}" value="{{venueIndex}}" bindchange="onVenueChange">
@@ -116,6 +141,23 @@
               hover-class="u-tap-hover" aria-role="button" aria-label="取消锁场">取消</view>
         <view class="u-btn u-btn-primary act" bindtap="onConfirmBlock"
               hover-class="u-tap-hover" aria-role="button" aria-label="确认锁场">确认锁场</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{rejectModalOpen ? 'open' : ''}}">
+    <view class="modal-mask" bindtap="onCancelReject"></view>
+    <view class="modal-card">
+      <view class="u-marker-title">拒绝预约申请</view>
+      <view class="u-hint u-num" wx:if="{{rejectTarget}}">{{rejectTarget.date}} {{rejectTarget.timeRange}} · {{rejectTarget.organizerName}}</view>
+      <input class="u-input" wx:if="{{rejectModalOpen}}" maxlength="300" value="{{rejectReason}}"
+             bindinput="onRejectReasonInput" placeholder="请填写拒绝原因，会展示给申请人"
+             placeholder-class="u-placeholder" aria-label="拒绝原因"/>
+      <view class="actions">
+        <view class="u-btn u-btn-ghost act" bindtap="onCancelReject"
+              hover-class="u-tap-hover" aria-role="button" aria-label="取消拒绝">取消</view>
+        <view class="u-btn u-btn-primary act" bindtap="onConfirmReject"
+              hover-class="u-tap-hover" aria-role="button" aria-label="确认拒绝">确认拒绝</view>
       </view>
     </view>
   </view>

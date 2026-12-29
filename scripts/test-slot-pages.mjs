@@ -31,6 +31,7 @@ function env(respond, initialOpenid = 'o-123') {
   const calls = [];
   const toasts = [];
   const modals = [];
+  const navigations = [];
   global.wx = {
     cloud: {
       callFunction({ name, data }) {
@@ -46,10 +47,11 @@ function env(respond, initialOpenid = 'o-123') {
     },
     stopPullDownRefresh() {},
     showToast(o) { toasts.push(o); },
-    showModal(o) { modals.push(o); if (o.success) o.success({ confirm: true }); }
+    showModal(o) { modals.push(o); if (o.success) o.success({ confirm: true }); },
+    navigateTo(o) { navigations.push(o); }
   };
   global.getApp = () => ({ globalData: { openid } });
-  return { calls, toasts, modals, setOpenid(v) { openid = v; } };
+  return { calls, toasts, modals, navigations, setOpenid(v) { openid = v; } };
 }
 
 async function settle() {
@@ -120,8 +122,10 @@ test('venue detail renders six-state slot grid, switches date and reports non-op
   assert.match(e.toasts[1].title, /锁场/);
   config.onSlotTap.call(page, { currentTarget: { dataset: { status: 'past' } } });
   assert.equal(e.toasts[2].title, '该时段已过期');
-  config.onSlotTap.call(page, { currentTarget: { dataset: { status: 'open' } } });
-  assert.match(e.toasts[3].title, /可预约/);
+  config.onSlotTap.call(page, { currentTarget: { dataset: { status: 'open', courtId: 'c1', hour: 8 } } });
+  assert.equal(e.navigations.length, 1);
+  assert.match(e.navigations[0].url, /^\/pages\/reservation-apply\/reservation-apply\?/);
+  assert.match(e.navigations[0].url, /hours=8/);
 
   const next = view.dateOptions()[2];
   config.onDateChange.call(page, { detail: { value: next } });

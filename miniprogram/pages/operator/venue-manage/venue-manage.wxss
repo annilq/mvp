@@ -44,3 +44,9 @@
               border-radius: var(--radius-card); padding: var(--s4); max-width: 680rpx; margin: 0 auto; }
 .modal-card .u-input { margin-top: var(--s2); }
 .modal-card .actions { margin-top: var(--s3); }
+.pending-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.pending-head .badge { min-width: 48rpx; height: 48rpx; line-height: 48rpx; text-align: center;
+                       border-radius: 50%; background: var(--marker); color: var(--on-marker); font-weight: 800; }
+.pending-item { margin-top: var(--s3); padding-top: var(--s2); border-top: 1rpx solid var(--paper-soft); }
+.pending-title { font-weight: 800; font-size: var(--fs-body); }
+.pending-item .actions { margin-top: var(--s2); }

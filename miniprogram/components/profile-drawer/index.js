@@ -24,6 +24,7 @@ Component({
     onAdminHome() { this.triggerEvent('adminhome'); },
     onVenueApply() { this.triggerEvent('venueapply'); },
     onMyVenues() { this.triggerEvent('myvenues'); },
+    onMyReservations() { wx.navigateTo({ url: '/pages/reservation-list/reservation-list' }); },
     onChooseAvatar(e) {
       const path = e.detail.avatarUrl;
       if (!path) return;

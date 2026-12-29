@@ -57,6 +57,8 @@
     </view>
 
     <view class="drawer-footer">
+      <view class="feedback-entry" bindtap="onMyReservations" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="我的预约">我的预约</view>
       <view wx:if="{{isVenueOperator}}" class="feedback-entry admin-entry" bindtap="onMyVenues" hover-class="u-tap-hover" hover-stay-time="60"
             aria-role="button" aria-label="我的场馆">我的场馆</view>
       <view wx:if="{{!isVenueOperator && !isOperator}}" class="feedback-entry admin-entry" bindtap="onVenueApply" hover-class="u-tap-hover" hover-stay-time="60"

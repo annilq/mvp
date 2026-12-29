@@ -41,6 +41,13 @@ Page({
     blockModalOpen: false,
     blockTarget: null,
     blockReason: '',
+    pendingReservations: [],
+    pendingCount: 0,
+    pendingLoading: false,
+    pendingError: '',
+    rejectModalOpen: false,
+    rejectTarget: null,
+    rejectReason: '',
     legend: view.SLOT_LEGEND,
     addCode: '',
     addPhysicalLabel: '',
@@ -53,6 +60,10 @@ Page({
 
   onLoad(options = {}) {
     this.setData({ venueId: options.venueId || '' }, () => this.load());
+  },
+
+  onShow() {
+    if (this._didLoad) this.load();
   },
 
   onPullDownRefresh() {
@@ -89,8 +100,84 @@ Page({
         venueIndex,
         venueId: venues[venueIndex]._id
       });
-      return this.loadCourts();
-    }).catch(e => this.setData({ loading: false, error: e.message }));
+      return this.loadCourts().then(() => this.loadPending());
+    }).then(() => { this._didLoad = true; })
+      .catch(e => { this._didLoad = true; this.setData({ loading: false, error: e.message }); });
+  },
+
+  loadPending() {
+    if (!this.data.venueId) {
+      this.setData({ pendingReservations: [], pendingCount: 0, pendingLoading: false, pendingError: '' });
+      return Promise.resolve();
+    }
+    this.setData({ pendingLoading: true, pendingError: '' });
+    return api.call('listReservations', { scope: 'venue' }).then(r => {
+      const rows = (r.reservations || []).filter(item => view.isPendingApplied(item));
+      const pending = rows.map(item => Object.assign({}, item, {
+        statusText: '已申请，待确认',
+        timeRange: item.start && item.end ? item.start + '-' + item.end : ''
+      }));
+      this.setData({
+        pendingReservations: pending,
+        pendingCount: typeof r.pendingCount === 'number' ? r.pendingCount : pending.length,
+        pendingLoading: false,
+        pendingError: ''
+      });
+    }).catch(e => this.setData({
+      pendingReservations: [], pendingCount: 0, pendingLoading: false, pendingError: e.message
+    }));
+  },
+
+  onContactApplicant(e) {
+    const idx = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const item = (this.data.pendingReservations || [])[idx];
+    if (!item || !item.contactPhone) return;
+    wx.makePhoneCall({ phoneNumber: item.contactPhone });
+  },
+
+  onConfirmReservation(e) {
+    const idx = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const item = (this.data.pendingReservations || [])[idx];
+    if (!item) return;
+    this.setData({ pendingError: '' });
+    return api.call('confirmReservation', { reservationId: item._id }).then(() => {
+      wx.showToast({ title: '已确认预约', icon: 'success' });
+      return Promise.all([this.loadPending(), this.loadDaySlots()]);
+    }).catch(err => {
+      this.setData({ pendingError: err.message });
+      wx.showToast({ title: err.message, icon: 'none' });
+    });
+  },
+
+  onRejectReservation(e) {
+    const idx = Number(((e.currentTarget || {}).dataset || {}).index || 0);
+    const item = (this.data.pendingReservations || [])[idx];
+    if (!item) return;
+    this.setData({ rejectModalOpen: true, rejectTarget: item, rejectReason: '', pendingError: '' });
+  },
+
+  onRejectReasonInput(e) {
+    this.setData({ rejectReason: (e.detail && e.detail.value) || '' });
+  },
+
+  onCancelReject() {
+    this.setData({ rejectModalOpen: false, rejectTarget: null, rejectReason: '' });
+  },
+
+  onConfirmReject() {
+    const target = this.data.rejectTarget;
+    if (!target) return;
+    return api.call('rejectReservation', {
+      reservationId: target._id,
+      rejectReason: this.data.rejectReason
+    }).then(() => {
+      this.setData({ rejectModalOpen: false, rejectTarget: null, rejectReason: '', pendingError: '' });
+      wx.showToast({ title: '已拒绝申请', icon: 'none' });
+      return this.loadPending();
+    }).catch(err => {
+      this.setData({ pendingError: err.message });
+      wx.showToast({ title: err.message, icon: 'none' });
+    });
   },
 
   loadCourts() {

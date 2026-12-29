@@ -1,0 +1,45 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" wx:if="{{authRequired}}" bindtap="login" hover-class="u-tap-hover" aria-role="button" aria-label="登录并重试">登录并重试</view>
+    <view class="retry" wx:else bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <block wx:if="{{venue && !loading && !error}}">
+    <view class="u-card">
+      <view class="u-marker-title">{{venue.name}}</view>
+      <view class="u-hint" wx:if="{{venue.address}}">{{venue.address}}</view>
+      <view class="u-sec">预约时段</view>
+      <view class="info u-num">日期：{{date}}</view>
+      <view class="info u-num">时段：{{timeRange}}</view>
+      <view class="info u-num">场地：{{courtLabel}}</view>
+      <view class="info u-num" wx:if="{{physicalLabel && physicalLabel !== courtCode}}">实际场地编号（现场标牌）：{{physicalLabel}}</view>
+      <view class="u-note">提交申请不会立即占用时段，运营者联系确认后才会锁场。</view>
+    </view>
+
+    <block wx:if="{{entranceNote}}">
+      <view class="u-sec">入口视角</view>
+      <view class="u-card"><view class="pre-wrap">{{entranceNote}}</view></view>
+    </block>
+
+    <view class="u-sec">组织者信息</view>
+    <view class="u-card">
+      <view class="label">组织者姓名</view>
+      <input class="u-input" wx:if="{{!submitting}}" maxlength="30" value="{{organizerName}}"
+             bindinput="onNameInput" placeholder="请填写组织者姓名"
+             placeholder-class="u-placeholder" aria-label="组织者姓名"/>
+      <view class="label">联系电话（11 位）</view>
+      <input class="u-input u-num" wx:if="{{!submitting}}" type="number" maxlength="11" value="{{contactPhone}}"
+             bindinput="onPhoneInput" placeholder="供运营者联系确认"
+             placeholder-class="u-placeholder" aria-label="联系电话"/>
+      <view class="label">备注（选填）</view>
+      <input class="u-input" wx:if="{{!submitting}}" maxlength="300" value="{{note}}"
+             bindinput="onNoteInput" placeholder="如预计人数、水平要求"
+             placeholder-class="u-placeholder" aria-label="备注"/>
+      <view class="u-err" wx:if="{{formError}}">{{formError}}</view>
+      <view class="u-btn u-btn-primary full submit" bindtap="onSubmit" hover-class="u-tap-hover"
+            aria-role="button" aria-label="提交预约申请">{{submitting ? '正在提交…' : '提交预约申请'}}</view>
+    </view>
+  </block>
+</view>

@@ -116,8 +116,17 @@ Page({
   onSlotTap(e) {
     const dataset = (e.currentTarget && e.currentTarget.dataset) || {};
     const status = dataset.status;
+    if (status === 'open' && dataset.courtId && Number.isInteger(Number(dataset.hour))) {
+      const hour = Number(dataset.hour);
+      wx.navigateTo({
+        url: '/pages/reservation-apply/reservation-apply?venueId=' + encodeURIComponent(this.data.venueId)
+          + '&courtId=' + encodeURIComponent(dataset.courtId)
+          + '&date=' + encodeURIComponent(this.data.date)
+          + '&hours=' + hour
+      });
+      return;
+    }
     const messages = {
-      open: '该时段可预约，预约申请功能即将开放',
       mine: '已申请，待确认',
       reserved: '已约',
       blocked: '该时段已锁场',

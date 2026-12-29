@@ -181,6 +181,16 @@ function dateOptions(now = new Date()) {
   return list;
 }
 
+function isPendingApplied(item, now = new Date()) {
+  const r = item || {};
+  if (r.status !== 'applied') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date || '');
+  const h = /^(\d{1,2}):/.exec(r.start || '');
+  if (!m || !h) return false;
+  const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(h[1]), 0, 0);
+  return start.getTime() > now.getTime();
+}
+
 function groupSlotGrid(courts, slots, options = {}) {
   const byCourt = new Map();
   for (const slot of (slots || [])) {
@@ -216,5 +226,5 @@ module.exports = {
   formatWeekdays, formatOpenRules, formatClaimStatus, contactSummary,
   activeCourtCount, buildVenueCard, buildVenueView, todayDate,
   defaultCourtName, formatCourtLabel, suggestCourtCode,
-  SLOT_STATUS_TEXT, SLOT_LEGEND, slotStateText, formatSlotRange, dateOptions, groupSlotGrid
+  SLOT_STATUS_TEXT, SLOT_LEGEND, slotStateText, formatSlotRange, dateOptions, isPendingApplied, groupSlotGrid
 };

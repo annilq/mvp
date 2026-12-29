@@ -7,6 +7,7 @@ const app = require('./operator-application');
 const venueDomain = require('./venues');
 const courtDomain = require('./courts');
 const slotDomain = require('./slots');
+const reservationDomain = require('./reservations');
 
 const db = cloud.database();
 const _ = db.command;
@@ -1054,6 +1055,15 @@ async function handle(action, data, openid) {
   if (action === 'getVenueSlots') return slotDomain.getVenueSlots(slotCollections, data, openid, new Date());
   if (action === 'blockVenueSlot') return slotDomain.blockVenueSlot(slotCollections, data, openid, new Date());
   if (action === 'unblockVenueSlot') return slotDomain.unblockVenueSlot(slotCollections, data, openid, new Date());
+
+  const reservationCollections = Object.assign({}, slotCollections, { in: list => _.in(list) });
+  if (action === 'applyReservation') {
+    await requirePlayer(openid);
+    return reservationDomain.applyReservation(reservationCollections, data, openid, new Date());
+  }
+  if (action === 'confirmReservation') return reservationDomain.confirmReservation(reservationCollections, data, openid, new Date());
+  if (action === 'rejectReservation') return reservationDomain.rejectReservation(reservationCollections, data, openid, new Date());
+  if (action === 'listReservations') return reservationDomain.listReservations(reservationCollections, data, openid, new Date());
 
   fail('UNKNOWN_ACTION');
 }
