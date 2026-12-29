@@ -1,0 +1,86 @@
+<view class="page">
+  <court-lines/>
+  <goat-loading wx:if="{{loading && !error}}"/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" wx:if="{{authRequired}}" bindtap="login" hover-class="u-tap-hover" aria-role="button" aria-label="登录并重试">登录并重试</view>
+    <view class="retry" wx:else bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+  <view class="u-empty" wx:if="{{!venue && !loading && !error}}">暂无场馆信息</view>
+  <block wx:if="{{venue}}">
+    <view class="u-card hero">
+      <swiper class="carousel" wx:if="{{venue.photoUrls.length}}"
+              indicator-dots="{{venue.photoUrls.length > 1}}" circular="{{venue.photoUrls.length > 1}}">
+        <swiper-item wx:for="{{venue.photoUrls}}" wx:key="*this">
+          <image class="carousel-img" src="{{item}}" mode="aspectFill"
+                 data-urls="{{venue.photoUrls}}" data-current="{{item}}"
+                 bindtap="onPreviewImage" hover-class="u-tap-hover"
+                 aria-role="button" aria-label="全屏查看场馆照片"></image>
+        </swiper-item>
+      </swiper>
+      <view class="title-row">
+        <text class="title">{{venue.name}}</text>
+        <text class="claim u-hint" wx:if="{{venue.claimStatusText}}">{{venue.claimStatusText}}</text>
+      </view>
+      <view class="u-hint u-num" wx:if="{{venue.priceHint}}">参考价：{{venue.priceHint}}</view>
+      <view class="u-hint u-num" wx:if="{{venue.activeCourtCountText}}">{{venue.activeCourtCountText}}</view>
+      <view class="u-hint" wx:if="{{date}}">查看日期：{{date}}</view>
+    </view>
+
+    <view class="u-sec">位置与导航</view>
+    <view class="u-card">
+      <view wx:if="{{venue.address}}">{{venue.address}}</view>
+      <view class="u-hint u-num" wx:if="{{venue.hasLocation}}">坐标：{{venue.latitude}}，{{venue.longitude}}</view>
+      <view class="u-btn u-btn-primary nav-btn" wx:if="{{venue.hasLocation}}"
+            bindtap="onOpenLocation" hover-class="u-tap-hover" aria-role="button" aria-label="打开地图导航">导航前往</view>
+    </view>
+
+    <block wx:if="{{venue.openRulesText}}">
+      <view class="u-sec">运营时间</view>
+      <view class="u-card"><view class="pre-wrap">{{venue.openRulesText}}</view></view>
+    </block>
+
+    <block wx:if="{{venue.entranceNote || venue.layoutPhotoUrl}}">
+      <view class="u-sec">入口视角</view>
+      <view class="u-card">
+        <view class="pre-wrap" wx:if="{{venue.entranceNote}}">{{venue.entranceNote}}</view>
+        <image class="layout-img" wx:if="{{venue.layoutPhotoUrl}}" src="{{venue.layoutPhotoUrl}}" mode="aspectFit"
+               bindtap="onPreviewLayout" hover-class="u-tap-hover"
+               aria-role="button" aria-label="全屏查看入口视角示意图"></image>
+      </view>
+    </block>
+
+    <view class="u-sec">联系方式</view>
+    <view class="u-card">
+      <view wx:if="{{venue.operatorContact}}">联系人：{{venue.operatorContact}}</view>
+      <view class="contact-row" wx:if="{{venue.contactPhone}}">
+        <text class="contact-text u-num">电话：{{venue.contactPhone}}</text>
+        <view class="u-btn u-btn-ghost action" bindtap="onCallPhone" hover-class="u-tap-hover"
+              aria-role="button" aria-label="拨打电话">拨号</view>
+      </view>
+      <view class="contact-row" wx:if="{{venue.contactWechat}}">
+        <text class="contact-text">微信：{{venue.contactWechat}}</text>
+        <view class="u-btn u-btn-ghost action" bindtap="onCopyWechat" hover-class="u-tap-hover"
+              aria-role="button" aria-label="复制微信号">复制</view>
+      </view>
+      <view class="u-hint" wx:if="{{!venue.contactPhone && !venue.contactWechat}}">暂未填写联系方式</view>
+    </view>
+
+    <block wx:if="{{venue.notices}}">
+      <view class="u-sec">注意事项</view>
+      <view class="u-card"><view class="pre-wrap">{{venue.notices}}</view></view>
+    </block>
+    <block wx:if="{{venue.bookingNote}}">
+      <view class="u-sec">预约说明</view>
+      <view class="u-card"><view class="pre-wrap">{{venue.bookingNote}}</view></view>
+    </block>
+    <block wx:if="{{venue.parkingNote}}">
+      <view class="u-sec">停车说明</view>
+      <view class="u-card"><view class="pre-wrap">{{venue.parkingNote}}</view></view>
+    </block>
+    <block wx:if="{{venue.description}}">
+      <view class="u-sec">场馆介绍</view>
+      <view class="u-card"><view class="pre-wrap">{{venue.description}}</view></view>
+    </block>
+  </block>
+</view>
