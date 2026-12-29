@@ -1,5 +1,10 @@
 <view class="page">
   <court-lines/>
+  <view class="submit-bar" bindtap="onGoSubmit" hover-class="u-tap-hover"
+        aria-role="button" aria-label="提交新场馆">
+    <view class="submit-text">没找到常去的球场？提交新场馆</view>
+    <view class="submit-cta">+ 提交</view>
+  </view>
   <view class="sub-tabs">
     <view class="sub-tab {{subTab==='nearby'?'on':''}}" data-mode="nearby" bindtap="onSwitchSubTab"
           hover-class="u-tap-hover" aria-role="button" aria-label="附近的球场">附近的球场</view>

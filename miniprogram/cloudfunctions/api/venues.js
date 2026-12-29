@@ -1,7 +1,8 @@
 const auth = require('./auth');
 const app = require('./operator-application');
+const duplicate = require('./venue-duplicate');
 
-const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'region'];
+const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'region', 'isPaid'];
 const PENDING_FIELDS = ['photoIds', 'layoutPhotoId', 'operatorContact', 'contactPhone', 'contactWechat',
   'location',
   'description', 'notices', 'entranceNote'];
@@ -142,6 +143,10 @@ function splitFields(input, status, current = {}, openid = current.operatorOpeni
       case 'photoIds': assign(key, validatePhotos(raw, openid)); break;
       case 'location': assign(key, validateLocation(raw)); break;
       case 'region': assign(key, validateRegion(raw)); break;
+      case 'isPaid':
+        if (typeof raw !== 'boolean') fail('BAD_IS_PAID');
+        assign(key, raw);
+        break;
       case 'layoutPhotoId': {
         const layout = validateLayoutPhoto(raw, openid);
         if (layout) assign(key, layout);
@@ -276,6 +281,53 @@ function buildStatusDecision(venue, input, now = new Date()) {
   return { set: { status, updatedAt: now }, remove };
 }
 
+function buildSubmissionDoc(input, openid, now = new Date()) {
+  const data = input || {};
+  const name = text(data.name, 40, 'BAD_VENUE_NAME');
+  if (!Array.isArray(data.photoIds) || data.photoIds.length !== 1) fail('BAD_PHOTO');
+  const photoIds = validatePhotos(data.photoIds, openid);
+  const location = validateLocation(data.location);
+  const region = validateRegion(data.region);
+  if (typeof data.isPaid !== 'boolean') fail('BAD_IS_PAID');
+  const doc = {
+    name, photoIds, location, region, isPaid: data.isPaid,
+    source: 'user_submitted', submittedBy: openid, claimStatus: 'unclaimed',
+    status: 'pending', createdAt: now, updatedAt: now
+  };
+  if (data.note !== undefined && data.note !== null && data.note !== '') {
+    doc.note = optionalText(data.note, 500, 'BAD_VENUE_DETAIL');
+  }
+  return doc;
+}
+
+function duplicateError(result) {
+  const err = new Error('DUPLICATE_VENUE');
+  err.duplicates = result.duplicates;
+  err.truncated = !!result.truncated;
+  return err;
+}
+
+async function checkVenueDuplicate(collections, data) {
+  const input = data || {};
+  text(input.name, 40, 'BAD_VENUE_NAME');
+  validateLocation(input.location);
+  validateRegion(input.region);
+  const found = await duplicate.findDuplicateCandidates(collections, input);
+  const result = duplicate.findDuplicates(input, found.rows);
+  result.truncated = result.truncated || found.truncated;
+  return result;
+}
+
+async function submitVenue(collections, data, openid, now = new Date()) {
+  const doc = buildSubmissionDoc(data, openid, now);
+  const found = await duplicate.findDuplicateCandidates(collections, doc);
+  const result = duplicate.findDuplicates(doc, found.rows);
+  result.truncated = result.truncated || found.truncated;
+  if (result.duplicates.length) throw duplicateError(result);
+  const added = await collections.venues.add({ data: doc });
+  return { venueId: added._id, truncated: result.truncated };
+}
+
 function publicVenue(venue) {
   const out = Object.assign({}, venue);
   delete out.pendingUpdate;
@@ -390,8 +442,15 @@ async function updateVenue(collections, data, openid, now = new Date()) {
 async function reviewVenue(collections, data, openid, now = new Date()) {
   auth.requireOperator(openid);
   const current = await findById(collections.venues, data.venueId);
+  const fields = data && data.fields;
+  const parts = fields && typeof fields === 'object'
+    ? splitFields(fields, current.status, current, openid) : null;
+  if (parts && has(fields, 'courtLabelStyle') && fields.courtLabelStyle !== current.courtLabelStyle) {
+    fail('BAD_COURT_LABEL_STYLE');
+  }
   const decision = buildReviewDecision(current, data, now);
-  const patch = Object.assign({}, decision.set);
+  if (parts && Object.keys(parts.pending).length) Object.assign(decision.set, parts.pending);
+  const patch = Object.assign({}, parts ? parts.direct : {}, decision.set);
   for (const key of decision.remove) patch[key] = collections.remove();
   await collections.venues.where({ _id: current._id }).update({ data: patch });
   await collections.adminLogs.add({ data: app.logEntry(openid, 'reviewVenue', 'venue', current._id,
@@ -479,5 +538,6 @@ module.exports = {
   createVenue, updateVenue, reviewVenue, resubmitVenue, transferVenueOwner, setVenueStatus,
   listVenues, getVenueDetail,
   validateRegion, haversineKm, buildNearbyResult, buildAllResult,
-  listNearbyVenues, listAllVenues
+  listNearbyVenues, listAllVenues,
+  checkVenueDuplicate, submitVenue
 };

@@ -170,5 +170,9 @@ Page({
       return hasFilter ? api.call('listAllVenues', filters) : unfiltered;
     }).then(result => this.renderVenues(result, false))
       .catch(e => this.setData({ loading: false, error: e.message || '加载球场列表失败' }));
+  },
+
+  onGoSubmit() {
+    wx.navigateTo({ url: '/pages/venue-submit/venue-submit' });
   }
 });

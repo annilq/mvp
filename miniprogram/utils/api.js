@@ -2,6 +2,7 @@ function errorCode(raw) {
   const msg = String(raw || 'REQUEST_FAILED');
   if (/PLAYER_NOT_FOUND/i.test(msg)) return 'PLAYER_NOT_FOUND';
   if (/does not exist|NO_MATCH/i.test(msg)) return 'NOT_FOUND';
+  if (/DUPLICATE_VENUE/i.test(msg)) return 'DUPLICATE_VENUE';
   return 'REQUEST_FAILED';
 }
 
@@ -12,6 +13,8 @@ function call(action, data) {
       if (!r.ok) {
         const err = new Error(friendlyError(r.error));
         err.code = errorCode(r.error);
+        if (r.duplicates) err.duplicates = r.duplicates;
+        if (r.truncated) err.truncated = r.truncated;
         throw err;
       }
       return r;
@@ -103,7 +106,8 @@ function friendlyError(raw) {
     [/VENUE_NOT_RESUBMITTABLE/i, '当前场馆状态不能重提或审核'],
     [/VENUE_OPERATOR_NOT_ACTIVE/i, '仅可转交给已授权的场地运营者'],
     [/BAD_OPERATOR_OPENID/i, '请选择接手场馆的场地运营者'],
-    [/BAD_VENUE_STATUS/i, '场馆状态不正确']
+    [/BAD_VENUE_STATUS/i, '场馆状态不正确'],
+    [/BAD_IS_PAID/i, '请选择是否收费']
   ];
   for (const [re, text] of rules) if (re.test(msg)) return text;
   return '操作未完成，请稍后重试';
@@ -181,4 +185,4 @@ function submitFeedback(input) {
     });
 }
 
-module.exports = { call, label, resolveAvatar, resolveAvatars, errorCode, submitFeedback };
+module.exports = { call, label, resolveAvatar, resolveAvatars, errorCode, friendlyError, submitFeedback };
