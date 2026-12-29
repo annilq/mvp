@@ -7,6 +7,46 @@
 
   <view class="u-card section">
     <view class="head">
+      <view class="u-marker-title">场馆资料审核</view>
+      <view class="new-btn" bindtap="onCreateVenue" hover-class="u-tap-hover"
+            aria-role="button" aria-label="录入新场馆">+ 录入场馆</view>
+    </view>
+    <view wx:if="{{venueError}}" class="u-err">
+      <text>{{venueError}}</text>
+      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载场馆">重试</view>
+    </view>
+    <goat-loading wx:if="{{venueLoading && !venueError}}"/>
+    <view wx:if="{{!venueLoading && !venueError && !venues.length}}" class="u-empty">暂无待审核场馆或资料变更</view>
+    <view wx:if="{{venueTruncated}}" class="u-hint">仅显示最近 1000 条场馆</view>
+
+    <view wx:for="{{venues}}" wx:key="_id" class="venue">
+      <view class="row">
+        <view class="name">{{item.name}}</view>
+        <view class="badge {{item.status}}">{{item.statusText}}</view>
+      </view>
+      <view class="meta">{{item.location.address || '未填写地址'}} · {{item.createdText}}</view>
+      <view wx:if="{{item.reviewReason}}" class="meta reason">审核说明：{{item.reviewReason}}</view>
+      <view wx:if="{{item.hasPendingUpdate}}" class="diffs">
+        <view class="u-hint">待审核资料变更（球员仍看到旧资料）</view>
+        <view wx:for="{{item.diffs}}" wx:for-item="diff" wx:key="key" class="diff">
+          <view class="diff-label">{{diff.label}}</view>
+          <view class="u-hint u-num">原：{{diff.oldText}}</view>
+          <view class="diff-new u-num">新：{{diff.newText}}</view>
+        </view>
+      </view>
+      <view class="actions">
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onEditVenue"
+                aria-role="button" aria-label="编辑场馆 {{item.name}}">编辑资料</button>
+        <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveVenue"
+                aria-role="button" aria-label="审核通过场馆 {{item.name}}">通过</button>
+        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
+                bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="u-card section">
+    <view class="head">
       <view class="u-marker-title">系统公告</view>
       <view class="new-btn" bindtap="onCreate" hover-class="u-tap-hover"
             aria-role="button" aria-label="新建公告">+ 新建</view>
@@ -94,6 +134,23 @@
       <view class="modal-actions">
         <button class="u-btn u-btn-ghost btn" bindtap="onCancelGrant">取消</button>
         <button class="u-btn u-btn-primary btn" bindtap="onConfirmGrant">确认</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-root {{venueRejectOpen ? 'open' : ''}}">
+    <view class="mask" bindtap="onCancelVenueReject" aria-hidden="true"></view>
+    <view wx:if="{{venueRejectOpen}}" class="modal-card">
+      <view class="u-marker-title">拒绝场馆审核</view>
+      <view class="u-hint">{{venueRejectName}}：请填写拒绝原因，修改后可由场馆负责人重提。</view>
+      <view wx:if="{{venueRejectOpen}}" class="u-field">
+        <textarea class="u-input reason-input" maxlength="300" value="{{venueRejectReason}}"
+                  placeholder="填写拒绝原因" placeholder-class="u-placeholder"
+                  bindinput="onVenueRejectReason" aria-label="场馆拒绝原因" />
+      </view>
+      <view class="modal-actions">
+        <button class="u-btn u-btn-ghost btn" bindtap="onCancelVenueReject">取消</button>
+        <button class="u-btn u-btn-primary btn" bindtap="onConfirmVenueReject">确认拒绝</button>
       </view>
     </view>
   </view>

@@ -1,0 +1,339 @@
+const api = require('../../../utils/api');
+
+const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
+const STYLE_OPTIONS = [
+  { value: 'number', label: '数字 1、2、3、4', defaultName: '1号场' },
+  { value: 'letter', label: '字母 A、B、C、D', defaultName: 'A场' }
+];
+const STATUS_TEXT = { pending: '待审核', active: '已上线', disabled: '已停用' };
+const PHOTO_PREFIX = 'avatars/venues/';
+const LAYOUT_PREFIX = 'avatars/venue-layout/';
+
+function dayFlags(weekdays) {
+  const list = Array.isArray(weekdays) ? weekdays : [];
+  return DAY_LABELS.map((_, i) => list.indexOf(i + 1) >= 0);
+}
+
+function normalizeRule(rule) {
+  const weekdays = [];
+  (rule.dayFlags || []).forEach((on, i) => { if (on) weekdays.push(i + 1); });
+  return { weekdays, start: rule.start, end: rule.end, dayFlags: dayFlags(weekdays) };
+}
+
+function defaultRules() {
+  const weekdays = [1, 2, 3, 4, 5];
+  return [{ weekdays, start: '08:00', end: '22:00', dayFlags: dayFlags(weekdays) }];
+}
+
+Page({
+  data: {
+    ready: false, error: '', submitting: '', venueId: '', status: '', statusText: '', reviewReason: '',
+    name: '', operatorContact: '', contactPhone: '', contactWechat: '',
+    photoIds: [], photoUrls: [], layoutPhotoId: '', layoutPhotoUrl: '',
+    locationAddress: '', locationName: '', latitude: '', longitude: '',
+    province: '', city: '', district: '', isPaid: false,
+    openRules: defaultRules(), dayLabels: DAY_LABELS, closedDatesText: '',
+    description: '', notices: '', priceHint: '', bookingNote: '', parkingNote: '', entranceNote: '',
+    courtLabelStyle: 'number', styleIndex: 0, styleLabels: STYLE_OPTIONS.map(o => o.label),
+    firstCourtName: '', firstCourtPhysicalLabel: ''
+  },
+
+  onLoad(options) {
+    this.venueId = options && options.id ? options.id : '';
+    this.sessionUploads = [];
+    this.committedPhotoIds = [];
+    this.committedLayoutPhotoId = '';
+    this.setData({ venueId: this.venueId });
+    if (this.venueId) {
+      wx.setNavigationBarTitle({ title: '编辑场馆资料' });
+      this.load();
+    } else {
+      this.setData({ ready: true });
+    }
+  },
+
+  onUnload() {
+    if (this.sessionUploads && this.sessionUploads.length) {
+      wx.cloud.deleteFile({ fileList: this.sessionUploads }).catch(() => {});
+      this.sessionUploads = [];
+    }
+  },
+
+  load() {
+    this.setData({ error: '' });
+    return api.call('listVenues', { review: true }).then(r => {
+      const found = (r.venues || []).find(v => v._id === this.venueId);
+      if (!found) {
+        this.setData({ ready: false, error: '场馆不存在或无权编辑' });
+        return;
+      }
+      const loc = found.location || {};
+      const region = found.region || {};
+      const photoIds = Array.isArray(found.photoIds) ? found.photoIds : [];
+      const layoutPhotoId = found.layoutPhotoId || '';
+      const openRules = Array.isArray(found.openRules) && found.openRules.length
+        ? found.openRules.map(rule => Object.assign({ dayFlags: dayFlags(rule.weekdays) }, rule)) : defaultRules();
+      this.committedPhotoIds = photoIds.slice();
+      this.committedLayoutPhotoId = layoutPhotoId;
+      this.setData({
+        ready: true, status: found.status || '', statusText: STATUS_TEXT[found.status] || '待审核',
+        reviewReason: found.reviewReason || '',
+        name: found.name || '', operatorContact: found.operatorContact || '',
+        contactPhone: found.contactPhone || '', contactWechat: found.contactWechat || '',
+        photoIds, photoUrls: photoIds.slice(), layoutPhotoId, layoutPhotoUrl: layoutPhotoId,
+        locationAddress: loc.address || '', locationName: loc.name || '',
+        latitude: loc.latitude === undefined || loc.latitude === null ? '' : loc.latitude,
+        longitude: loc.longitude === undefined || loc.longitude === null ? '' : loc.longitude,
+        province: region.province || '', city: region.city || '', district: region.district || '',
+        isPaid: !!found.isPaid, openRules,
+        closedDatesText: Array.isArray(found.closedDates) ? found.closedDates.join(',') : '',
+        description: found.description || '', notices: found.notices || '', priceHint: found.priceHint || '',
+        bookingNote: found.bookingNote || '', parkingNote: found.parkingNote || '',
+        entranceNote: found.entranceNote || '',
+        courtLabelStyle: found.courtLabelStyle || 'number',
+        styleIndex: found.courtLabelStyle === 'letter' ? 1 : 0
+      });
+      return this.resolvePhotos();
+    }).catch(e => {
+      this.setData({ ready: false, error: e.message });
+    });
+  },
+
+  resolvePhotos() {
+    const urls = this.data.photoIds.concat(this.data.layoutPhotoId ? [this.data.layoutPhotoId] : []);
+    return api.resolveAvatars(urls).then(map => {
+      this.setData({
+        photoUrls: this.data.photoIds.map(id => map[id] || id),
+        layoutPhotoUrl: this.data.layoutPhotoId ? (map[this.data.layoutPhotoId] || this.data.layoutPhotoId) : ''
+      });
+    });
+  },
+
+  onFieldInput(e) {
+    this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
+  },
+
+  onStyleChange(e) {
+    this.setData({ styleIndex: Number(e.detail.value), courtLabelStyle: STYLE_OPTIONS[Number(e.detail.value)].value });
+  },
+
+  onPaidChange(e) { this.setData({ isPaid: !!e.detail.value }); },
+
+  onToggleDay(e) {
+    const { rule, day } = e.currentTarget.dataset;
+    const idx = Number(rule), dayNum = Number(day);
+    const rules = this.data.openRules.map((r, i) => {
+      if (i !== idx) return r;
+      const flags = r.dayFlags.slice();
+      flags[dayNum - 1] = !flags[dayNum - 1];
+      return Object.assign({}, r, { dayFlags: flags });
+    });
+    this.setData({ openRules: rules });
+  },
+
+  onRuleTime(e) {
+    const { rule, part } = e.currentTarget.dataset;
+    const idx = Number(rule);
+    const rules = this.data.openRules.map((r, i) => i === idx ? Object.assign({}, r, { [part]: e.detail.value }) : r);
+    this.setData({ openRules: rules });
+  },
+
+  onAddRule() {
+    if (this.data.openRules.length >= 7) { wx.showToast({ title: '最多 7 条时段', icon: 'none' }); return; }
+    this.setData({ openRules: this.data.openRules.concat([{ dayFlags: dayFlags([]), start: '08:00', end: '22:00' }]) });
+  },
+
+  onDeleteRule(e) {
+    const idx = Number(e.currentTarget.dataset.rule);
+    if (this.data.openRules.length <= 1) { wx.showToast({ title: '至少保留一条时段', icon: 'none' }); return; }
+    this.setData({ openRules: this.data.openRules.filter((_, i) => i !== idx) });
+  },
+
+  onChooseLocation() {
+    wx.chooseLocation({
+      success: res => {
+        this.setData({
+          locationAddress: res.address || '', locationName: res.name || '',
+          latitude: typeof res.latitude === 'number' ? res.latitude : '',
+          longitude: typeof res.longitude === 'number' ? res.longitude : ''
+        });
+      },
+      fail: () => {
+        wx.showToast({ title: '未获取定位，可手工填写地址', icon: 'none' });
+      }
+    });
+  },
+
+  uploadOne(filePath, prefix, index) {
+    const openid = (getApp().globalData || {}).openid || 'unknown';
+    const ext = (String(filePath).split('.').pop() || 'png').replace(/[^a-zA-Z0-9]/g, '') || 'png';
+    const cloudPath = prefix + openid + '-' + Date.now() + '-' + index + '.' + ext;
+    return wx.cloud.uploadFile({ cloudPath, filePath }).then(r => {
+      this.sessionUploads.push(r.fileID);
+      return r.fileID;
+    }).catch(() => { throw new Error('图片上传失败，请稍后重试'); });
+  },
+
+  onChoosePhotos() {
+    const remain = 5 - this.data.photoIds.length;
+    if (remain <= 0) return;
+    wx.chooseMedia({
+      count: remain, mediaType: ['image'], sourceType: ['album', 'camera'],
+      success: res => {
+        const files = (res.tempFiles || []).map(f => f.tempFilePath);
+        if (!files.length) return;
+        wx.showLoading({ title: '上传中', mask: true });
+        const uploaded = [];
+        files.reduce((chain, path, i) => chain.then(() => this.uploadOne(path, PHOTO_PREFIX, i)
+          .then(id => uploaded.push(id))), Promise.resolve())
+          .then(() => {
+            wx.hideLoading();
+            this.setData({ photoIds: this.data.photoIds.concat(uploaded) });
+            return this.resolvePhotos();
+          })
+          .catch(err => {
+            wx.hideLoading();
+            this.rollbackUploads();
+            wx.showToast({ title: err.message, icon: 'none' });
+          });
+      },
+      fail: () => {}
+    });
+  },
+
+  onChooseLayout() {
+    wx.chooseMedia({
+      count: 1, mediaType: ['image'], sourceType: ['album', 'camera'],
+      success: res => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        wx.showLoading({ title: '上传中', mask: true });
+        this.uploadOne(path, LAYOUT_PREFIX, 0).then(id => {
+          wx.hideLoading();
+          this.setData({ layoutPhotoId: id });
+          return this.resolvePhotos();
+        }).catch(err => {
+          wx.hideLoading();
+          this.rollbackUploads();
+          wx.showToast({ title: err.message, icon: 'none' });
+        });
+      },
+      fail: () => {}
+    });
+  },
+
+  onDeletePhoto(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    this.setData({
+      photoIds: this.data.photoIds.filter((_, i) => i !== idx),
+      photoUrls: this.data.photoUrls.filter((_, i) => i !== idx)
+    });
+  },
+
+  onDeleteLayout() {
+    this.setData({ layoutPhotoId: '', layoutPhotoUrl: '' });
+  },
+
+  onPreviewPhoto(e) {
+    wx.previewImage({ current: this.data.photoUrls[Number(e.currentTarget.dataset.index)], urls: this.data.photoUrls });
+  },
+
+  onPreviewLayout() {
+    wx.previewImage({ current: this.data.layoutPhotoUrl, urls: [this.data.layoutPhotoUrl] });
+  },
+
+  rollbackUploads() {
+    const uploaded = this.sessionUploads.slice();
+    this.sessionUploads = [];
+    if (uploaded.length) wx.cloud.deleteFile({ fileList: uploaded }).catch(() => {});
+    const photoIds = this.data.photoIds.filter(id => uploaded.indexOf(id) < 0);
+    const layoutPhotoId = uploaded.indexOf(this.data.layoutPhotoId) >= 0 ? '' : this.data.layoutPhotoId;
+    this.setData({ photoIds, layoutPhotoId });
+    this.resolvePhotos();
+  },
+
+  buildPayload() {
+    const d = this.data;
+    const name = d.name.trim();
+    const operatorContact = d.operatorContact.trim();
+    const contactPhone = d.contactPhone.trim();
+    const contactWechat = d.contactWechat.trim();
+    const locationAddress = d.locationAddress.trim();
+    if (!name || !operatorContact || (!contactPhone && !contactWechat)) {
+      throw new Error('请填写场馆名称、联系人以及电话或微信');
+    }
+    if (!d.photoIds.length) throw new Error('请上传 1 至 5 张场馆照片');
+    if (!locationAddress) throw new Error('请填写场馆地址');
+    if (!d.entranceNote.trim()) throw new Error('请填写入口视角说明');
+    const rules = d.openRules.map(normalizeRule);
+    if (!rules.length || rules.some(r => !r.weekdays.length || r.start >= r.end)) {
+      throw new Error('请完整配置运营时间');
+    }
+    const location = { address: locationAddress };
+    if (d.locationName.trim()) location.name = d.locationName.trim();
+    if (d.latitude !== '' && d.longitude !== '') {
+      location.latitude = Number(d.latitude);
+      location.longitude = Number(d.longitude);
+    }
+    const closedDates = d.closedDatesText.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+    const payload = {
+      name, operatorContact, photoIds: d.photoIds, location,
+      openRules: rules, closedDates, layoutPhotoId: d.layoutPhotoId,
+      contactPhone, contactWechat, description: d.description.trim(),
+      notices: d.notices.trim(), priceHint: d.priceHint.trim(),
+      bookingNote: d.bookingNote.trim(), parkingNote: d.parkingNote.trim(),
+      entranceNote: d.entranceNote.trim()
+    };
+    const region = { province: d.province.trim(), city: d.city.trim(), district: d.district.trim() };
+    if (region.province && region.city && region.district) payload.region = region;
+    if (!this.venueId) {
+      payload.courtLabelStyle = d.courtLabelStyle;
+      if (d.firstCourtName.trim()) payload.firstCourtName = d.firstCourtName.trim();
+      if (d.firstCourtPhysicalLabel.trim()) payload.firstCourtPhysicalLabel = d.firstCourtPhysicalLabel.trim();
+    }
+    return payload;
+  },
+
+  onSubmit() {
+    if (this.data.submitting) return;
+    let payload;
+    try { payload = this.buildPayload(); } catch (e) {
+      wx.showToast({ title: e.message, icon: 'none' });
+      return;
+    }
+    if (!this.venueId) payload.isPaid = this.data.isPaid;
+    else payload.venueId = this.venueId;
+    this.setData({ submitting: true });
+    wx.showLoading({ title: '保存中', mask: true });
+    api.call(this.venueId ? 'updateVenue' : 'createVenue', payload)
+      .then(() => {
+        wx.hideLoading();
+        this.sessionUploads = [];
+        wx.showToast({ title: this.venueId ? '已保存' : '已提交待审核', icon: 'success' });
+        setTimeout(() => wx.navigateBack(), 800);
+      })
+      .catch(e => {
+        wx.hideLoading();
+        this.setData({ submitting: false });
+        this.rollbackUploads();
+        wx.showToast({ title: e.message, icon: 'none' });
+      });
+  },
+
+  onResubmit() {
+    if (this.data.submitting || !this.venueId) return;
+    this.setData({ submitting: true });
+    wx.showLoading({ title: '提交中', mask: true });
+    api.call('resubmitVenue', { venueId: this.venueId })
+      .then(() => {
+        wx.hideLoading();
+        wx.showToast({ title: '已重新提交审核', icon: 'success' });
+        setTimeout(() => wx.navigateBack(), 800);
+      })
+      .catch(e => {
+        wx.hideLoading();
+        this.setData({ submitting: false });
+        wx.showToast({ title: e.message, icon: 'none' });
+      });
+  }
+});

@@ -4,6 +4,7 @@ const auth = require('./auth');
 const meta = require('./session-meta');
 const announcements = require('./announcements');
 const app = require('./operator-application');
+const venueDomain = require('./venues');
 
 const db = cloud.database();
 const _ = db.command;
@@ -16,11 +17,14 @@ const feedbacks = db.collection('feedbacks');
 const roles = db.collection('roles');
 const announcementsCol = db.collection('announcements');
 const adminLogs = db.collection('admin_logs');
+const venues = db.collection('venues');
+const courts = db.collection('courts');
 
 let collectionsReady = false;
 async function ensureCollections() {
   if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements', 'admin_logs']) {
+  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements',
+    'admin_logs', 'venues', 'courts']) {
     try { await db.createCollection(name); } catch (e) {}
   }
   collectionsReady = true;
@@ -984,6 +988,14 @@ async function handle(action, data, openid) {
       '追加场馆授权：' + targetOpenid + '，' + decision.set.venueIds.join(','), now) });
     return { role: (await roles.doc(role._id).get()).data };
   }
+
+  const venueCollections = { venues, courts, roles, adminLogs, remove: () => _.remove() };
+  if (action === 'createVenue') return venueDomain.createVenue(venueCollections, data, openid, new Date());
+  if (action === 'updateVenue') return venueDomain.updateVenue(venueCollections, data, openid, new Date());
+  if (action === 'reviewVenue') return venueDomain.reviewVenue(venueCollections, data, openid, new Date());
+  if (action === 'resubmitVenue') return venueDomain.resubmitVenue(venueCollections, data, openid, new Date());
+  if (action === 'listVenues') return venueDomain.listVenues(venueCollections, data, openid);
+  if (action === 'getVenueDetail') return venueDomain.getVenueDetail(venueCollections, data);
 
   fail('UNKNOWN_ACTION');
 }

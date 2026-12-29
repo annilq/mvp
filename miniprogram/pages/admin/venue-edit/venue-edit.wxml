@@ -1,0 +1,170 @@
+<view class="page">
+  <court-lines/>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+  </view>
+
+  <view class="u-card form" wx:if="{{ready && !error}}">
+    <view class="u-marker-title">{{venueId ? '编辑场馆资料' : '录入新场馆'}}</view>
+    <view class="u-hint intro" wx:if="{{venueId}}">场馆状态：{{statusText}}。修改照片、联系方式、介绍或入口说明需运营人员重新审核；期间球员仍看到旧资料。</view>
+    <view class="u-hint intro" wx:else>提交后进入待审核状态，同时创建首个场地。</view>
+    <view class="u-note reason" wx:if="{{reviewReason}}">最近审核说明：{{reviewReason}}</view>
+
+    <view class="label">场馆名称（1 至 40 字）</view>
+    <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{name}}"
+           placeholder="填写场馆名称" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="name" aria-label="场馆名称"/>
+
+    <view class="setting" wx:if="{{!venueId}}">
+      <view class="setting-label">是否收费场馆</view>
+      <switch checked="{{isPaid}}" bindchange="onPaidChange" color="#ff7a29" aria-label="是否收费场馆"/>
+    </view>
+
+    <view class="label">运营者联系人（不超过 20 字）</view>
+    <input wx:if="{{ready}}" class="u-input" maxlength="20" value="{{operatorContact}}"
+           placeholder="填写联系人" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="operatorContact" aria-label="运营者联系人"/>
+
+    <view class="label">联系电话（11 位手机号，电话与微信至少填一项）</view>
+    <input wx:if="{{ready}}" class="u-input" type="number" maxlength="11" value="{{contactPhone}}"
+           placeholder="填写联系电话" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="contactPhone" aria-label="联系电话"/>
+
+    <view class="label">联系微信（不超过 40 字）</view>
+    <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{contactWechat}}"
+           placeholder="填写微信号" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="contactWechat" aria-label="联系微信"/>
+
+    <view class="label">场馆照片（1 至 5 张）</view>
+    <view class="photo-grid">
+      <view class="photo" wx:for="{{photoUrls}}" wx:key="*this">
+        <image src="{{item}}" mode="aspectFill" class="photo-img" bindtap="onPreviewPhoto" data-index="{{index}}"/>
+        <view class="photo-del" data-index="{{index}}" bindtap="onDeletePhoto" hover-class="u-tap-hover"
+              aria-role="button" aria-label="删除第 {{index + 1}} 张照片">×</view>
+      </view>
+      <view class="photo-add" wx:if="{{photoIds.length < 5}}" bindtap="onChoosePhotos" hover-class="u-tap-hover"
+            aria-role="button" aria-label="上传场馆照片">+ 上传</view>
+    </view>
+
+    <view class="label">位置与坐标</view>
+    <view class="u-btn u-btn-ghost row-btn" bindtap="onChooseLocation" hover-class="u-tap-hover"
+          aria-role="button" aria-label="选择场馆位置">{{latitude !== '' ? '重新选择位置' : '微信选点'}}</view>
+    <view class="u-hint">拒绝定位授权可直接手填地址，坐标可留空，此时详情页不显示导航。</view>
+    <input wx:if="{{ready}}" class="u-input" maxlength="120" value="{{locationAddress}}"
+           placeholder="场馆详细地址" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="locationAddress" aria-label="场馆地址"/>
+    <input wx:if="{{ready}}" class="u-input" maxlength="60" value="{{locationName}}"
+           placeholder="位置点名称（选填）" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="locationName" aria-label="位置点名称"/>
+    <view class="u-hint coord u-num" wx:if="{{latitude !== ''}}">纬度 {{latitude}} · 经度 {{longitude}}</view>
+    <view class="field-row region">
+      <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{province}}"
+             placeholder="省" placeholder-class="u-placeholder" bindinput="onFieldInput"
+             data-field="province" aria-label="省份"/>
+      <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{city}}"
+             placeholder="市" placeholder-class="u-placeholder" bindinput="onFieldInput"
+             data-field="city" aria-label="城市"/>
+      <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{district}}"
+             placeholder="区" placeholder-class="u-placeholder" bindinput="onFieldInput"
+             data-field="district" aria-label="区县"/>
+    </view>
+
+    <view class="label">运营时间（按星期配置时段）</view>
+    <view class="rule" wx:for="{{openRules}}" wx:for-index="idx" wx:key="idx">
+      <view class="days">
+        <view wx:for="{{dayLabels}}" wx:for-item="day" wx:for-index="dayIdx" wx:key="dayIdx"
+              class="day {{item.dayFlags[dayIdx] ? 'on' : ''}}"
+              data-rule="{{idx}}" data-day="{{dayIdx + 1}}" bindtap="onToggleDay"
+              hover-class="u-tap-hover" aria-role="button" aria-label="星期 {{day}}">{{day}}</view>
+      </view>
+      <view class="rule-time">
+        <picker mode="time" value="{{item.start}}" data-rule="{{idx}}" data-part="start" bindchange="onRuleTime">
+          <view class="field u-num">{{item.start}} ▾</view>
+        </picker>
+        <text class="u-hint">至</text>
+        <picker mode="time" value="{{item.end}}" data-rule="{{idx}}" data-part="end" bindchange="onRuleTime">
+          <view class="field u-num">{{item.end}} ▾</view>
+        </picker>
+        <view class="rule-del" data-rule="{{idx}}" bindtap="onDeleteRule" hover-class="u-tap-hover"
+              aria-role="button" aria-label="删除本条运营时间">删除</view>
+      </view>
+    </view>
+    <view class="u-btn u-btn-ghost row-btn" bindtap="onAddRule" hover-class="u-tap-hover"
+          aria-role="button" aria-label="添加运营时间">+ 添加时段</view>
+
+    <view class="label">临时闭馆日期（选填，YYYY-MM-DD，逗号分隔）</view>
+    <input wx:if="{{ready}}" class="u-input" maxlength="500" value="{{closedDatesText}}"
+           placeholder="例如 2027-01-01,2027-01-02" placeholder-class="u-placeholder"
+           bindinput="onFieldInput" data-field="closedDatesText" aria-label="临时闭馆日期"/>
+
+    <view class="label">入口视角说明（不超过 200 字）</view>
+    <textarea wx:if="{{ready}}" class="textarea" maxlength="200" value="{{entranceNote}}"
+              placeholder="例如：从南门进入，面向球场从左到右依次为 1、2、3、4 号场"
+              placeholder-class="u-placeholder" bindinput="onFieldInput"
+              data-field="entranceNote" aria-label="入口视角说明"></textarea>
+
+    <view class="label">入口视角示意图（选填，1 张）</view>
+    <view class="layout-photo" wx:if="{{layoutPhotoUrl}}">
+      <image src="{{layoutPhotoUrl}}" mode="aspectFill" class="layout-img" bindtap="onPreviewLayout"/>
+      <view class="photo-del" bindtap="onDeleteLayout" hover-class="u-tap-hover"
+            aria-role="button" aria-label="删除入口视角示意图">×</view>
+    </view>
+    <view class="u-btn u-btn-ghost row-btn" wx:else bindtap="onChooseLayout" hover-class="u-tap-hover"
+          aria-role="button" aria-label="上传入口视角示意图">+ 上传入口示意图</view>
+    <view class="u-btn u-btn-ghost row-btn" wx:if="{{layoutPhotoUrl}}" bindtap="onChooseLayout" hover-class="u-tap-hover"
+          aria-role="button" aria-label="更换入口视角示意图">更换示意图</view>
+
+    <view class="label">场馆介绍（不超过 500 字）</view>
+    <textarea wx:if="{{ready}}" class="textarea" maxlength="500" value="{{description}}"
+              placeholder="填写场馆介绍" placeholder-class="u-placeholder" bindinput="onFieldInput"
+              data-field="description" aria-label="场馆介绍"></textarea>
+
+    <view class="label">注意事项（不超过 500 字）</view>
+    <textarea wx:if="{{ready}}" class="textarea" maxlength="500" value="{{notices}}"
+              placeholder="填写入场注意事项" placeholder-class="u-placeholder" bindinput="onFieldInput"
+              data-field="notices" aria-label="注意事项"></textarea>
+
+    <view class="label">参考价（不超过 60 字）</view>
+    <input wx:if="{{ready}}" class="u-input" maxlength="60" value="{{priceHint}}"
+           placeholder="例如 80 元/小时" placeholder-class="u-placeholder" bindinput="onFieldInput"
+           data-field="priceHint" aria-label="参考价"/>
+
+    <view class="label">预约说明（不超过 300 字）</view>
+    <textarea wx:if="{{ready}}" class="textarea" maxlength="300" value="{{bookingNote}}"
+              placeholder="填写预约方式说明" placeholder-class="u-placeholder" bindinput="onFieldInput"
+              data-field="bookingNote" aria-label="预约说明"></textarea>
+
+    <view class="label">停车说明（不超过 200 字）</view>
+    <textarea wx:if="{{ready}}" class="textarea" maxlength="200" value="{{parkingNote}}"
+              placeholder="填写停车说明" placeholder-class="u-placeholder" bindinput="onFieldInput"
+              data-field="parkingNote" aria-label="停车说明"></textarea>
+
+    <view class="u-card first-court" wx:if="{{!venueId}}">
+      <view class="u-marker-title">首个场地</view>
+      <view class="label">场地编号风格</view>
+      <picker mode="selector" range="{{styleLabels}}" value="{{styleIndex}}" bindchange="onStyleChange">
+        <view class="field u-num">{{styleLabels[styleIndex]}} ▾</view>
+      </picker>
+      <view class="u-hint">创建后不可切换。数字风格首个场地为「1号场」，字母风格为「A场」。</view>
+
+      <view class="label">首个场地名称（选填，不超过 20 字）</view>
+      <input wx:if="{{ready}}" class="u-input" maxlength="20" value="{{firstCourtName}}"
+               placeholder="{{styleIndex === 0 ? '1号场' : 'A场'}}" placeholder-class="u-placeholder"
+               bindinput="onFieldInput" data-field="firstCourtName" aria-label="首个场地名称"/>
+
+      <view class="label">现场实际编号（选填，不超过 30 字）</view>
+      <input wx:if="{{ready}}" class="u-input" maxlength="30" value="{{firstCourtPhysicalLabel}}"
+               placeholder="与系统编号一致可留空" placeholder-class="u-placeholder"
+               bindinput="onFieldInput" data-field="firstCourtPhysicalLabel" aria-label="现场实际编号"/>
+    </view>
+
+    <view class="actions">
+      <button class="u-btn u-btn-primary submit" disabled="{{submitting}}" bindtap="onSubmit">
+        {{venueId ? '保存资料' : '提交待审核'}}
+      </button>
+      <button class="u-btn u-btn-ghost submit" wx:if="{{status === 'disabled'}}" disabled="{{submitting}}"
+              bindtap="onResubmit">重新提交审核</button>
+    </view>
+  </view>
+</view>
