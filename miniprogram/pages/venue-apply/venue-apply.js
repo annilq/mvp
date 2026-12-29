@@ -36,5 +36,10 @@ Page({
       });
   },
 
-  onBack() { wx.navigateBack(); }
+  onBack() { wx.navigateBack(); },
+
+  onRetry() {
+    this.setData({ error: '' });
+    return this.onSubmit();
+  }
 });

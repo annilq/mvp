@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const app = require('../miniprogram/cloudfunctions/api/operator-application.js');
@@ -18,11 +19,11 @@ function throwsCode(fn, code) {
 }
 
 test('applyVenueOperator validates contact fields', () => {
-  assert.deepEqual(app.normalizeApplication(FIELDS), FIELDS);
-  throwsCode(() => app.normalizeApplication(Object.assign({}, FIELDS, { contactName: '' })), 'BAD_CONTACT');
-  throwsCode(() => app.normalizeApplication(Object.assign({}, FIELDS, { contactPhone: '', contactWechat: '' })), 'BAD_CONTACT');
-  throwsCode(() => app.normalizeApplication(Object.assign({}, FIELDS, { contactPhone: '123' })), 'BAD_PHONE');
-  throwsCode(() => app.normalizeApplication(Object.assign({}, FIELDS, { contactWechat: 'w'.repeat(41) })), 'BAD_WECHAT_ID');
+  assert.deepEqual(app.normalizeOperatorApplication(FIELDS), FIELDS);
+  throwsCode(() => app.normalizeOperatorApplication(Object.assign({}, FIELDS, { contactName: '' })), 'BAD_CONTACT');
+  throwsCode(() => app.normalizeOperatorApplication(Object.assign({}, FIELDS, { contactPhone: '', contactWechat: '' })), 'BAD_CONTACT');
+  throwsCode(() => app.normalizeOperatorApplication(Object.assign({}, FIELDS, { contactPhone: '123' })), 'BAD_PHONE');
+  throwsCode(() => app.normalizeOperatorApplication(Object.assign({}, FIELDS, { contactWechat: 'w'.repeat(41) })), 'BAD_WECHAT_ID');
 });
 
 test('a first application creates a pending role with empty venueIds', () => {
@@ -52,19 +53,30 @@ test('a disabled applicant reapplies on the original roles record', () => {
   assert.equal(decision.id, 'role-1');
   assert.equal(decision.set.status, 'pending');
   assert.equal(decision.set.contactName, '张三');
-  assert.deepEqual(decision.set.venueIds, []);
+  assert.equal('venueIds' in decision.set, false);
   assert.deepEqual(decision.remove, ['reviewReason']);
 });
 
-test('approval activates the pending role with empty venueIds and clears reviewReason', () => {
+test('approval preserves existing venueIds on a reused record and clears reviewReason', () => {
   const role = { _id: 'role-1', status: 'pending', role: 'venue_operator', venueIds: ['v1'], reviewReason: '旧原因' };
   const decision = app.approveDecision(role, NOW, 'admin-openid');
   assert.equal(decision.set.status, 'active');
-  assert.deepEqual(decision.set.venueIds, []);
+  assert.deepEqual(decision.set.venueIds, ['v1']);
+  assert.deepEqual(app.approveDecision({ _id: 'role-2', status: 'pending', role: 'venue_operator' }, NOW, 'admin-openid').set.venueIds, []);
   assert.equal(decision.set.grantedBy, 'admin-openid');
   assert.deepEqual(decision.remove, ['reviewReason']);
   throwsCode(() => app.approveDecision(null, NOW, 'admin-openid'), 'ROLE_NOT_FOUND');
   throwsCode(() => app.approveDecision(Object.assign({}, role, { status: 'active' }), NOW, 'admin-openid'), 'ROLE_NOT_PENDING');
+});
+
+test('operator application module and callers use the renamed alias', () => {
+  const src = fs.readFileSync(require.resolve('../miniprogram/cloudfunctions/api/operator-application.js'), 'utf8');
+  assert.equal(src.includes('normalizeApplication'), false);
+  for (const name of ['index.js', 'venues.js', 'reservations.js']) {
+    const caller = fs.readFileSync(require.resolve('../miniprogram/cloudfunctions/api/' + name), 'utf8');
+    assert.match(caller, /const operatorApp = require\('\.\/operator-application'\);/);
+    assert.equal(caller.includes("const app = require('./operator-application')"), false);
+  }
 });
 
 test('rejection requires a reason and stores reviewReason on disabled', () => {

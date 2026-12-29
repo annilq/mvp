@@ -48,10 +48,6 @@ Page({
     rejectModalOpen: false,
     rejectTarget: null,
     rejectReason: '',
-    cancelLogs: [],
-    cancelLogLoading: false,
-    cancelLogError: '',
-    cancelLogTruncated: false,
     legend: view.SLOT_LEGEND,
     addCode: '',
     addPhysicalLabel: '',
@@ -104,23 +100,9 @@ Page({
         venueIndex,
         venueId: venues[venueIndex]._id
       });
-      return this.loadCourts().then(() => this.loadPending()).then(() => this.loadCancelLogs());
+      return this.loadCourts().then(() => this.loadPending());
     }).then(() => { this._didLoad = true; })
       .catch(e => { this._didLoad = true; this.setData({ loading: false, error: e.message }); });
-  },
-
-  loadCancelLogs() {
-    this.setData({ cancelLogLoading: true, cancelLogError: '' });
-    return api.call('listAdminLogs', { action: 'cancelReservation' }).then(r => {
-      const logs = (r.logs || []).map(l => {
-        const d = new Date(l.createdAt && l.createdAt.$date ? l.createdAt.$date : l.createdAt);
-        const pad = n => String(n).padStart(2, '0');
-        const createdText = isNaN(d.getTime()) ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1)
-          + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-        return Object.assign({}, l, { createdText });
-      });
-      this.setData({ cancelLogs: logs, cancelLogTruncated: !!r.truncated, cancelLogLoading: false });
-    }).catch(e => this.setData({ cancelLogs: [], cancelLogLoading: false, cancelLogError: e.message }));
   },
 
   loadPending() {

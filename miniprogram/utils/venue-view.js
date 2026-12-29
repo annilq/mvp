@@ -75,7 +75,9 @@ function buildVenueCard(v, urlMap) {
     contactSummary: contactSummary(venue),
     photoUrl: resolvePhotoUrls(venue.photoIds, urlMap)[0] || '',
     activeCourtCount: count,
-    activeCourtCountText: courtCountText(count)
+    activeCourtCountText: courtCountText(count),
+    openSlotCount: Number.isFinite(venue.openSlotCount) ? venue.openSlotCount : null,
+    openSlotCountText: Number.isFinite(venue.openSlotCount) ? '当日可约 ' + venue.openSlotCount + ' 个时段' : ''
   };
 }
 
@@ -191,6 +193,27 @@ function isPendingApplied(item, now = new Date()) {
   return start.getTime() > now.getTime();
 }
 
+function openHoursForCourt(slots, courtId) {
+  return (slots || []).filter(s => s && s.courtId === courtId && s.status === 'open')
+    .map(s => Number(s.hour))
+    .filter(h => Number.isInteger(h) && h >= 0 && h < 24)
+    .sort((a, b) => a - b);
+}
+
+function maxConsecutiveFrom(hours, startIndex) {
+  let count = 0;
+  while (hours[startIndex + count] === hours[startIndex] + count) count++;
+  return count;
+}
+
+function consecutiveOpenHours(rows, startHour) {
+  const open = new Set((rows || []).filter(r => r && r.status === 'open').map(r => Number(r.hour)));
+  if (!open.has(startHour)) return [startHour];
+  const hours = [];
+  for (let h = startHour; open.has(h); h++) hours.push(h);
+  return hours;
+}
+
 function groupSlotGrid(courts, slots, options = {}) {
   const byCourt = new Map();
   for (const slot of (slots || [])) {
@@ -226,5 +249,6 @@ module.exports = {
   formatWeekdays, formatOpenRules, formatClaimStatus, contactSummary,
   activeCourtCount, buildVenueCard, buildVenueView, todayDate,
   defaultCourtName, formatCourtLabel, suggestCourtCode,
-  SLOT_STATUS_TEXT, SLOT_LEGEND, slotStateText, formatSlotRange, dateOptions, isPendingApplied, groupSlotGrid
+  SLOT_STATUS_TEXT, SLOT_LEGEND, slotStateText, formatSlotRange, dateOptions, isPendingApplied, groupSlotGrid,
+  openHoursForCourt, maxConsecutiveFrom, consecutiveOpenHours
 };

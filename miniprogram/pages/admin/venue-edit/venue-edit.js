@@ -49,7 +49,7 @@ Page({
     openRules: defaultRules(), dayLabels: DAY_LABELS, closedDatesText: '',
     description: '', notices: '', priceHint: '', bookingNote: '', parkingNote: '', entranceNote: '',
     courtLabelStyle: 'number', styleIndex: 0, styleLabels: STYLE_OPTIONS.map(o => o.label),
-    firstCourtName: '', firstCourtPhysicalLabel: '',
+    firstCourtPhysicalLabel: '',
     isOperator: false, hasPendingUpdate: false, pendingDiffs: [],
     pendingRejectOpen: false, pendingRejectReason: ''
   },
@@ -315,7 +315,6 @@ Page({
     if (region.province && region.city && region.district) payload.region = region;
     if (!this.venueId) {
       payload.courtLabelStyle = d.courtLabelStyle;
-      if (d.firstCourtName.trim()) payload.firstCourtName = d.firstCourtName.trim();
       if (d.firstCourtPhysicalLabel.trim()) payload.firstCourtPhysicalLabel = d.firstCourtPhysicalLabel.trim();
     }
     return payload;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const pagePath = require.resolve('../miniprogram/pages/venue-explore/venue-explore.js');
@@ -23,6 +24,7 @@ const venues = [
 let pageConfig = null;
 let locationMode = 'deny';
 const calls = [];
+const navigations = [];
 const tabBar = { data: { selected: -1 }, setData(patch) { Object.assign(this.data, patch); } };
 const wxStub = {
   getLocation(opts) {
@@ -50,6 +52,8 @@ const wxStub = {
     }
   }
 };
+
+wxStub.navigateTo = o => navigations.push(o);
 
 globalThis.Page = config => { pageConfig = config; };
 globalThis.wx = wxStub;
@@ -121,4 +125,17 @@ test('nearby sub-tab requests 5 km radius and renders distance without claim sta
   assert.equal(p.data.venues.length, 1);
   assert.equal(p.data.venues[0].distanceText, '120 m');
   assert.equal('claimStatus' in p.data.venues[0], false);
+});
+
+test('venue explore cards navigate to venue detail by venueId', async () => {
+  locationMode = 'allow';
+  navigations.length = 0;
+  const p = makePage();
+  p.onLoad();
+  await settle();
+  p.onOpenDetail({ currentTarget: { dataset: { id: 'v1' } } });
+  assert.equal(navigations[0].url, '/pages/venue-detail/venue-detail?venueId=v1');
+  const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/venue-explore/venue-explore.wxml'), 'utf8');
+  assert.match(wxml, /bindtap="onOpenDetail"/);
+  assert.match(wxml, /data-id="\{\{item\._id\}\}"/);
 });

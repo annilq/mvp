@@ -1,12 +1,9 @@
+const { fail, pad2, sortByEntranceOrder } = require('./helpers');
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAX_SLOTS_PER_DAY = 480;
 const HOURS_PER_DAY = 24;
 const MAX_BLOCK_REASON = 200;
-
-function fail(msg) { throw new Error(msg); }
-
-function pad2(n) { return String(n).padStart(2, '0'); }
 
 function validateDate(raw) {
   const m = typeof raw === 'string' && DATE_RE.exec(raw.trim());
@@ -104,9 +101,7 @@ function deriveSlotStatus(slot, ctx) {
 }
 
 function sortCourts(courts) {
-  return (courts || []).slice().sort((a, b) =>
-    (Number(a && a.entranceOrder) || 0) - (Number(b && b.entranceOrder) || 0)
-    || String(a && a._id || '').localeCompare(String(b && b._id || '')));
+  return sortByEntranceOrder(courts);
 }
 
 async function findActiveVenue(col, venueId) {

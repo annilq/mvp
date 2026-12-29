@@ -174,5 +174,11 @@ Page({
 
   onGoSubmit() {
     wx.navigateTo({ url: '/pages/venue-submit/venue-submit' });
+  },
+
+  onOpenDetail(e) {
+    const venueId = (e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || '';
+    if (!venueId) return;
+    wx.navigateTo({ url: '/pages/venue-detail/venue-detail?venueId=' + encodeURIComponent(venueId) });
   }
 });

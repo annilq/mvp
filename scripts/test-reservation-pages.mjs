@@ -190,3 +190,55 @@ test('venue-manage shows pending count badge, contacts applicant, confirms and r
   assert.deepEqual(reject.data.data, { reservationId: 'res-1', rejectReason: '时段冲突' });
   assert.equal(page.rejectModalOpen, false);
 });
+
+test('venue-detail accepts venueId and passes consecutive open hours to reservation-apply selector', async () => {
+  const slots = [];
+  for (let h = 0; h < 24; h++) {
+    slots.push({
+      key: 'c2_' + date + '_' + h, courtId: 'c2', date, hour: h,
+      start: String(h).padStart(2, '0') + ':00',
+      end: String(h + 1).padStart(2, '0') + ':00',
+      status: h >= 9 && h <= 13 ? 'open' : 'closed'
+    });
+  }
+  const e = env((name, data) => data.action === 'getVenueDetail'
+    ? { ok: true, venue, courts, slots } : { ok: true });
+
+  const detail = loadPage('../miniprogram/pages/venue-detail/venue-detail.js');
+  const dp = instance(detail);
+  detail.onLoad.call(dp, { venueId: 'v1', date });
+  await settle();
+  assert.equal(dp.venueId, 'v1');
+  assert.equal(dp.slotGroups.find(g => g.courtId === 'c2').rows.length, 24);
+  detail.onSlotTap.call(dp, { currentTarget: { dataset: { status: 'open', courtId: 'c2', hour: 9 } } });
+  assert.match(e.navigations[0].url, /venueId=v1/);
+  assert.match(e.navigations[0].url, /hours=9(?:%2C|,)(?:10(?:%2C|,))?11/);
+
+  const fallback = instance(detail);
+  detail.onLoad.call(fallback, { id: 'v1', date });
+  await settle();
+  assert.equal(fallback.venueId, 'v1');
+
+  const apply = loadPage('../miniprogram/pages/reservation-apply/reservation-apply.js');
+  const ap = instance(apply);
+  apply.onLoad.call(ap, { venueId: 'v1', courtId: 'c2', date, hours: '9,10' });
+  await settle();
+  assert.deepEqual(ap.openHours, [9, 10, 11, 12, 13]);
+  assert.equal(ap.startIndex, 0);
+  assert.equal(ap.duration, 2);
+  assert.deepEqual(ap.hours, [9, 10]);
+  assert.equal(ap.timeRange, '09:00-11:00');
+  assert.equal(ap.durationOptions.length, 5);
+
+  apply.onDurationChange.call(ap, { detail: { value: 3 } });
+  assert.deepEqual(ap.hours, [9, 10, 11, 12]);
+  assert.equal(ap.timeRange, '09:00-13:00');
+  apply.onStartChange.call(ap, { detail: { value: 2 } });
+  assert.deepEqual(ap.hours, [11, 12, 13]);
+  apply.onNameInput.call(ap, { detail: { value: '张三' } });
+  apply.onPhoneInput.call(ap, { detail: { value: '13800138000' } });
+  apply.onSubmit.call(ap);
+  await settle();
+  const call = e.calls.find(c => c.data && c.data.action === 'applyReservation');
+  assert.deepEqual(call.data.data.hours, [11, 12, 13]);
+});

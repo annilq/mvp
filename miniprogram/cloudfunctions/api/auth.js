@@ -1,7 +1,6 @@
 // 项目运营人员 openid 白名单；身份由微信上下文给出，客户端不提供也不持有角色
+const { fail } = require('./helpers');
 const SUPER_ADMIN_OPENIDS = ['oviRfxixLa2JBTtS1R9NveiM9I0A'];
-
-function fail(msg) { throw new Error(msg); }
 
 function capabilitiesFromRole(openid, role) {
   const isOperator = SUPER_ADMIN_OPENIDS.includes(openid);

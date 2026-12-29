@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Module from 'node:module';
+import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const v = require('../miniprogram/cloudfunctions/api/venues.js');
@@ -111,7 +112,7 @@ test('buildCreateDoc creates pending venue bound to caller and normalized fields
   assert.equal(out.court.physicalLabel, '现场 A 场');
 });
 
-test('first court derivation handles number, letter, custom name and physical label', () => {
+test('first court name is strictly derived from code and ignores firstCourtName', () => {
   const numberCourt = v.buildFirstCourt('number', {}, NOW);
   assert.equal(numberCourt.code, '1');
   assert.equal(numberCourt.name, '1号场');
@@ -122,12 +123,17 @@ test('first court derivation handles number, letter, custom name and physical la
 
   const letterCourt = v.buildFirstCourt('letter', { firstCourtName: 'A场（近南门）', firstCourtPhysicalLabel: '3号' }, NOW);
   assert.equal(letterCourt.code, 'A');
-  assert.equal(letterCourt.name, 'A场（近南门）');
+  assert.equal(letterCourt.name, 'A场');
   assert.equal(letterCourt.physicalLabel, '3号');
 
   assert.throws(() => v.buildFirstCourt('roman', {}, NOW), /^Error: BAD_COURT_LABEL_STYLE$/);
-  assert.throws(() => v.buildFirstCourt('number', { firstCourtName: '字'.repeat(21) }, NOW), /^Error: BAD_COURT_NAME$/);
   assert.throws(() => v.buildFirstCourt('number', { firstCourtPhysicalLabel: '字'.repeat(31) }, NOW), /^Error: BAD_PHYSICAL_LABEL$/);
+  const doc = v.buildCreateDoc({
+    name: '测试馆', operatorContact: '张三', location: { address: '体育路 1 号' },
+    openRules: [{ weekdays: [1], start: '08:00', end: '22:00' }], entranceNote: '入口说明',
+    courtLabelStyle: 'letter', firstCourtName: '自定义名'
+  }, 'o-1', NOW);
+  assert.equal(doc.court.name, 'A场');
 });
 
 test('review decisions merge pendingUpdate on approve and clear it with remove()', () => {
@@ -371,4 +377,56 @@ test('venue lifecycle through the api dispatcher', async () => {
   assert.equal((await call('listVenues', {}, PLAYER)).venues.length, 2);
   assert.equal((await call('listVenues', { review: true }, OPERATOR)).venues.length, 2);
   assert.equal((await call('listVenues', { review: true }, 'operator-openid-2')).venues.length, 0);
+});
+
+test('listVenues scopes per-card openSlotCount to the requested date and venue edit drops firstCourtName', async () => {
+  for (const k of Object.keys(store)) delete store[k];
+  seq = 0;
+  const pad = n => String(n).padStart(2, '0');
+  const dayText = offset => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  };
+  const openDate = dayText(2);
+  const closedDate = dayText(3);
+  store.venues = [{
+    _id: 'v-date', name: '日期馆', status: 'active', operatorOpenid: OPERATOR,
+    courtLabelStyle: 'number',
+    openRules: [{ weekdays: [1, 2, 3, 4, 5, 6, 7], start: '08:00', end: '12:00' }],
+    closedDates: [closedDate]
+  }];
+  store.courts = [{
+    _id: 'c-date', venueId: 'v-date', code: '1', name: '1号场',
+    entranceOrder: 1, status: 'active'
+  }];
+  store.venue_slots = [];
+  store.venue_reservations = [];
+  store.admin_logs = [];
+  store.roles = [];
+
+  const open = await call('listVenues', { date: openDate }, PLAYER);
+  assert.equal(open.ok, true, open.error);
+  assert.equal(open.venues[0].activeCourtCount, 1);
+  assert.equal(open.venues[0].openSlotCount, 4);
+
+  const blocked = await call('blockVenueSlot', {
+    venueId: 'v-date', courtId: 'c-date', date: openDate, hour: 9, blockReason: '维护'
+  }, ADMIN);
+  assert.equal(blocked.ok, true, blocked.error);
+  const afterBlock = await call('listVenues', { date: openDate }, PLAYER);
+  assert.equal(afterBlock.venues[0].openSlotCount, 3);
+
+  const closed = await call('listVenues', { date: closedDate }, PLAYER);
+  assert.equal(closed.venues[0].openSlotCount, 0);
+
+  const editJs = fs.readFileSync(require.resolve('../miniprogram/pages/admin/venue-edit/venue-edit.js'), 'utf8');
+  const editWxml = fs.readFileSync(require.resolve('../miniprogram/pages/admin/venue-edit/venue-edit.wxml'), 'utf8');
+  const editWxss = fs.readFileSync(require.resolve('../miniprogram/pages/admin/venue-edit/venue-edit.wxss'), 'utf8');
+  assert.equal(editJs.includes('firstCourtName'), false);
+  assert.equal(editWxml.includes('firstCourtName'), false);
+  const photoDel = /\.photo-del\s*\{[^}]*\}/.exec(editWxss);
+  assert.ok(photoDel);
+  assert.match(photoDel[0], /min-width:\s*88rpx/);
+  assert.match(photoDel[0], /min-height:\s*88rpx/);
 });

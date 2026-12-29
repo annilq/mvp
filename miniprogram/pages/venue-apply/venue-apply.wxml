@@ -1,5 +1,8 @@
 <view class="page apply-page">
-  <view wx:if="{{error}}" class="u-err">{{error}}</view>
+  <view wx:if="{{error}}" class="u-err">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试提交入驻申请">重试提交</view>
+  </view>
 
   <view wx:if="{{submitted}}" class="u-card done-card">
     <view class="u-marker-title">申请已提交</view>

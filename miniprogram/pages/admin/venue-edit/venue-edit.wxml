@@ -162,11 +162,6 @@
       </picker>
       <view class="u-hint">创建后不可切换。数字风格首个场地为「1号场」，字母风格为「A场」。</view>
 
-      <view class="label">首个场地名称（选填，不超过 20 字）</view>
-      <input wx:if="{{ready}}" class="u-input" maxlength="20" value="{{firstCourtName}}"
-               placeholder="{{styleIndex === 0 ? '1号场' : 'A场'}}" placeholder-class="u-placeholder"
-               bindinput="onFieldInput" data-field="firstCourtName" aria-label="首个场地名称"/>
-
       <view class="label">现场实际编号（选填，不超过 30 字）</view>
       <input wx:if="{{ready}}" class="u-input" maxlength="30" value="{{firstCourtPhysicalLabel}}"
                placeholder="与系统编号一致可留空" placeholder-class="u-placeholder"

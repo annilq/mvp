@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk');
 const _ = cloud.database().command;
+const { fail } = require('./helpers');
 const TIME_MAX = 16;
 const LOCATION_MAX = 40;
 const DETAILS_KEYS = ['time', 'location'];
@@ -7,8 +8,6 @@ const TIME_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
 const ASSIGN_MODES = ['captain', 'self'];
 const TEAM_SIZE_MIN = 2;
 const TEAM_SIZE_MAX = 6;
-
-function fail(msg) { throw new Error(msg); }
 
 function isValidTime(raw) {
   if (raw.length !== TIME_MAX) return false;

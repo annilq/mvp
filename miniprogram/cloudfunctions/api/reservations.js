@@ -1,6 +1,7 @@
 const slots = require('./slots');
 const auth = require('./auth');
-const app = require('./operator-application');
+const operatorApp = require('./operator-application');
+const { fail, pad2, text, optionalText, formatCourtLabel } = require('./helpers');
 
 const PHONE_RE = /^1\d{10}$/;
 const MAX_ORGANIZER_NAME = 30;
@@ -8,10 +9,6 @@ const MAX_NOTE = 300;
 const MAX_REJECT_REASON = 300;
 const MAX_CANCEL_REASON = 300;
 const MAX_RESERVATIONS = 1000;
-
-function fail(msg) { throw new Error(msg); }
-
-function pad2(n) { return String(n).padStart(2, '0'); }
 
 function parseHours(raw) {
   if (!Array.isArray(raw) || !raw.length) fail('BAD_HOURS');
@@ -26,21 +23,6 @@ function parseHours(raw) {
   return hours;
 }
 
-function textField(raw, max, code) {
-  if (typeof raw !== 'string') fail(code);
-  const value = raw.trim();
-  if (!value || Array.from(value).length > max) fail(code);
-  return value;
-}
-
-function optionalText(raw, max, code) {
-  if (raw === undefined || raw === null || raw === '') return '';
-  if (typeof raw !== 'string') fail(code);
-  const value = raw.trim();
-  if (Array.from(value).length > max) fail(code);
-  return value;
-}
-
 function normalizeApplication(data, now = new Date()) {
   const input = data || {};
   const venueId = typeof input.venueId === 'string' ? input.venueId.trim() : '';
@@ -49,7 +31,7 @@ function normalizeApplication(data, now = new Date()) {
   if (!courtId) fail('COURT_NOT_FOUND');
   const date = slots.validateDate(input.date);
   const hours = parseHours(input.hours);
-  const organizerName = textField(input.organizerName, MAX_ORGANIZER_NAME, 'BAD_ORGANIZER_NAME');
+  const organizerName = text(input.organizerName, MAX_ORGANIZER_NAME, 'BAD_ORGANIZER_NAME');
   const contactPhone = typeof input.contactPhone === 'string' ? input.contactPhone.trim() : '';
   if (!PHONE_RE.test(contactPhone)) fail('BAD_PHONE');
   const note = optionalText(input.note, MAX_NOTE, 'BAD_NOTE');
@@ -159,16 +141,6 @@ async function loadReservation(col, reservationId) {
   return res.data[0];
 }
 
-function courtLabel(court, style) {
-  const c = court || {};
-  const labelStyle = style || 'number';
-  const defaultName = labelStyle === 'letter' ? String(c.code || '') + '场' : String(c.code || '') + '号场';
-  const base = c.name || defaultName;
-  const physical = String(c.physicalLabel || '').trim();
-  if (!physical || physical === String(c.code) || physical === base || physical === defaultName) return base;
-  return base + '（现场标牌：' + physical + '）';
-}
-
 async function enrichReservations(collections, rows) {
   const venueMap = new Map();
   const courtMap = new Map();
@@ -187,7 +159,7 @@ async function enrichReservations(collections, rows) {
     const court = courtMap.get(r.courtId);
     return Object.assign({}, r, {
       venueName: venue ? venue.name || '' : '',
-      courtLabel: court ? courtLabel(court, venue && venue.courtLabelStyle) : ''
+      courtLabel: court ? formatCourtLabel(court, venue && venue.courtLabelStyle) : ''
     });
   });
 }
@@ -202,6 +174,16 @@ async function applyReservation(collections, data, openid, now = new Date()) {
     if (slots.isPast(doc.date, hour, now)) fail('SLOT_PAST');
   }
   await slots.ensureVenueSlots(collections, venue, [court], doc.date, now, court._id);
+  const slotRows = await collections.venueSlots.where({
+    venueId: venue._id, courtId: court._id, date: doc.date
+  }).limit(slots.MAX_SLOTS_PER_DAY).get();
+  const slotById = new Map(slotRows.data.map(s => [s._id, s]));
+  for (const slotId of doc.slotIds) {
+    const status = slotById.get(slotId) && slotById.get(slotId).status;
+    if (status === 'blocked') fail('SLOT_CLOSED');
+    if (status === 'reserved') fail('SLOT_TAKEN');
+    if (!status) fail('SLOT_CLOSED');
+  }
   const requested = new Set(doc.slotIds);
   const existing = await collections.venueReservations.where({
     creatorOpenid: openid, courtId: court._id, date: doc.date, status: 'applied'
@@ -313,7 +295,7 @@ async function cancelReservation(collections, data, openid, now = new Date()) {
     await collections.venueSlots.where({ reservationId: reservation._id, status: 'reserved' })
       .update({ data: { status: 'open', reservationId: collections.remove(), updatedAt: now } });
     const reasonText = decision.patch.cancelReason ? '，原因：' + decision.patch.cancelReason : '';
-    await collections.adminLogs.add({ data: app.logEntry(openid, 'cancelReservation', 'reservation',
+    await collections.adminLogs.add({ data: operatorApp.logEntry(openid, 'cancelReservation', 'reservation',
       reservation._id, '取消预约：' + venue.name + ' ' + reservation.date + ' '
         + reservation.start + '-' + reservation.end + '（申请人 ' + reservation.creatorOpenid + '）'
         + reasonText, now) });
@@ -321,43 +303,11 @@ async function cancelReservation(collections, data, openid, now = new Date()) {
   return { reservation: await loadReservation(collections.venueReservations, reservation._id) };
 }
 
-async function listAdminLogs(collections, data, openid) {
-  const caps = await auth.resolveCapabilities(openid, collections.roles);
-  if (!caps.isOperator && !caps.isVenueOperator) fail('NOT_VENUE_OPERATOR');
-  const input = data || {};
-  const where = {};
-  if (typeof input.action === 'string' && input.action.trim()) where.action = input.action.trim();
-  const limit = Number.isInteger(input.limit) && input.limit > 0 && input.limit <= 100 ? input.limit : 100;
-  const res = await collections.adminLogs.where(where).orderBy('createdAt', 'desc').limit(limit).get();
-  let logs = res.data;
-  if (!caps.isOperator) {
-    const ids = Array.from(new Set(logs.filter(l => l.targetType === 'reservation')
-      .map(l => l.targetId).filter(Boolean)));
-    if (!ids.length) return { logs: [], truncated: false };
-    const resRows = await collections.venueReservations.where({ _id: collections.in(ids) })
-      .limit(MAX_RESERVATIONS).get();
-    const venues = new Map();
-    for (const venueId of caps.venueIds) {
-      const found = await collections.venues.where({ _id: venueId }).limit(1).get();
-      if (found.data[0]) venues.set(venueId, found.data[0]);
-    }
-    logs = logs.filter(l => {
-      if (l.targetType !== 'reservation') return false;
-      const row = resRows.data.find(r => r._id === l.targetId);
-      if (!row) return false;
-      if (caps.venueIds.indexOf(row.venueId) >= 0) return true;
-      const venue = venues.get(row.venueId);
-      return !!(venue && venue.operatorOpenid === openid);
-    });
-  }
-  return { logs, truncated: res.data.length >= limit };
-}
-
 module.exports = {
   MAX_ORGANIZER_NAME, MAX_NOTE, MAX_REJECT_REASON, MAX_CANCEL_REASON,
   fail, parseHours, normalizeApplication, sortSlotIds, isPendingApplied,
   pendingAppliedCount, reservationStart, isReservationPast, deriveStatus,
-  confirmDecision, rejectDecision, cancelDecision, courtLabel,
+  confirmDecision, rejectDecision, cancelDecision, courtLabel: formatCourtLabel,
   applyReservation, confirmReservation, rejectReservation, cancelReservation,
-  listReservations, listAdminLogs
+  listReservations
 };

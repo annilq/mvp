@@ -346,7 +346,7 @@ test('listReservations derives and persists expired applied rows and hides them 
   assert.equal(later.status, 'open');
 });
 
-test('listAdminLogs exposes cancellation logs to operator and venue operator scoped to their venues', async () => {
+test('cancellation writes admin_logs but no log-listing action is exposed', async () => {
   const db = createStore();
   const pad = n => String(n).padStart(2, '0');
   const date = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 1);
@@ -355,23 +355,12 @@ test('listAdminLogs exposes cancellation logs to operator and venue operator sco
   const first = await apply(db, dateText, [11], PLAYER);
   assert.equal((await db.call('confirmReservation', { reservationId: first._id }, OPERATOR)).ok, true);
   assert.equal((await db.call('cancelReservation', { reservationId: first._id }, PLAYER)).ok, true);
-  const other = await db.call('applyReservation', {
-    venueId: 'v2', courtId: 'c2', date: dateText, hours: [11],
-    organizerName: '王五', contactPhone: '13700137000'
-  }, OTHER);
-  assert.equal(other.ok, true, other.error);
-  assert.equal((await db.call('confirmReservation', { reservationId: other.reservation._id }, 'operator-openid-2')).ok, true);
-  assert.equal((await db.call('cancelReservation', { reservationId: other.reservation._id }, 'operator-openid-2')).ok, true);
+  const logs = db.store.admin_logs;
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].action, 'cancelReservation');
+  assert.equal(logs[0].targetId, first._id);
 
-  const all = await db.call('listAdminLogs', { action: 'cancelReservation' }, ADMIN);
-  assert.equal(all.ok, true, all.error);
-  assert.equal(all.logs.length, 2);
-  assert.equal(all.truncated, false);
-  const scoped = await db.call('listAdminLogs', { action: 'cancelReservation' }, OPERATOR);
-  assert.equal(scoped.ok, true, scoped.error);
-  assert.equal(scoped.logs.length, 1);
-  assert.equal(scoped.logs[0].targetId, first._id);
-  const denied = await db.call('listAdminLogs', {}, PLAYER);
-  assert.equal(denied.ok, false);
-  assert.equal(denied.error, 'NOT_VENUE_OPERATOR');
+  const removed = await db.call('listAdminLogs', { action: 'cancelReservation' }, ADMIN);
+  assert.equal(removed.ok, false);
+  assert.equal(removed.error, 'UNKNOWN_ACTION');
 });

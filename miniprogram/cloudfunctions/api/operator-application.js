@@ -1,10 +1,6 @@
-function fail(msg) { throw new Error(msg); }
+const { fail, text } = require('./helpers');
 
-function text(value) {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function normalizeApplication(data) {
+function normalizeOperatorApplication(data) {
   const input = data || {};
   const contactName = text(input.contactName);
   if (!contactName || Array.from(contactName).length > 20) fail('BAD_CONTACT');
@@ -19,7 +15,7 @@ function normalizeApplication(data) {
 }
 
 function applyDecision(existing, fields, now) {
-  const patch = Object.assign({ status: 'pending', venueIds: [] }, fields, { updatedAt: now });
+  const patch = Object.assign({ status: 'pending' }, fields, { updatedAt: now });
   if (!existing) {
     return {
       create: true,
@@ -40,7 +36,12 @@ function approveDecision(role, now, actorOpenid) {
   requireRole(role);
   if (role.status !== 'pending') fail('ROLE_NOT_PENDING');
   return {
-    set: { status: 'active', venueIds: [], grantedBy: actorOpenid, updatedAt: now },
+    set: {
+      status: 'active',
+      venueIds: Array.isArray(role.venueIds) ? role.venueIds : [],
+      grantedBy: actorOpenid,
+      updatedAt: now
+    },
     remove: ['reviewReason']
   };
 }
@@ -79,6 +80,6 @@ function logEntry(actorOpenid, action, targetType, targetId, detail, now) {
 }
 
 module.exports = {
-  fail, normalizeApplication, applyDecision, approveDecision,
+  fail, normalizeOperatorApplication, applyDecision, approveDecision,
   disableDecision, grantDecision, toUpdateData, logEntry
 };

@@ -172,5 +172,10 @@ Page({
         this.setData({ photoId: '', photoUrl: '', submitting: false, error: err.message });
         if (err.code === 'DUPLICATE_VENUE') this.showDuplicates(err.duplicates, err.truncated);
       });
+  },
+
+  onRetry() {
+    this.setData({ error: '' });
+    return this.onSubmit();
   }
 });
