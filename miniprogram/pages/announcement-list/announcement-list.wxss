@@ -1,7 +1,7 @@
 .card { min-height: var(--tap); padding: 22rpx var(--s3); margin-bottom: var(--s2); }
 .row-head { display: flex; align-items: center; gap: 12rpx; }
 .pin { flex: none; padding: 4rpx 12rpx; border-radius: var(--radius-ctl);
-       background: var(--selected); color: var(--selected-ink); font-size: 22rpx; font-weight: 800; }
+       background: var(--pinned); color: var(--pinned-ink); font-size: 22rpx; font-weight: 800; }
 .title { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink);
          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date { margin-top: 10rpx; }

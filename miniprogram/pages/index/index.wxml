@@ -18,7 +18,7 @@
   </view>
 
   <view class="announcement u-card" wx:if="{{banners.length}}">
-    <view class="horn" aria-hidden="true"></view>
+    <image class="notice-icon" src="/assets/icon-notice.png" mode="aspectFit" aria-hidden="true"></image>
     <view class="banner-body" bindtap="onBannerTap" hover-class="u-tap-hover" hover-stay-time="60"
           aria-role="button" aria-label="查看公告：{{bannerTitle}}">
       <view class="banner-title" animation="{{bannerAnim}}">{{bannerTitle}}</view>

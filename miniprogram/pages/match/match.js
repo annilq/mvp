@@ -14,12 +14,14 @@ Page({
 
   onLoad(options) {
     this.setData({ matchId: options.id, isCreator: options.creator === '1' });
-    this.refresh();
+    this._shownOnce = false;
+    this.refresh({ candidates: true });
   },
 
   onShow() {
     if (this.data.matchId && !this.data.gone) {
-      this.refresh();
+      if (this._shownOnce) this.refresh({ candidates: this.data.phase === 'roster' });
+      this._shownOnce = true;
       this.startSync();
     }
   },
@@ -28,7 +30,8 @@ Page({
   onUnload() { this.stopSync(); },
 
   onPullDownRefresh() {
-    this.refresh().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
+    this.refresh({ candidates: true })
+      .then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
   onRefresh() { if (this.data.gone) return; realtime.markActivity(this); this.refresh(); },
@@ -37,14 +40,19 @@ Page({
 
   startSync() {
     if (!this.data.matchId || this.data.gone) return;
-    realtime.start(this, () => this.refresh());
+    realtime.start(this, () => this.refresh(), { immediate: false });
   },
 
   stopSync() { realtime.stop(this); },
 
-  refresh() {
-    return api.call('getMatch', { matchId: this.data.matchId }).then(r => {
+  refresh(opts) {
+    const wantCandidates = !!(opts && opts.candidates);
+    return api.call('getMatch', {
+      matchId: this.data.matchId,
+      includeCandidates: wantCandidates
+    }).then(r => {
       const m = r.match, pm = r.playerMap || {};
+      if (wantCandidates || !this._candidates) this._candidates = r.allPlayers || [];
       const isCreator = this.data.isCreator;
       const sums = {}, counts = {};
       const rowsView = Object.keys(m.parts).map(id => {
@@ -58,7 +66,7 @@ Page({
       });
       const totalA = sums[m.a] || 0, totalB = sums[m.b] || 0;
       const phase = m.ended ? 'ended' : (m.startedAt || this.data.phase === 'scoring' ? 'scoring' : 'roster');
-      const extraView = (r.allPlayers || []).filter(p => !m.parts[p._id]).map(p => ({
+      const extraView = this._candidates.filter(p => !m.parts[p._id]).map(p => ({
         id: p._id, name: nameOf(p._id, pm), teams: [m.a, m.b]
       }));
       const payload = {

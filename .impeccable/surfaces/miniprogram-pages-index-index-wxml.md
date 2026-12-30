@@ -7,6 +7,8 @@ related_targets: ["miniprogram/pages/session/session.wxml","miniprogram/pages/ma
 
 # Surface brief · themvpis 手机端主流程
 
+> 2026-12-30 校注：下方 OWN-WORLD 白板色板为 2026-12-23 方向稿的历史记录，当前已落地的是 T1「柠檬 GOAT 标准版 / 橘色球场地板」；视觉事实以 [DESIGN.md](../../DESIGN.md) 与 `miniprogram/app.wxss` 为准，页面清单以 `miniprogram/app.json` 的 20 页为准。
+
 ## Scope & mode
 Scope: `miniprogram/pages/index/index.wxml`（主目标），关联 `session`、`match`、`evaluations`、`components/profile-drawer`、`components/court-lines`。
 Mode: Operate（场边记分与报名分队为主），Read（赛季统计与互评）为辅。

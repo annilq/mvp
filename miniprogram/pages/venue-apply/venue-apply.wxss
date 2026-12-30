@@ -1,4 +1,3 @@
-.apply-page { padding: var(--s3); }
 .form-card, .done-card { padding: var(--s3); }
 .form-card .u-hint, .done-card .u-hint { margin-top: var(--s2); }
 .field-label { font-size: var(--fs-body); font-weight: 600; color: var(--ink-2); margin-bottom: 12rpx; }

@@ -43,13 +43,18 @@ Page({
 
   onLoad(options) {
     this.setData({ sessionId: options.id });
+    this._shownOnce = false;
     this.ensureMe().then(() => this.refresh()).catch(e => {
       this.setData({ loading: false, error: e.message || '获取身份失败，请重试' });
     });
   },
 
   onShow() {
-    if (this.data.sessionId && !this.data.gone) realtime.start(this, () => this.refresh());
+    if (this.data.sessionId && !this.data.gone) {
+      if (this._shownOnce) this.refresh();
+      this._shownOnce = true;
+      realtime.start(this, () => this.refresh(), { immediate: false });
+    }
   },
 
   onHide() { realtime.stop(this); },

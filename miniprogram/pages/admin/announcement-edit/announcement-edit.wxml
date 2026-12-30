@@ -16,7 +16,7 @@
               bindinput="onContentInput" aria-label="公告正文"></textarea>
     <view class="setting">
       <view class="setting-label">置顶展示</view>
-      <switch checked="{{pinned}}" bindchange="onPinned" color="#ff7a29" aria-label="置顶展示"/>
+      <switch checked="{{pinned}}" bindchange="onPinned" color="#c2410c" aria-label="置顶展示"/>
     </view>
     <view class="setting">
       <view class="setting-label">状态</view>

@@ -8,7 +8,7 @@
 .court { margin-top: var(--s1); }
 .court-top { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
 .order { width: 56rpx; height: 56rpx; line-height: 56rpx; text-align: center; border-radius: 50%;
-         background: var(--selected); color: var(--selected-ink); font-weight: 800; flex: none; }
+         background: var(--paper-soft); color: var(--ink); font-weight: 800; flex: none; }
 .status { flex: none; background: var(--marker-action); color: var(--marker-ink);
           padding: 6rpx 16rpx; border-radius: var(--radius-ctl); }
 .status.off { background: var(--paper-soft); color: var(--ink-2); }
@@ -31,11 +31,10 @@
 .slot-range { font-size: var(--fs-sm); }
 .slot-status { font-size: var(--fs-sm); margin-top: 4rpx; }
 .s-open, .slot-tag.s-open { background: var(--marker-action); color: var(--marker-ink); }
-.s-mine, .slot-tag.s-mine { background: var(--selected); color: var(--selected-ink); }
+.s-mine, .slot-tag.s-mine { background: var(--applied); color: var(--applied-ink); }
 .s-reserved, .slot-tag.s-reserved { background: var(--paper-soft); color: var(--ink-2); }
 .s-blocked, .slot-tag.s-blocked { background: var(--red-soft); color: var(--red-pen); }
-.s-closed, .slot-tag.s-closed, .s-past, .slot-tag.s-past { background: var(--paper-soft); color: var(--ink-2);
-                                                         opacity: 0.72; }
+.s-closed, .slot-tag.s-closed, .s-past, .slot-tag.s-past { background: var(--disabled-bg); color: var(--disabled-ink); }
 .modal-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; visibility: hidden; }
 .modal-root.open { pointer-events: auto; visibility: visible; }
 .modal-mask { position: absolute; inset: 0; background: rgba(31, 42, 51, .45); }
@@ -47,8 +46,8 @@
 .pending-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .pending-head .badge { min-width: 48rpx; height: 48rpx; line-height: 48rpx; text-align: center;
                        border-radius: 50%; background: var(--marker); color: var(--on-marker); font-weight: 800; }
-.pending-item { margin-top: var(--s3); padding-top: var(--s2); border-top: 1rpx solid var(--paper-soft); }
+.pending-item { margin-top: var(--s3); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--paper-soft); }
 .pending-title { font-weight: 800; font-size: var(--fs-body); }
 .pending-item .actions { margin-top: var(--s2); }
 .cancel-logs { margin-top: var(--s2); }
-.log { padding: var(--s2) 0; border-top: 1rpx solid var(--paper-soft); }
+.log { margin-top: var(--s1); padding: var(--s2) 0; }

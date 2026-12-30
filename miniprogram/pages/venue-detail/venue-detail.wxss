@@ -31,8 +31,7 @@
 .slot-range { font-size: var(--fs-sm); }
 .slot-status { font-size: var(--fs-sm); margin-top: 4rpx; }
 .s-open, .slot-tag.s-open { background: var(--marker-action); color: var(--marker-ink); }
-.s-mine, .slot-tag.s-mine { background: var(--selected); color: var(--selected-ink); }
+.s-mine, .slot-tag.s-mine { background: var(--applied); color: var(--applied-ink); }
 .s-reserved, .slot-tag.s-reserved { background: var(--paper-soft); color: var(--ink-2); }
 .s-blocked, .slot-tag.s-blocked { background: var(--red-soft); color: var(--red-pen); }
-.s-closed, .slot-tag.s-closed, .s-past, .slot-tag.s-past { background: var(--paper-soft); color: var(--ink-2);
-                                                         opacity: 0.72; }
+.s-closed, .slot-tag.s-closed, .s-past, .slot-tag.s-past { background: var(--disabled-bg); color: var(--disabled-ink); }

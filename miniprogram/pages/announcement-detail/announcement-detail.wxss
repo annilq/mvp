@@ -1,7 +1,7 @@
 .body { padding: var(--s3); }
 .row-head { display: flex; align-items: center; gap: 12rpx; }
 .pin { flex: none; padding: 4rpx 12rpx; border-radius: var(--radius-ctl);
-       background: var(--selected); color: var(--selected-ink); font-size: 22rpx; font-weight: 800; }
+       background: var(--pinned); color: var(--pinned-ink); font-size: 22rpx; font-weight: 800; }
 .title { flex: 1; min-width: 0; font-size: 36rpx; font-weight: 800; color: var(--ink); }
 .date { margin-top: var(--s1); }
 .content { margin-top: var(--s3); font-size: var(--fs-body); color: var(--ink);

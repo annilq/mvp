@@ -4,6 +4,7 @@ function start(page, fn, opts) {
   const o = typeof opts === 'number' ? { activeMs: 4000, idleMs: 15000 } : (opts || {});
   const activeMs = o.activeMs || 4000;
   const idleMs = o.idleMs || 15000;
+  const immediate = o.immediate !== false;
   let busy = false, timer = null;
 
   page._lastActivity = Date.now();
@@ -23,7 +24,7 @@ function start(page, fn, opts) {
   };
 
   page._realtimeStop = () => { if (timer) { clearTimeout(timer); timer = null; } };
-  tick();
+  if (immediate) tick();
   schedule();
 }
 
