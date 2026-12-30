@@ -55,7 +55,7 @@
 
 3 项文字+图标 **自定义 tabBar**（`custom-tab-bar/`，「我的战绩」/「排行」/「球场」），深墨 dock `#1b2733` 与顶部导航呼应，白图标白标签、选中柠檬黄图标，纯几何 CSS 绘制；`height: 100%` 填满微信原生栏位，`padding-top: 16rpx` + `env(safe-area-inset-bottom)` 垂直居中；`app.json` 回退栏位同步深墨。首页深墨 FAB 位于 `144rpx + safe-area`，与 dock 和列表末行均留呼吸空间。首页公告喇叭使用程序化绘制的 `assets/icon-notice.png`；81×81 原生图标见 [assets-provenance.md](docs/design/assets-provenance.md)。
 
-**篮球弹跳加载**：`components/goat-loading` 默认 `inline` 模式，透明背景、不脱离文档流，只占数据区一行，不遮挡上方 tab 与筛选栏；`overlay` 模式通过半透明遮罩覆盖最近的定位父容器（列表数据区），保留旧数据与交互入口。白色贴纸卡内一颗 72rpx 白色缝线篮球在地面线上做重力弹跳（加速下落、触地压扁贴地、减速回弹），地面影子同步缩放深浅，共用 1s 周期；文案「正在加载…」；reduced-motion 下静止定格在触地瞬间。品牌 GOAT 形象由 `icon.png` 与 `u-jersey` 承载，不进入加载态。
+**篮球弹跳加载**：`components/goat-loading` 默认 `inline` 模式，透明背景、不脱离文档流，只占数据区一行，不遮挡上方 tab 与筛选栏；`overlay` 模式通过半透明遮罩覆盖最近的定位父容器（列表数据区），保留旧数据与交互入口。只保留一颗 72rpx 白色缝线篮球在地面线上做重力弹跳（加速下落、触地压扁贴地、减速回弹），地面影子同步缩放深浅，共用 1s 周期；无白色卡片与文字，加载含义由 `aria-label` 提供；reduced-motion 下静止定格在触地瞬间。品牌 GOAT 形象由 `icon.png` 与 `u-jersey` 承载，不进入加载态。
 
 ## 交互契约
 

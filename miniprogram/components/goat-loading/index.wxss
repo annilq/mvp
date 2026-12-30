@@ -16,16 +16,6 @@
   z-index: 20;
   background: rgba(230, 108, 31, .12);
 }
-.scene-card {
-  width: 280rpx;
-  padding: 20rpx 16rpx 16rpx;
-  background: #ffffff;
-  border-radius: 20rpx;
-  box-shadow: 0 10rpx 28rpx rgba(31, 42, 51, .16);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
 .scene {
   position: relative;
   width: 240rpx;
@@ -86,14 +76,6 @@
   background: rgba(230, 108, 31, .35);
   z-index: 0;
 }
-.loading-text {
-  margin-top: 12rpx;
-  font-size: 24rpx;
-  font-weight: 800;
-  color: #5b6b76;
-  letter-spacing: .04em;
-}
-
 /* 球与影子共用 1s 周期；56rpx 的球从 top 56rpx 落到 top 96rpx，触地时底边 = 168rpx 地面线 */
 @keyframes ball-bounce {
   0%   { transform: translateY(0)     scale(1, 1); }

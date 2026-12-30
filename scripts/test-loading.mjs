@@ -22,6 +22,11 @@ test('goat-loading defaults to inline transparent loading and supports bounded o
   assert.match(wxss, /\.loading-overlay\.overlay \{[\s\S]*?position: absolute;/);
   assert.equal(wxss.includes('position: fixed'), false, 'no full-screen fixed overlay');
   assert.equal(wxss.includes('inset: 0;\n  z-index: 200'), false);
+  assert.equal(wxml.includes('scene-card'), false, 'no white card behind the ball');
+  assert.equal(wxml.includes('正在加载…'), false, 'no visible loading text');
+  assert.equal(wxss.includes('.scene-card'), false);
+  assert.equal(wxss.includes('.loading-text'), false);
+  assert.match(wxml, /aria-label="正在加载"/);
 });
 
 test('venue list pages place loading inside a bounded list area below tabs and filters', () => {

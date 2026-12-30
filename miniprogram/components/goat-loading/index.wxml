@@ -1,17 +1,14 @@
-<view class="loading-overlay {{mode}}" aria-role="status" aria-label="正在加载，篮球弹跳">
-  <view class="scene-card">
-    <view class="scene">
-      <view class="shadow" aria-hidden="true"></view>
-      <view class="floor-line" aria-hidden="true"></view>
-      <view class="ball-wrap" aria-hidden="true">
-        <view class="ball">
-          <view class="seam-v"></view>
-          <view class="seam-h"></view>
-          <view class="seam-arc left"></view>
-          <view class="seam-arc right"></view>
-        </view>
+<view class="loading-overlay {{mode}}" aria-role="status" aria-label="正在加载">
+  <view class="scene" aria-hidden="true">
+    <view class="shadow"></view>
+    <view class="floor-line"></view>
+    <view class="ball-wrap">
+      <view class="ball">
+        <view class="seam-v"></view>
+        <view class="seam-h"></view>
+        <view class="seam-arc left"></view>
+        <view class="seam-arc right"></view>
       </view>
     </view>
-    <view class="loading-text">正在加载…</view>
   </view>
 </view>
