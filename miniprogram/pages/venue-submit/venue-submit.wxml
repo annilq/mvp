@@ -32,27 +32,37 @@
       <view wx:if="{{locationName}}" class="u-hint">位置点：{{locationName}}</view>
     </view>
 
-    <view class="field-row">
-      <view class="u-field cell">
-        <view class="u-hint label">省</view>
-        <input class="u-input" maxlength="40" value="{{province}}" data-field="province" bindinput="onFieldInput"
-               placeholder="广东省" placeholder-class="u-placeholder" aria-label="省" />
+    <view class="u-field">
+      <view class="u-hint label">省市区（从标准配置中选择）</view>
+      <view wx:if="{{regionError}}" class="u-err err">
+        <text>{{regionError}}</text>
+        <view class="retry" bindtap="onRetryRegions" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载省市区">重试</view>
       </view>
-      <view class="u-field cell">
-        <view class="u-hint label">市</view>
-        <input class="u-input" maxlength="40" value="{{city}}" data-field="city" bindinput="onFieldInput"
-               placeholder="广州市" placeholder-class="u-placeholder" aria-label="市" />
-      </view>
-      <view class="u-field cell">
-        <view class="u-hint label">区</view>
-        <input class="u-input" maxlength="40" value="{{district}}" data-field="district" bindinput="onFieldInput"
-               placeholder="天河区" placeholder-class="u-placeholder" aria-label="区" />
+      <view class="field-row" wx:else>
+        <view class="u-field cell">
+          <picker mode="selector" range="{{provinceOptions}}" range-key="name" value="{{provinceIndex}}"
+                  data-level="province" bindchange="onRegionChange">
+            <view class="u-input picker-cell" hover-class="u-tap-hover">{{province || '选择省'}}</view>
+          </picker>
+        </view>
+        <view class="u-field cell">
+          <picker mode="selector" range="{{cityOptions}}" range-key="name" value="{{cityIndex}}"
+                  data-level="city" bindchange="onRegionChange" disabled="{{!provinceCode}}">
+            <view class="u-input picker-cell" hover-class="u-tap-hover">{{city || '选择市'}}</view>
+          </picker>
+        </view>
+        <view class="u-field cell">
+          <picker mode="selector" range="{{districtOptions}}" range-key="name" value="{{districtIndex}}"
+                  data-level="district" bindchange="onRegionChange" disabled="{{!cityCode}}">
+            <view class="u-input picker-cell" hover-class="u-tap-hover">{{district || '选择区'}}</view>
+          </picker>
+        </view>
       </view>
     </view>
 
     <view class="paid-row">
       <text>是否收费</text>
-      <switch checked="{{isPaid}}" color="#e66c1f" bindchange="onPaidChange" aria-label="是否收费" />
+      <switch checked="{{isPaid}}" color="#c2410c" bindchange="onPaidChange" aria-label="是否收费" />
     </view>
 
     <view class="u-field">

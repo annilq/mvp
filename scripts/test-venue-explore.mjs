@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Module from 'node:module';
+import { region } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const v = require('../miniprogram/cloudfunctions/api/venues.js');
@@ -13,7 +14,6 @@ const REMOVE = { __remove: true };
 const remove = () => REMOVE;
 
 const photo = (i = 0) => `cloud://avatars.7768-whoismvp-d5gv7x9b78f2ed337/avatars/venues/${OPERATOR}-1700000000000-${i}.jpg`;
-const region = (province = '广东省', city = '广州市', district = '天河区') => ({ province, city, district });
 
 const validInput = () => ({
   name: '南城篮球馆',
@@ -134,7 +134,7 @@ test('region validation accepts complete region and rejects partial or invalid v
   assert.deepEqual(v.validateRegion(region()), region());
   assert.throws(() => v.validateRegion({ province: '广东省', city: '广州市' }), /^Error: BAD_REGION$/);
   assert.throws(() => v.validateRegion(null), /^Error: BAD_REGION$/);
-  assert.throws(() => v.validateRegion(region('广东省', '广州市', '字'.repeat(41))), /^Error: BAD_REGION$/);
+  assert.throws(() => v.validateRegion({ province: '广东省', city: '广州市', district: '不存在区' }), /^Error: BAD_REGION$/);
 
   assert.equal(v.buildUpdateData({ region: region('浙江省', '杭州市', '西湖区') },
     { _id: 'v1', status: 'active', region: region() }, new Date(), remove, OPERATOR)
@@ -179,7 +179,7 @@ test('all-venue builder filters by province, city and district and ignores pendi
   assert.equal('pendingUpdate' in all.venues.find(x => x._id === 'gz-th'), false);
   assert.deepEqual(v.buildAllResult(rows, { province: '广东省' }).venues.map(x => x._id), ['gz-th', 'gz-yx', 'sz-ns']);
   assert.deepEqual(v.buildAllResult(rows, { province: '广东省', city: '广州市' }).venues.map(x => x._id), ['gz-th', 'gz-yx']);
-  assert.deepEqual(v.buildAllResult(rows, { district: '天河区' }).venues.map(x => x._id), ['gz-th']);
+  assert.deepEqual(v.buildAllResult(rows, { province: '广东省', city: '广州市', district: '天河区' }).venues.map(x => x._id), ['gz-th']);
 });
 
 test('cloud dispatcher stores region on create and serves nearby and filtered all lists', async () => {
@@ -217,6 +217,6 @@ test('cloud dispatcher stores region on create and serves nearby and filtered al
   assert.equal(all.ok, true, all.error);
   assert.deepEqual(all.venues.map(x => x._id), [venueId]);
   assert.equal(all.truncated, false);
-  assert.equal((await call('listAllVenues', { district: '南山区' }, PLAYER)).venues.length, 1);
+  assert.equal((await call('listAllVenues', { province: '广东省', city: '深圳市', district: '南山区' }, PLAYER)).venues.length, 1);
   assert.equal((await call('listAllVenues', {}, PLAYER)).venues.length, 2);
 });

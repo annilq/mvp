@@ -12,7 +12,12 @@ const PLAYER = 'player-openid-1';
 const OTHER = 'player-openid-2';
 const REMOVE = { __remove: true };
 const remove = () => REMOVE;
-const NOW = new Date(2026, 11, 29, 10, 30);
+const NOW = new Date();
+NOW.setDate(NOW.getDate() + 1);
+NOW.setHours(10, 30, 0, 0);
+const fmt = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const DAY = fmt(NOW);
+const YESTERDAY = fmt(new Date(NOW.getTime() - 86400000));
 
 function baseDoc(date, hours = [9, 10], status = 'applied') {
   const pad = n => String(n).padStart(2, '0');
@@ -34,11 +39,11 @@ function baseDoc(date, hours = [9, 10], status = 'applied') {
 
 test('expiredStatus derives expired from applied rows past their slot start without mutating them', () => {
   const rows = [
-    Object.assign(baseDoc('2026-12-29', [11, 12]), { _id: 'future' }),
-    Object.assign(baseDoc('2026-12-29', [10, 11]), { _id: 'started' }),
-    Object.assign(baseDoc('2026-12-28', [9]), { _id: 'yesterday' }),
-    Object.assign(baseDoc('2026-12-29', [9]), { _id: 'confirmed', status: 'confirmed' }),
-    Object.assign(baseDoc('2026-12-29', [9]), { _id: 'cancelled', status: 'cancelled' })
+    Object.assign(baseDoc(DAY, [11, 12]), { _id: 'future' }),
+    Object.assign(baseDoc(DAY, [10, 11]), { _id: 'started' }),
+    Object.assign(baseDoc(YESTERDAY, [9]), { _id: 'yesterday' }),
+    Object.assign(baseDoc(DAY, [9]), { _id: 'confirmed', status: 'confirmed' }),
+    Object.assign(baseDoc(DAY, [9]), { _id: 'cancelled', status: 'cancelled' })
   ];
   assert.equal(reservations.deriveStatus(rows[0], NOW), 'applied');
   assert.equal(reservations.deriveStatus(rows[1], NOW), 'expired');
@@ -49,9 +54,9 @@ test('expiredStatus derives expired from applied rows past their slot start with
 });
 
 test('cancelDecision enforces status, ownership and start time for withdrawal and cancellation', () => {
-  const future = baseDoc('2026-12-29', [11, 12]);
-  const past = baseDoc('2026-12-29', [9, 10]);
-  const confirmed = Object.assign(baseDoc('2026-12-29', [11, 12], 'confirmed'), {
+  const future = baseDoc(DAY, [11, 12]);
+  const past = baseDoc(DAY, [9, 10]);
+  const confirmed = Object.assign(baseDoc(DAY, [11, 12], 'confirmed'), {
     confirmedAt: new Date(0)
   });
 
@@ -73,7 +78,7 @@ test('cancelDecision enforces status, ownership and start time for withdrawal an
   assert.equal(reservations.cancelDecision(confirmed, PLAYER, NOW, { isManager: true }).releaseSlots, true);
 
   assert.throws(() => reservations.cancelDecision(past, PLAYER, NOW, {}), /^Error: RESERVATION_PAST$/);
-  assert.throws(() => reservations.cancelDecision(Object.assign({}, confirmed, { date: '2026-12-29', start: '09:00' }),
+  assert.throws(() => reservations.cancelDecision(Object.assign({}, confirmed, { date: DAY, start: '09:00' }),
     OPERATOR, NOW, { isManager: true }), /^Error: RESERVATION_PAST$/);
   assert.throws(() => reservations.cancelDecision(future, OTHER, NOW, { isManager: true }), /^Error: RESERVATION_NOT_OWNER$/);
   assert.throws(() => reservations.cancelDecision(confirmed, OTHER, NOW, {}), /^Error: RESERVATION_NOT_OWNER$/);
@@ -305,10 +310,9 @@ test('cancelReservation releases confirmed slots by reservationId and writes adm
 
 test('cancelReservation returns RESERVATION_PAST after slot start and keeps the record and slots', async () => {
   const db = createStore();
-  const pad = n => String(n).padStart(2, '0');
-  const today = NOW.getFullYear() + '-' + pad(NOW.getMonth() + 1) + '-' + pad(NOW.getDate());
-  seed(db, today);
-  const past = seedPastRow(db, today, [11, 12], 'confirmed');
+  const pastDate = YESTERDAY;
+  seed(db, pastDate);
+  const past = seedPastRow(db, pastDate, [11, 12], 'confirmed');
 
   const denied = await db.call('cancelReservation', { reservationId: past._id }, PLAYER);
   assert.equal(denied.ok, false);

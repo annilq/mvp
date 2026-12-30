@@ -32,7 +32,7 @@
 
     <view class="setting" wx:if="{{!venueId}}">
       <view class="setting-label">是否收费场馆</view>
-      <switch checked="{{isPaid}}" bindchange="onPaidChange" color="#ff7a29" aria-label="是否收费场馆"/>
+      <switch checked="{{isPaid}}" bindchange="onPaidChange" color="#c2410c" aria-label="是否收费场馆"/>
     </view>
 
     <view class="label">运营者联系人（不超过 20 字）</view>
@@ -72,16 +72,23 @@
            placeholder="位置点名称（选填）" placeholder-class="u-placeholder" bindinput="onFieldInput"
            data-field="locationName" aria-label="位置点名称"/>
     <view class="u-hint coord u-num" wx:if="{{latitude !== ''}}">纬度 {{latitude}} · 经度 {{longitude}}</view>
-    <view class="field-row region">
-      <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{province}}"
-             placeholder="省" placeholder-class="u-placeholder" bindinput="onFieldInput"
-             data-field="province" aria-label="省份"/>
-      <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{city}}"
-             placeholder="市" placeholder-class="u-placeholder" bindinput="onFieldInput"
-             data-field="city" aria-label="城市"/>
-      <input wx:if="{{ready}}" class="u-input" maxlength="40" value="{{district}}"
-             placeholder="区" placeholder-class="u-placeholder" bindinput="onFieldInput"
-             data-field="district" aria-label="区县"/>
+    <view class="u-err" wx:if="{{regionError}}">
+      <text>{{regionError}}</text>
+      <view class="retry" bindtap="onRetryRegions" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载省市区">重试</view>
+    </view>
+    <view class="field-row region" wx:elif="{{ready}}">
+      <picker mode="selector" range="{{provinceOptions}}" range-key="name" value="{{provinceIndex}}"
+              data-level="province" bindchange="onRegionChange">
+        <view class="u-input picker-cell" hover-class="u-tap-hover">{{province || '选择省'}}</view>
+      </picker>
+      <picker mode="selector" range="{{cityOptions}}" range-key="name" value="{{cityIndex}}"
+              data-level="city" bindchange="onRegionChange" disabled="{{!provinceCode}}">
+        <view class="u-input picker-cell" hover-class="u-tap-hover">{{city || '选择市'}}</view>
+      </picker>
+      <picker mode="selector" range="{{districtOptions}}" range-key="name" value="{{districtIndex}}"
+              data-level="district" bindchange="onRegionChange" disabled="{{!cityCode}}">
+        <view class="u-input picker-cell" hover-class="u-tap-hover">{{district || '选择区'}}</view>
+      </picker>
     </view>
 
     <view class="label">运营时间（按星期配置时段）</view>

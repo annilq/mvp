@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const regionUtil = require('../../utils/regions');
 
 const PHOTO_PREFIX = 'avatars/venues/';
 
@@ -11,15 +12,80 @@ Page({
   data: {
     name: '', photoId: '', photoUrl: '',
     locationAddress: '', locationName: '', latitude: '', longitude: '',
-    province: '', city: '', district: '', isPaid: false, note: '',
+    province: '', city: '', district: '',
+    provinceCode: '', cityCode: '', districtCode: '',
+    provinceOptions: [], cityOptions: [], districtOptions: [],
+    provinceIndex: 0, cityIndex: 0, districtIndex: 0,
+    regionError: '', isPaid: false, note: '',
     duplicateWarning: '', duplicates: [], truncated: false,
     error: '', submitting: false
   },
 
   uploads: [],
+  regionTree: [],
 
   onLoad() {
     this.uploads = [];
+    this.loadRegions();
+  },
+
+  loadRegions() {
+    return regionUtil.loadTree().then(tree => {
+      this.regionTree = tree || [];
+      this.refreshRegionOptions();
+    }).catch(() => this.setData({ regionError: '省市区配置加载失败，请重试' }));
+  },
+
+  onRetryRegions() {
+    this.setData({ regionError: '' });
+    return regionUtil.loadTree(true).then(tree => {
+      this.regionTree = tree || [];
+      this.refreshRegionOptions();
+    }).catch(() => this.setData({ regionError: '省市区配置加载失败，请重试' }));
+  },
+
+  refreshRegionOptions() {
+    const opts = regionUtil.optionsAt(this.regionTree, this.data.provinceCode, this.data.cityCode);
+    const pick = (list, code) => (code ? list.findIndex(x => x.code === code) : -1);
+    const province = opts.provinces[pick(opts.provinces, this.data.provinceCode)];
+    const city = opts.cities[pick(opts.cities, this.data.cityCode)];
+    const district = opts.districts[pick(opts.districts, this.data.districtCode)];
+    this.setData({
+      provinceOptions: opts.provinces,
+      cityOptions: opts.cities,
+      districtOptions: opts.districts,
+      provinceIndex: Math.max(0, pick(opts.provinces, this.data.provinceCode)),
+      cityIndex: Math.max(0, pick(opts.cities, this.data.cityCode)),
+      districtIndex: Math.max(0, pick(opts.districts, this.data.districtCode)),
+      province: province ? province.name : '',
+      city: city ? city.name : '',
+      district: district ? district.name : ''
+    });
+  },
+
+  onRegionChange(e) {
+    const level = e.currentTarget.dataset.level;
+    const idx = Number(e.detail.value);
+    const list = level === 'province' ? this.data.provinceOptions
+      : level === 'city' ? this.data.cityOptions : this.data.districtOptions;
+    const picked = list[idx] || null;
+    const next = {
+      provinceCode: this.data.provinceCode,
+      cityCode: this.data.cityCode,
+      districtCode: this.data.districtCode
+    };
+    if (level === 'province') {
+      next.provinceCode = picked ? picked.code : '';
+      next.cityCode = '';
+      next.districtCode = '';
+    } else if (level === 'city') {
+      next.cityCode = picked ? picked.code : '';
+      next.districtCode = '';
+    } else {
+      next.districtCode = picked ? picked.code : '';
+    }
+    this.setData(next, () => this.refreshRegionOptions());
+    this.setData({ duplicateWarning: '' });
   },
 
   onUnload() {
@@ -38,7 +104,18 @@ Page({
   },
 
   onFieldInput(e) {
-    this.setData({ [e.currentTarget.dataset.field]: e.detail.value, duplicateWarning: '' });
+    const field = e.currentTarget.dataset.field;
+    this.setData({ [field]: e.detail.value, duplicateWarning: '' });
+    if (field === 'locationAddress') {
+      const matched = regionUtil.selectFromAddress(this.regionTree, e.detail.value);
+      if (matched) {
+        this.setData({
+          provinceCode: matched.provinceCode,
+          cityCode: matched.cityCode,
+          districtCode: matched.districtCode
+        }, () => this.refreshRegionOptions());
+      }
+    }
   },
 
   onPaidChange(e) {
@@ -47,12 +124,22 @@ Page({
 
   onChooseLocation() {
     wx.chooseLocation({
-      success: res => this.setData({
-        locationAddress: res.address || '',
-        locationName: res.name || '',
-        latitude: typeof res.latitude === 'number' ? res.latitude : '',
-        longitude: typeof res.longitude === 'number' ? res.longitude : ''
-      }),
+      success: res => {
+        const matched = regionUtil.selectFromAddress(this.regionTree, res.address || '');
+        this.setData({
+          locationAddress: res.address || '',
+          locationName: res.name || '',
+          latitude: typeof res.latitude === 'number' ? res.latitude : '',
+          longitude: typeof res.longitude === 'number' ? res.longitude : ''
+        });
+        if (matched) {
+          this.setData({
+            provinceCode: matched.provinceCode,
+            cityCode: matched.cityCode,
+            districtCode: matched.districtCode
+          }, () => this.refreshRegionOptions());
+        }
+      },
       fail: () => wx.showToast({ title: '未获取定位，可手工填写地址', icon: 'none' })
     });
   },
@@ -93,7 +180,7 @@ Page({
     if (!d.name.trim()) return '请填写场馆名称';
     if (!d.photoId) return '请上传 1 张场馆照片';
     if (!d.locationAddress.trim()) return '请选择位置或填写地址';
-    if (!d.province.trim() || !d.city.trim() || !d.district.trim()) return '请填写省市区';
+    if (!d.provinceCode || !d.cityCode || !d.districtCode) return '请选择省市区';
     if ((d.latitude === '') !== (d.longitude === '')) return '位置坐标不完整，请重新选择';
     return '';
   },
@@ -111,9 +198,12 @@ Page({
       photoIds: d.photoId ? [d.photoId] : [],
       location,
       region: {
-        province: d.province.trim(),
-        city: d.city.trim(),
-        district: d.district.trim()
+        province: d.province,
+        city: d.city,
+        district: d.district,
+        provinceCode: d.provinceCode,
+        cityCode: d.cityCode,
+        districtCode: d.districtCode
       },
       isPaid: !!d.isPaid
     };

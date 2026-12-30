@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Module from 'node:module';
+import { region as canonicalRegion } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const duplicate = require('../miniprogram/cloudfunctions/api/venue-duplicate.js');
@@ -13,8 +14,7 @@ const remove = () => REMOVE;
 
 const photo = (openid = PLAYER, i = 0) =>
   `cloud://avatars.7768-whoismvp-d5gv7x9b78f2ed337/avatars/venues/${openid}-1700000000000-${i}.jpg`;
-const region = (city = '广州市', district = '天河区') =>
-  ({ province: '广东省', city, district });
+const region = (city = '广州市', district = '天河区') => canonicalRegion('广东省', city, district);
 
 const store = {};
 const context = { OPENID: PLAYER };
@@ -180,8 +180,8 @@ test('checkVenueDuplicate filters by city or district in database and reports tr
   assert.ok(res.duplicates[0].distanceM <= 100);
   assert.equal(res.truncated, false);
   const venueQueries = queries.filter(q => q.name === 'venues');
-  assert.ok(venueQueries.some(q => q.where['region.city'] === '广州市'));
-  assert.ok(venueQueries.some(q => q.where['region.district'] === '天河区'));
+  assert.ok(venueQueries.some(q => q.where['region.cityCode'] === '4401'));
+  assert.ok(venueQueries.some(q => q.where['region.districtCode'] === '440106'));
   assert.equal(store.venues.length, 1, 'precheck must not write');
 
   const bad = await call('checkVenueDuplicate', { name: 'x', location: { address: 'a' }, region: { city: '广州市' } }, PLAYER);
@@ -281,7 +281,7 @@ test('operator approves player-submitted venue with inline field corrections', a
   assert.equal(approved.venue.region.district, '海珠区');
   assert.deepEqual(approved.venue.photoIds, [photo(PLAYER, 0)]);
   assert.equal('pendingUpdate' in approved.venue, false);
-  const all = await call('listAllVenues', { district: '海珠区' }, PLAYER);
+  const all = await call('listAllVenues', { province: '广东省', city: '广州市', district: '海珠区' }, PLAYER);
   assert.equal(all.ok, true, all.error);
   assert.equal(all.venues.length, 1);
   assert.equal(all.venues[0]._id, venueId);

@@ -2,20 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { region as canonicalRegion, regionTree } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const pagePath = require.resolve('../miniprogram/pages/venue-explore/venue-explore.js');
 
+const gz = canonicalRegion('广东省', '广州市', '天河区');
+const hz = canonicalRegion('浙江省', '杭州市', '西湖区');
 const venues = [
   {
     _id: 'v1', name: '天河球馆', claimStatus: 'unclaimed',
-    region: { province: '广东省', city: '广州市', district: '天河区' },
+    region: gz,
     location: { address: '天河路 1 号', latitude: 23.13, longitude: 113.32 },
     photoIds: ['cloud://a/avatars/venues/x-1.jpg']
   },
   {
     _id: 'v2', name: '西湖球馆', claimStatus: 'claimed',
-    region: { province: '浙江省', city: '杭州市', district: '西湖区' },
+    region: hz,
     location: { address: '西湖路 2 号', latitude: 30.24, longitude: 120.15 },
     photoIds: ['cloud://a/avatars/venues/x-2.jpg']
   }
@@ -25,6 +28,7 @@ let pageConfig = null;
 let locationMode = 'deny';
 const calls = [];
 const navigations = [];
+const storage = {};
 const tabBar = { data: { selected: -1 }, setData(patch) { Object.assign(this.data, patch); } };
 const wxStub = {
   getLocation(opts) {
@@ -36,10 +40,14 @@ const wxStub = {
       calls.push(opts.data);
       const action = opts.data.action;
       const data = opts.data.data || {};
+      if (action === 'getRegionConfig') {
+        return Promise.resolve({ result: { ok: true, tree: regionTree } });
+      }
       if (action === 'listAllVenues' || action === 'listNearbyVenues') {
-        let rows = venues.filter(v => !data.province || v.region.province === data.province)
-          .filter(v => !data.city || v.region.city === data.city)
-          .filter(v => !data.district || v.region.district === data.district)
+        let rows = venues
+          .filter(v => !data.provinceCode || v.region.provinceCode === data.provinceCode)
+          .filter(v => !data.cityCode || v.region.cityCode === data.cityCode)
+          .filter(v => !data.districtCode || v.region.districtCode === data.districtCode)
           .map(v => Object.assign({}, v,
             action === 'listNearbyVenues' ? { distanceKm: v._id === 'v1' ? 0.12 : 1200 } : {}));
         if (action === 'listNearbyVenues') rows = rows.filter(v => v.distanceKm <= (data.radius || 5));
@@ -50,7 +58,9 @@ const wxStub = {
     getTempFileURL(opts) {
       return Promise.resolve({ fileList: opts.fileList.map(f => ({ fileID: f, tempFileURL: 'https://tmp/' + f })) });
     }
-  }
+  },
+  setStorageSync(k, v) { storage[k] = v; },
+  getStorageSync(k) { return storage[k]; }
 };
 
 wxStub.navigateTo = o => navigations.push(o);
@@ -84,31 +94,45 @@ test('venue explore sets selected 2 and falls back to region selection on locati
   assert.match(p.data.locationHint, /定位权限/);
   assert.equal(p.data.error, '');
   assert.equal(p.data.venues.length, 2);
-  assert.deepEqual(p.data.provinceOptions, ['', '广东省', '浙江省']);
+  assert.equal(p.data.provinceOptions.length, 32);
+  assert.equal(p.data.provinceOptions[0].name, '全部省份');
+  assert.equal(p.data.province, '', 'default picker shows 全部省份 instead of the first province');
+  assert.equal(p.data.city, '');
+  assert.equal(p.data.district, '');
   assert.equal('claimStatus' in p.data.venues[0], false);
   assert.deepEqual(Object.keys(p.data.venues[0]).sort(),
     ['_id', 'address', 'name', 'photoId', 'thumbnail']);
   assert.equal(p.data.venues[0].thumbnail, 'https://tmp/cloud://a/avatars/venues/x-1.jpg');
 });
 
-test('region picker narrows city and district options and sends filtered cloud action', async () => {
+test('region picker narrows city and district options from canonical config and sends code filters', async () => {
   locationMode = 'deny';
   calls.length = 0;
   const p = makePage();
   p.onLoad();
   await settle();
-  p.onRegionChange({ currentTarget: { dataset: { level: 'province' } }, detail: { value: 1 } });
+  const pIdx = p.data.provinceOptions.findIndex(x => x.code === gz.provinceCode);
+  p.onRegionChange({ currentTarget: { dataset: { level: 'province' } }, detail: { value: pIdx } });
   await settle();
   assert.equal(p.data.province, '广东省');
-  assert.deepEqual(p.data.cityOptions, ['', '广州市']);
-  assert.deepEqual(p.data.districtOptions, ['', '天河区']);
-  assert.deepEqual(calls[calls.length - 1], { action: 'listAllVenues', data: { province: '广东省' } });
+  assert.equal(p.data.cityOptions[0].name, '全部城市');
+  assert.ok(p.data.cityOptions.some(x => x.name === '广州市'));
+  assert.ok(p.data.cityOptions.some(x => x.code === gz.cityCode));
+  assert.equal(p.data.districtOptions.length, 1);
+  assert.deepEqual(calls[calls.length - 1], { action: 'listAllVenues', data: { provinceCode: gz.provinceCode } });
   assert.equal(p.data.venues.length, 1);
   assert.equal(p.data.venues[0].name, '天河球馆');
 
-  p.onRegionChange({ currentTarget: { dataset: { level: 'district' } }, detail: { value: 1 } });
+  const cIdx = p.data.cityOptions.findIndex(x => x.code === gz.cityCode);
+  p.onRegionChange({ currentTarget: { dataset: { level: 'city' } }, detail: { value: cIdx } });
   await settle();
-  assert.deepEqual(calls[calls.length - 1].data, { province: '广东省', district: '天河区' });
+  assert.ok(p.data.districtOptions.some(x => x.code === gz.districtCode));
+  const dIdx = p.data.districtOptions.findIndex(x => x.code === gz.districtCode);
+  p.onRegionChange({ currentTarget: { dataset: { level: 'district' } }, detail: { value: dIdx } });
+  await settle();
+  assert.deepEqual(calls[calls.length - 1].data, {
+    provinceCode: gz.provinceCode, cityCode: gz.cityCode, districtCode: gz.districtCode
+  });
   assert.equal(p.data.venues.length, 1);
 });
 

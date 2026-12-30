@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { region as canonicalRegion, regionTree } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -32,11 +33,15 @@ function env(options = {}) {
   const navs = [];
   let respond = options.respond || (() => ({ ok: true }));
   let chooseDeny = false;
+  const storage = {};
 
   global.wx = {
     cloud: {
       callFunction({ data }) {
         calls.push(data);
+        if (data.action === 'getRegionConfig') {
+          return Promise.resolve({ result: { ok: true, tree: regionTree } });
+        }
         return Promise.resolve({ result: respond(data.action, data.data) });
       },
       uploadFile({ cloudPath, filePath }) {
@@ -59,6 +64,8 @@ function env(options = {}) {
       if (chooseDeny) opts.fail({ errMsg: 'chooseLocation:fail auth deny' });
       else opts.success({ address: '天河路 8 号', name: '天河体育中心', latitude: 23.13, longitude: 113.32 });
     },
+    setStorageSync(k, v) { storage[k] = v; },
+    getStorageSync(k) { return storage[k]; },
     showLoading() {},
     hideLoading() {},
     showToast(o) { toasts.push(o.title); },
@@ -75,13 +82,24 @@ function env(options = {}) {
 
 const settle = () => new Promise(r => setTimeout(r, 20));
 
+async function selectRegion(page, prov = '广东省', city = '广州市', district = '天河区') {
+  await page.loadRegions();
+  const pick = (list, name) => list.findIndex(x => x.name === name);
+  page.onRegionChange({ currentTarget: { dataset: { level: 'province' } },
+    detail: { value: pick(page.provinceOptions, prov) } });
+  page.onRegionChange({ currentTarget: { dataset: { level: 'city' } },
+    detail: { value: pick(page.cityOptions, city) } });
+  page.onRegionChange({ currentTarget: { dataset: { level: 'district' } },
+    detail: { value: pick(page.districtOptions, district) } });
+}
+
 async function fillForm(page) {
   page.setData({
     name: '新球场',
     locationAddress: '新港路 10 号',
-    province: '广东省', city: '广州市', district: '天河区',
     isPaid: true
   });
+  await selectRegion(page);
   await page.onChoosePhoto();
   await settle();
 }
@@ -91,6 +109,7 @@ test('venue-submit uploads one photo, chooses location and submits pending venue
   const config = loadPage('../miniprogram/pages/venue-submit/venue-submit.js');
   const p = instance(config);
   config.onLoad.call(p);
+  await selectRegion(p);
 
   config.onChooseLocation.call(p);
   assert.equal(p.locationAddress, '天河路 8 号');
@@ -98,9 +117,6 @@ test('venue-submit uploads one photo, chooses location and submits pending venue
   assert.equal(p.longitude, 113.32);
 
   config.onFieldInput.call(p, { currentTarget: { dataset: { field: 'name' } }, detail: { value: '天河球场' } });
-  config.onFieldInput.call(p, { currentTarget: { dataset: { field: 'province' } }, detail: { value: '广东省' } });
-  config.onFieldInput.call(p, { currentTarget: { dataset: { field: 'city' } }, detail: { value: '广州市' } });
-  config.onFieldInput.call(p, { currentTarget: { dataset: { field: 'district' } }, detail: { value: '天河区' } });
   config.onPaidChange.call(p, { detail: { value: true } });
   config.onChoosePhoto.call(p);
   await settle();
@@ -109,13 +125,12 @@ test('venue-submit uploads one photo, chooses location and submits pending venue
   assert.match(p.photoId, /\/avatars\/venues\/o-player-/);
 
   await config.onSubmit.call(p);
-  assert.equal(e.calls.length, 1);
-  const sent = e.calls[0];
-  assert.equal(sent.action, 'submitVenue');
+  assert.equal(e.calls.filter(c => c.action === 'submitVenue').length, 1);
+  const sent = e.calls.find(c => c.action === 'submitVenue');
   assert.equal(sent.data.name, '天河球场');
   assert.equal(sent.data.isPaid, true);
   assert.deepEqual(sent.data.photoIds, [p.photoId]);
-  assert.deepEqual(sent.data.region, { province: '广东省', city: '广州市', district: '天河区' });
+  assert.deepEqual(sent.data.region, canonicalRegion('广东省', '广州市', '天河区'));
   assert.deepEqual(sent.data.location, { address: '天河路 8 号', name: '天河体育中心', latitude: 23.13, longitude: 113.32 });
   assert.equal('pendingUpdate' in sent.data, false);
   assert.deepEqual(e.deletes, [], 'successful submission keeps the committed photo');
@@ -135,7 +150,7 @@ test('venue-submit falls back to manual address and rolls back photo on upload f
   config.onChoosePhoto.call(p);
   await settle();
   assert.equal(p.photoId, '');
-  assert.equal(e.calls.length, 0, 'photo upload failure prevents cloud submission');
+  assert.equal(e.calls.filter(c => c.action === 'submitVenue').length, 0, 'photo upload failure prevents cloud submission');
 });
 
 test('venue-submit precheck and submit failure display suspected venue names and distances and roll back photo', async () => {
@@ -154,7 +169,7 @@ test('venue-submit precheck and submit failure display suspected venue names and
   const photoId = p.photoId;
 
   await config.onPrecheck.call(p);
-  assert.equal(e.calls[0].action, 'checkVenueDuplicate');
+  assert.equal(e.calls.filter(c => c.action === 'checkVenueDuplicate').length, 1);
   assert.equal(p.duplicates.length, 1);
   assert.equal(p.duplicates[0].name, '天河篮球场');
   assert.equal(p.duplicates[0].distanceText, '42 m');
@@ -189,7 +204,7 @@ test('admin home shows inline editable player submissions and approves with fiel
             submittedBy: 'o-player', createdAt: '2026-12-29T10:00:00Z',
             photoIds: ['cloud://avatars.7768/avatars/venues/o-player-1.png'],
             location: { address: '旧地址', latitude: 23.13, longitude: 113.32 },
-            region: { province: '广东省', city: '广州市', district: '天河区' },
+            region: canonicalRegion('广东省', '广州市', '天河区'),
             isPaid: true
           },
           { _id: 'v-op', name: '运营者录入', status: 'pending', source: 'operator_created', createdAt: '2026-12-29T10:00:00Z' }
@@ -200,6 +215,7 @@ test('admin home shows inline editable player submissions and approves with fiel
   });
   const config = loadPage('../miniprogram/pages/admin/home/home.js');
   const p = instance(config);
+  await config.loadRegions.call(p);
   await config.loadVenues.call(p);
   assert.equal(p.submittedVenues.length, 1);
   assert.equal(p.submittedVenues[0].draft.name, '用户提交球场');
@@ -222,7 +238,7 @@ test('admin home shows inline editable player submissions and approves with fiel
   assert.equal(review.data.fields.isPaid, false);
   assert.equal(review.data.fields.location.address, '核定地址 2 号');
   assert.equal(review.data.fields.location.latitude, 23.13);
-  assert.deepEqual(review.data.fields.region, { province: '广东省', city: '广州市', district: '天河区' });
+  assert.deepEqual(review.data.fields.region, canonicalRegion('广东省', '广州市', '天河区'));
   assert.equal('photoIds' in review.data.fields, false, 'unchanged player photo stays owned by submitter');
 
   config.onOpenVenueReject.call(p, { currentTarget: { dataset: { id: 'v-sub', name: '用户提交球场' } } });

@@ -1,4 +1,5 @@
 const { fail, validCoords, haversineKm } = require('./helpers');
+const regions = require('./regions');
 const GENERIC_SUFFIXES = [
   '篮球场', '篮球馆', '羽毛球场', '羽毛球馆', '足球场', '网球场', '乒乓球馆',
   '体育馆', '体育场', '运动场', '球场', '球馆', '场馆'
@@ -45,7 +46,7 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
 }
 
 function sameRegion(a, b) {
-  return !!a && !!b && a.province === b.province && a.city === b.city && a.district === b.district;
+  return regions.sameRegion(a, b);
 }
 
 function findDuplicates(input, rows) {
@@ -87,12 +88,8 @@ function findDuplicates(input, rows) {
 }
 
 async function findDuplicateCandidates(collections, data) {
-  const region = (data || {}).region || {};
-  const city = typeof region.city === 'string' ? region.city.trim() : '';
-  const district = typeof region.district === 'string' ? region.district.trim() : '';
-  if (!city && !district) fail('BAD_REGION');
-  const queries = [{ 'region.city': city }];
-  if (district && district !== city) queries.push({ 'region.district': district });
+  const normalized = regions.normalizeRegion((data || {}).region);
+  const queries = regions.regionQueries(normalized);
   const results = await Promise.all(queries.map(q =>
     collections.venues.where(q).limit(MAX_SCAN).get()));
   const seen = Object.create(null);

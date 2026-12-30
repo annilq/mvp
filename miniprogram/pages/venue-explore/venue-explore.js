@@ -1,20 +1,8 @@
 const api = require('../../utils/api');
+const regionUtil = require('../../utils/regions');
 
 const NEARBY_RADIUS_KM = 5;
 const ANY = '';
-
-function unique(values) {
-  return Array.from(new Set(values.filter(Boolean))).sort((a, b) => String(a).localeCompare(String(b), 'zh-CN'));
-}
-
-function regionOptions(venues, province, city) {
-  const regions = (venues || []).map(v => v.region || {}).filter(r => r.province);
-  const provinces = unique(regions.map(r => r.province));
-  const cities = unique(regions.filter(r => !province || r.province === province).map(r => r.city));
-  const districts = unique(regions.filter(r => (!province || r.province === province)
-    && (!city || r.city === city)).map(r => r.district));
-  return { provinces, cities, districts };
-}
 
 function formatDistance(km) {
   return km < 1 ? Math.round(km * 1000) + ' m' : (Math.round(km * 10) / 10) + ' km';
@@ -49,24 +37,20 @@ Page({
     error: '',
     truncated: false,
     locationHint: '',
-    province: ANY,
-    city: ANY,
-    district: ANY,
-    provinceOptions: [ANY],
-    cityOptions: [ANY],
-    districtOptions: [ANY],
-    provinceIndex: 0,
-    cityIndex: 0,
-    districtIndex: 0
+    province: ANY, city: ANY, district: ANY,
+    provinceCode: ANY, cityCode: ANY, districtCode: ANY,
+    provinceOptions: [], cityOptions: [], districtOptions: [],
+    provinceIndex: 0, cityIndex: 0, districtIndex: 0,
+    regionError: ''
   },
 
-  catalog: null,
+  regionTree: [],
   loadedOnce: false,
 
   onLoad() {
     const tb = this.getTabBar && this.getTabBar();
     if (tb) tb.setData({ selected: 2 });
-    this.load();
+    this.loadRegions().then(() => this.load());
   },
 
   onShow() {
@@ -79,9 +63,27 @@ Page({
     this.load(true).then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
-  load(refreshCatalog) {
+  loadRegions(force) {
+    return regionUtil.loadTree(force).then(tree => {
+      this.regionTree = tree || [];
+      this.refreshRegionOptions();
+      if (!this.regionTree.length) this.setData({ regionError: '省市区配置加载失败，请重试' });
+    }).catch(() => this.setData({ regionError: '省市区配置加载失败，请重试' }));
+  },
+
+  onRetryRegions() {
+    this.setData({ regionError: '' });
+    return this.loadRegions(true).then(() => this.load());
+  },
+
+  load(refreshRegions) {
     this.loadedOnce = true;
-    return this.data.subTab === 'nearby' ? this.loadNearby() : this.loadAll(refreshCatalog);
+    if (refreshRegions) return this.loadRegions(true).then(() => this.loadPage());
+    return this.loadPage();
+  },
+
+  loadPage() {
+    return this.data.subTab === 'nearby' ? this.loadNearby() : this.loadAll();
   },
 
   onSwitchSubTab(e) {
@@ -90,32 +92,56 @@ Page({
     this.setData({ subTab: mode, error: '', loading: true, venues: [] }, () => this.load());
   },
 
+  refreshRegionOptions() {
+    const opts = regionUtil.optionsAt(this.regionTree, this.data.provinceCode, this.data.cityCode);
+    const indexOf = (list, code) => (code ? list.findIndex(x => x.code === code) : -1);
+    const selected = (list, code) => {
+      const idx = indexOf(list, code);
+      return idx >= 0 ? list[idx] : null;
+    };
+    const province = selected(opts.provinces, this.data.provinceCode);
+    const city = selected(opts.cities, this.data.cityCode);
+    const district = selected(opts.districts, this.data.districtCode);
+    this.setData({
+      provinceOptions: [{ code: ANY, name: '全部省份' }].concat(opts.provinces),
+      cityOptions: [{ code: ANY, name: '全部城市' }].concat(opts.cities),
+      districtOptions: [{ code: ANY, name: '全部区县' }].concat(opts.districts),
+      provinceIndex: indexOf(opts.provinces, this.data.provinceCode) + 1,
+      cityIndex: indexOf(opts.cities, this.data.cityCode) + 1,
+      districtIndex: indexOf(opts.districts, this.data.districtCode) + 1,
+      province: province ? province.name : ANY,
+      city: city ? city.name : ANY,
+      district: district ? district.name : ANY
+    });
+  },
+
   onRegionChange(e) {
     const level = e.currentTarget.dataset.level;
     const idx = Number(e.detail.value);
     const options = level === 'province' ? this.data.provinceOptions
       : level === 'city' ? this.data.cityOptions : this.data.districtOptions;
-    const value = options[idx] || ANY;
+    const picked = idx > 0 ? options[idx] : null;
     const next = {
-      province: level === 'province' ? value : this.data.province,
-      city: level === 'city' ? value : (level === 'province' ? ANY : this.data.city),
-      district: level === 'district' ? value : ANY,
-      provinceIndex: level === 'province' ? idx : 0,
-      cityIndex: level === 'city' ? idx : 0,
-      districtIndex: level === 'district' ? idx : 0
+      provinceCode: this.data.provinceCode,
+      cityCode: this.data.cityCode,
+      districtCode: this.data.districtCode,
+      provinceIndex: level === 'province' ? Number(e.detail.value) : 0,
+      cityIndex: level === 'city' ? Number(e.detail.value) : 0,
+      districtIndex: level === 'district' ? Number(e.detail.value) : 0
     };
+    if (level === 'province') {
+      next.provinceCode = picked ? picked.code : ANY;
+      next.cityCode = ANY;
+      next.districtCode = ANY;
+    } else if (level === 'city') {
+      next.cityCode = picked ? picked.code : ANY;
+      next.districtCode = ANY;
+    } else {
+      next.districtCode = picked ? picked.code : ANY;
+    }
     this.setData(next, () => {
       this.refreshRegionOptions();
       this.loadAll();
-    });
-  },
-
-  refreshRegionOptions() {
-    const opts = regionOptions(this.catalog, this.data.province, this.data.city);
-    this.setData({
-      provinceOptions: [ANY].concat(opts.provinces),
-      cityOptions: [ANY].concat(opts.cities),
-      districtOptions: [ANY].concat(opts.districts)
     });
   },
 
@@ -152,23 +178,14 @@ Page({
       });
   },
 
-  loadAll(refreshCatalog) {
+  loadAll() {
     this.setData({ loading: true, error: '' });
     const filters = {};
-    if (this.data.province) filters.province = this.data.province;
-    if (this.data.city) filters.city = this.data.city;
-    if (this.data.district) filters.district = this.data.district;
-    const hasFilter = !!(filters.province || filters.city || filters.district);
-    const catalogPromise = (!this.catalog || refreshCatalog || !hasFilter)
-      ? api.call('listAllVenues', {}).then(result => {
-        this.catalog = result.venues || [];
-        return result;
-      })
-      : Promise.resolve(null);
-    return catalogPromise.then(unfiltered => {
-      this.refreshRegionOptions();
-      return hasFilter ? api.call('listAllVenues', filters) : unfiltered;
-    }).then(result => this.renderVenues(result, false))
+    if (this.data.provinceCode) filters.provinceCode = this.data.provinceCode;
+    if (this.data.cityCode) filters.cityCode = this.data.cityCode;
+    if (this.data.districtCode) filters.districtCode = this.data.districtCode;
+    return api.call('listAllVenues', filters)
+      .then(result => this.renderVenues(result, false))
       .catch(e => this.setData({ loading: false, error: e.message || '加载球场列表失败' }));
   },
 

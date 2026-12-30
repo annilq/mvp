@@ -145,7 +145,10 @@ async function seedVenueFlow(event) {
   const submitterPhoto = 'cloud://whoismvp-d5gv7x9b78f2ed337.7769-whoismvp-d5gv7x9b78f2ed337/avatars/venues/'
     + 'qa_openid_1-1760000000002-0.jpg';
   const openRules = [{ weekdays: [1, 2, 3, 4, 5, 6, 7], start: '08:00', end: '22:00' }];
-  const region = { province: '广东省', city: '深圳市', district: '南山区' };
+  const region = {
+    province: '广东省', city: '深圳市', district: '南山区',
+    provinceCode: '44', cityCode: '4403', districtCode: '440305'
+  };
 
   const MAIN_VENUE = 'qa_venue_main';
   const DUP_VENUE = 'qa_venue_pending_dup';

@@ -14,17 +14,21 @@
 
   <view class="u-note hint" wx:if="{{locationHint}}">{{locationHint}}</view>
 
-  <view class="region-bar" wx:if="{{subTab==='all'}}">
-    <picker mode="selector" range="{{provinceOptions}}" value="{{provinceIndex}}"
+  <view class="u-err" wx:if="{{regionError}}">
+    <text>{{regionError}}</text>
+    <view class="retry" bindtap="onRetryRegions" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载省市区">重试</view>
+  </view>
+  <view class="region-bar" wx:if="{{subTab==='all' && !regionError}}">
+    <picker mode="selector" range="{{provinceOptions}}" range-key="name" value="{{provinceIndex}}"
             data-level="province" bindchange="onRegionChange">
       <view class="region-cell" hover-class="u-tap-hover">{{province || '全部省份'}}</view>
     </picker>
-    <picker mode="selector" range="{{cityOptions}}" value="{{cityIndex}}"
-            data-level="city" bindchange="onRegionChange">
+    <picker mode="selector" range="{{cityOptions}}" range-key="name" value="{{cityIndex}}"
+            data-level="city" bindchange="onRegionChange" disabled="{{!provinceCode}}">
       <view class="region-cell" hover-class="u-tap-hover">{{city || '全部城市'}}</view>
     </picker>
-    <picker mode="selector" range="{{districtOptions}}" value="{{districtIndex}}"
-            data-level="district" bindchange="onRegionChange">
+    <picker mode="selector" range="{{districtOptions}}" range-key="name" value="{{districtIndex}}"
+            data-level="district" bindchange="onRegionChange" disabled="{{!cityCode}}">
       <view class="region-cell" hover-class="u-tap-hover">{{district || '全部区县'}}</view>
     </picker>
   </view>
@@ -34,7 +38,7 @@
     <text>{{error}}</text>
     <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
   </view>
-  <view class="u-empty" wx:if="{{!venues.length && !loading && !error}}">
+  <view class="u-empty empty" wx:if="{{!venues.length && !loading && !error}}">
     {{subTab==='nearby' ? '附近 5 公里内暂无已审核球场' : '暂无符合条件的球场'}}
   </view>
 

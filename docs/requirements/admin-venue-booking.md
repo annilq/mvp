@@ -73,13 +73,13 @@
 
 ### 球场列表与球员提交场馆
 
-底部 tabBar 新增第三项「球场」，页面包含「附近的球场」与「所有球场」两个 tab。附近列表按与当前位置的距离升序排列，默认范围 5 公里，使用 `wx.getLocation` 获取位置并声明 `requiredPrivateInfos` 与 `permission.scope.userLocation`。用户拒绝定位授权时回退到省市区手选，不让页面卡死。所有列表按省市区三级过滤，读取 `venues.region`。
+底部 tabBar 新增第三项「球场」，页面包含「附近的球场」与「所有球场」两个 tab。附近列表按与当前位置的距离升序排列，默认范围 5 公里，使用 `wx.getLocation` 获取位置并声明 `requiredPrivateInfos` 与 `permission.scope.userLocation`。用户拒绝定位授权时回退到省市区手选，不让页面卡死。所有列表按省市区三级过滤，选项来自内部权威配置文件，不根据已有场馆反推，查询走行政区划编码精确匹配。
 
 两个列表都只展示 `status: "active"` 的场馆，卡片只显示名字、地址和缩略图，不显示「待认领」标签。认领状态、联系方式与预约能力统一在场馆详情页查看。
 
-任何已登录球员都能提交场馆。提交表单强制名字、`location`（优先 `wx.chooseLocation`，记录地址与坐标）、`region`（省市区）、`isPaid`（是否收费）与 1 张照片，可选填写场馆意向说明。提交后云函数做防重校验再写入 `venues`，`source` 为 `user_submitted`，`submittedBy` 为提交人 openid，`status` 为 `pending`，`claimStatus` 为 `unclaimed`。
+任何已登录球员都能提交场馆。提交表单强制名字、`location`（优先 `wx.chooseLocation`，记录地址与坐标）、`region`（从内部权威配置三级选择，保存规范名称与行政区划编码）、`isPaid`（是否收费）与 1 张照片，可选填写场馆意向说明。提交后云函数做防重校验再写入 `venues`，`source` 为 `user_submitted`，`submittedBy` 为提交人 openid，`status` 为 `pending`，`claimStatus` 为 `unclaimed`。
 
-防重在云函数边界执行，客户端可先调用 `checkVenueDuplicate` 做即时提示，最终以写入前校验为准。按 `region.city` 或 `region.district` 过滤后计算相似度，单次读取沿用 1000 条上限与 `truncated` 标记，超出时要求运营人员人工核对。以下任一命中即返回 `DUPLICATE_VENUE`，并带回疑似场馆的名字与距离，让提交人改为补充现有场馆。
+防重在云函数边界执行，客户端可先调用 `checkVenueDuplicate` 做即时提示，最终以写入前校验为准。按规范 `region.cityCode` 与 `region.districtCode`（兼容历史无编码数据的规范名称）过滤后计算相似度，单次读取沿用 1000 条上限与 `truncated` 标记，超出时要求运营人员人工核对。以下任一命中即返回 `DUPLICATE_VENUE`，并带回疑似场馆的名字与距离，让提交人改为补充现有场馆。
 
 - 两边都有坐标时计算球面距离，小于或等于 100 米。
 - 同省市区内，名字去掉空格与「篮球场」「球场」等通用后缀后归一化，完全相等或相似度不低于 0.8。
@@ -125,7 +125,7 @@
 | `layoutPhotoId` 入口视角示意图 | 否 | 1 张 `cloud://` fileID，可拍入口视角或场地分布图 |
 | `source` 场馆来源 | 是 | `user_submitted` 球员提交，`operator_created` 运营者创建 |
 | `submittedBy` 提交人 | 提交时是 | 提交球员 openid，运营者创建时可空 |
-| `region` 省市区 | 球员提交时是 | `{ province, city, district }`，供所有球场过滤 |
+| `region` 省市区 | 球员提交时是 | `{ province, city, district, provinceCode, cityCode, districtCode }`，由权威配置校验，供所有球场精确过滤 |
 | `isPaid` 是否收费 | 球员提交时是 | 提交人勾选，运营人员审核时可纠正 |
 | `claimStatus` 认领状态 | 是 | `unclaimed`、`claimed`，仅详情页展示 |
 | `claimedBy` 认领人 | 认领后是 | 场地运营者 openid |
@@ -290,7 +290,7 @@
 | `photoIds` | string[] | 1 至 5 个 `cloud://` fileID |
 | `source` | string | `user_submitted` 或 `operator_created` |
 | `submittedBy` | string | 提交球员 openid |
-| `region` | object | `{ province, city, district }` |
+| `region` | object | `{ province, city, district, provinceCode, cityCode, districtCode }` |
 | `isPaid` | boolean | 是否收费 |
 | `claimStatus` | string | `unclaimed` 或 `claimed` |
 | `claimedBy` | string | 认领场地运营者 openid |
@@ -408,6 +408,7 @@
 | `listNearbyVenues` | 登录球员 | `latitude`、`longitude`、`radius?` | `venues`，按距离升序，默认 5 公里 |
 | `listAllVenues` | 登录球员 | `province?`、`city?`、`district?` | `venues`、`truncated` |
 | `claimVenue` | active 场地运营者 | `venueId` | `venue`，认领后 `venueIds` 增加 |
+| `getRegionConfig` | 球员 | `parentCode?` | 省市区权威配置树或指定父级子项 |
 | `getAnnouncementBanner` | 球员 | 无 | 最新 3 条 `published` 的 `_id` 与 `title` |
 | `listAnnouncements` | 球员 | `limit?` | `announcements`、`truncated`，置顶优先 |
 | `createAnnouncement` | 运营人员 | `title`、`content`、`pinned`、`status` | `announcementId` |
@@ -444,7 +445,7 @@
 
 `ensureVenueSlots` 作为内部函数由读取与写入动作调用，不直接暴露给客户端。`createVenue` 与 `addCourt` 的调用者必须是 `isOperator` 或目标场馆在 `venueIds` 内。`deleteCourt` 在删除前检查当日及后续 7 天是否存在 `reserved` 时段或 `confirmed` 申请单，存在时返回 `COURT_HAS_RESERVATIONS`。`rejectVenue` 与 `reviewVenue` 的 `reject` 均要求非空的 `reason`。
 
-`submitVenue` 在写入前执行防重校验，返回 `DUPLICATE_VENUE` 并附带疑似场馆列表。球员提交与运营者创建的场馆共用 `reviewVenue`，运营人员审核通过时可直接提交字段修正。`claimVenue` 仅对 `active`、`isPaid: true`、`claimStatus: "unclaimed"` 的场馆生效，认领成功后把 `venueId` 加入调用者 `venueIds`。`listNearbyVenues` 与 `listAllVenues` 只返回 `status: "active"` 的场馆，且忽略 `pendingUpdate`。
+`submitVenue` 在写入前执行防重校验，返回 `DUPLICATE_VENUE` 并附带疑似场馆列表。球员提交与运营者创建的场馆共用 `reviewVenue`，运营人员审核通过时可直接提交字段修正。`claimVenue` 仅对 `active`、`isPaid: true`、`claimStatus: "unclaimed"` 的场馆生效，认领成功后把 `venueId` 加入调用者 `venueIds`。`listNearbyVenues` 与 `listAllVenues` 只返回 `status: "active"` 的场馆，且忽略 `pendingUpdate`。`listAllVenues` 先由 `regions.normalizeFilter` 校验省市区层级，再以规范编码或规范名称做精确查询，不接受自由文本模糊匹配。
 
 ### 错误码与客户端文案
 
@@ -462,7 +463,7 @@
 | `DUPLICATE_COURT_CODE` | 同一场馆内场地编号不能重复 |
 | `DUPLICATE_VENUE` | 该场馆可能已被添加，请核对已有场馆 |
 | `VENUE_NOT_CLAIMABLE` | 该场馆不可认领 |
-| `BAD_REGION` | 省市区信息不完整 |
+| `BAD_REGION` | 请从标准配置中选择有效的省市区 |
 | `COURT_NUMBER_LOCKED` | 该场地已有预约，暂不能调整编号，请先处理预约 |
 | `COURT_HAS_RESERVATIONS` | 该场地已有预约，不能删除 |
 | `BAD_CONTACT` | 请填写联系人以及电话或微信号 |
@@ -494,7 +495,7 @@
 
 列表页实现 `onPullDownRefresh`，在成功与失败两条路径都调用 `wx.stopPullDownRefresh`。错误与空状态放在业务数据 `wx:if` 之外，符合 `CODING_STANDARDS.md` 的要求。每个按钮对应的云函数 action 必须允许当前角色调用，不渲染必然失败的入口。
 
-「球场」页的两个子 tab 共用同一卡片样式，只渲染名字、地址与缩略图，不渲染认领状态。附近模式展示距离，拒绝定位授权时切换到省市区手选提示。场馆详情页展示认领状态，收费且未认领时对 `active` 场地运营者显示「认领场馆」按钮。
+「球场」页的两个子 tab 共用同一卡片样式，只渲染名字、地址与缩略图，不渲染认领状态。附近模式展示距离，拒绝定位授权时切换到省市区手选提示。省市区三级选择器由 `getRegionConfig` 下发的权威配置驱动，写入页与审核页共用同一组选项。场馆详情页展示认领状态，收费且未认领时对 `active` 场地运营者显示「认领场馆」按钮。
 
 首页公告模块位于统计卡片上方，左侧喇叭 icon，中间上下翻动显示最新 3 条 `published` 标题，右侧「全部」按钮。翻动使用 WXML 动画或定时切换，无公告时整个模块从渲染树移除。
 
@@ -565,7 +566,7 @@ tcb fn deploy api --force --dir miniprogram/cloudfunctions/api \
 
 实现第三个底部 tab、附近与所有两个列表、球员提交场馆与防重、运营人员审核与修改、收费场馆认领。
 
-验收条件如下。三个 tab 均正常切换，「附近的球场」按距离升序默认 5 公里，拒绝定位授权时回退到省市区手选；「所有球场」按省市区过滤。两个列表只渲染名字、地址与缩略图，不显示「待认领」，认领状态只在详情页可见。球员提交 1 张照片、位置、省市区与是否收费后防重生效，100 米内或同省市区名称相似度不低于 0.8 时返回 `DUPLICATE_VENUE` 并带回疑似场馆。审核通过前不出现在列表，通过后出现；运营人员可直接修改字段后通过。仅 `active`、`isPaid: true`、`unclaimed` 的场馆可被 `active` 场地运营者认领，认领成功后 `venueIds` 增加且并发第二次认领返回 `VENUE_NOT_CLAIMABLE`；免费场馆不可认领。认领后可编辑场馆信息与补场地，复用 `pendingUpdate` 与场地管理。
+验收条件如下。三个 tab 均正常切换，「附近的球场」按距离升序默认 5 公里，拒绝定位授权时回退到省市区手选；「所有球场」从权威配置三级选择并按规范编码精确过滤，未知或错层级的省市区返回 `BAD_REGION`。两个列表只渲染名字、地址与缩略图，不显示「待认领」，认领状态只在详情页可见。球员提交 1 张照片、位置、省市区与是否收费后防重生效，100 米内或同省市区名称相似度不低于 0.8 时返回 `DUPLICATE_VENUE` 并带回疑似场馆。审核通过前不出现在列表，通过后出现；运营人员可直接修改字段后通过。仅 `active`、`isPaid: true`、`unclaimed` 的场馆可被 `active` 场地运营者认领，认领成功后 `venueIds` 增加且并发第二次认领返回 `VENUE_NOT_CLAIMABLE`；免费场馆不可认领。认领后可编辑场馆信息与补场地，复用 `pendingUpdate` 与场地管理。
 
 ### 阶段二·六 创建球局选择场馆
 
@@ -599,6 +600,7 @@ tcb fn deploy api --force --dir miniprogram/cloudfunctions/api \
 - 超过时段开始时间的申请自动失效，不设提交后的固定时限，也不需要定时任务。
 - 场地运营者可以取消自己场馆的预约，取消写入 `admin_logs`。
 - 场馆照片上限为 5 张，球员提交时固定 1 张，每个场馆场地上限为 20 个。
+- 省市区由内部 `regions.json` 维护，采用 GB/T 2260 行政区划代码；改配置后重新部署 `api` 云函数生效。
 - 附近范围为 5 公里，防重阈值为坐标 100 米或同省市区名称相似度不低于 0.8。
 - 是否收费由提交人勾选，运营人员审核时可纠正；仅收费场馆允许场地运营者认领。
 - 创建球局时选择场馆只做关联展示，不自动占用时段，不校验运营时间。

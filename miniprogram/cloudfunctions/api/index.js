@@ -8,6 +8,7 @@ const venueDomain = require('./venues');
 const courtDomain = require('./courts');
 const slotDomain = require('./slots');
 const reservationDomain = require('./reservations');
+const regions = require('./regions');
 const { fail } = require('./helpers');
 
 const db = cloud.database();
@@ -319,7 +320,6 @@ async function handle(action, data, openid) {
 
   if (action === 'getSessionSummary') {
     const me = await requirePlayer(openid);
-    await requirePlayer(openid);
     const session = await getSession(data.sessionId);
     const payload = await loadSessionPayload(session);
     const matches = payload.matches || [];
@@ -416,7 +416,8 @@ async function handle(action, data, openid) {
     const all = (await matches.where(query).limit(1000).get()).data
       .filter(m => !end || matchDate(m) < end);
     const mine = all.filter(m => participated(m.parts && m.parts[me._id]));
-    const allEnded = (await matches.where({ ended: true }).limit(1000).get()).data;
+    const allEnded = period === 'all' ? all : (await matches.where({ ended: true })
+      .field({ parts: true, endedAt: true }).limit(1000).get()).data;
     const years = Array.from(new Set(
       allEnded.filter(m => m.parts && m.parts[me._id]).map(m => matchDate(m).getFullYear()).concat(now.getFullYear())
     )).sort((a, b) => b - a);
@@ -924,7 +925,8 @@ async function handle(action, data, openid) {
     const playerMap = {};
     found.forEach(p => { playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' }; });
     let allPlayers = [];
-    if (action === 'getMatch') {
+    // 轮询热路径只读本场参与球员；候选名单按需拉取，避免每 4s 全表扫描 1000 条球员档案
+    if (action === 'getMatch' && data.includeCandidates) {
       allPlayers = (await players.field({ _id: true, nickName: true, avatarUrl: true }).limit(1000).get()).data;
       allPlayers.forEach(p => {
         if (!playerMap[p._id]) playerMap[p._id] = { nickName: p.nickName || '', avatarUrl: p.avatarUrl || '' };
@@ -1029,6 +1031,9 @@ async function handle(action, data, openid) {
   if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
   if (action === 'listNearbyVenues') return venueDomain.listNearbyVenues(venueCollections, data);
   if (action === 'listAllVenues') return venueDomain.listAllVenues(venueCollections, data);
+  if (action === 'getRegionConfig') {
+    return data && data.parentCode ? { children: regions.getChildren(data.parentCode) } : { tree: regions.getTree() };
+  }
 
   const courtCollections = {
     venues, courts, venueSlots, venueReservations, roles, remove: () => _.remove()

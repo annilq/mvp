@@ -11,7 +11,14 @@ const api = require('../miniprogram/utils/api.js');
 const ADMIN = 'oviRfxixLa2JBTtS1R9NveiM9I0A';
 const OPERATOR = 'operator-openid-1';
 const OTHER = 'operator-openid-2';
-const NOW = new Date('2026-12-29T10:00:00Z');
+const NOW = new Date();
+NOW.setUTCHours(10, 0, 0, 0);
+NOW.setUTCDate(NOW.getUTCDate() + 1);
+const dayStr = (offset = 0) => {
+  const d = new Date(NOW);
+  d.setUTCDate(d.getUTCDate() + offset);
+  return d.toISOString().slice(0, 10);
+};
 const REMOVE = { __remove: true };
 const remove = () => REMOVE;
 
@@ -50,25 +57,24 @@ test('pure numbering derives suggested codes and entrance order from existing co
 
 test('guard decisions only lock on reserved slots or confirmed reservations in the 8-day window', () => {
   const dates = courts.bookingDates(NOW);
-  assert.deepEqual(dates, ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01',
-    '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05']);
+  assert.deepEqual(dates, [0, 1, 2, 3, 4, 5, 6, 7].map(dayStr));
 
   const slots = [
-    { courtId: 'c1', date: '2026-12-29', status: 'reserved' },
-    { courtId: 'c1', date: '2027-01-05', status: 'reserved' },
-    { courtId: 'c1', date: '2026-12-28', status: 'reserved' },
-    { courtId: 'c1', date: '2027-01-06', status: 'reserved' },
-    { courtId: 'c1', date: '2026-12-30', status: 'blocked' },
-    { courtId: 'c1', date: '2026-12-30', status: 'open' },
-    { courtId: 'c2', date: '2026-12-29', status: 'reserved' }
+    { courtId: 'c1', date: dayStr(0), status: 'reserved' },
+    { courtId: 'c1', date: dayStr(7), status: 'reserved' },
+    { courtId: 'c1', date: dayStr(-1), status: 'reserved' },
+    { courtId: 'c1', date: dayStr(8), status: 'reserved' },
+    { courtId: 'c1', date: dayStr(1), status: 'blocked' },
+    { courtId: 'c1', date: dayStr(1), status: 'open' },
+    { courtId: 'c2', date: dayStr(0), status: 'reserved' }
   ];
   const reservations = [
-    { courtId: 'c1', date: '2027-01-02', status: 'confirmed' },
-    { courtId: 'c1', date: '2027-01-01', status: 'applied' },
-    { courtId: 'c1', date: '2027-01-01', status: 'cancelled' },
-    { courtId: 'c1', date: '2027-01-01', status: 'rejected' },
-    { courtId: 'c1', date: '2026-12-20', status: 'confirmed' },
-    { courtId: 'c2', date: '2027-01-02', status: 'confirmed' }
+    { courtId: 'c1', date: dayStr(4), status: 'confirmed' },
+    { courtId: 'c1', date: dayStr(3), status: 'applied' },
+    { courtId: 'c1', date: dayStr(3), status: 'cancelled' },
+    { courtId: 'c1', date: dayStr(3), status: 'rejected' },
+    { courtId: 'c1', date: dayStr(-9), status: 'confirmed' },
+    { courtId: 'c2', date: dayStr(4), status: 'confirmed' }
   ];
   assert.equal(courts.hasBlockingBookings(slots, reservations, 'c1', dates), true);
   assert.equal(courts.hasBlockingBookings(slots, reservations, 'c3', dates), false);
@@ -234,7 +240,7 @@ test('code modification and deletion check reserved slots and confirmed reservat
   await db.call('addCourt', { venueId: 'v1' });
   const court = db.store.courts[0];
   db.store.venue_slots.push({ _id: 's1', venueId: 'v1', courtId: court._id,
-    date: '2026-12-29', hour: 10, status: 'reserved' });
+    date: dayStr(0), hour: 10, status: 'reserved' });
   const locked = await db.call('updateCourt', { courtId: court._id, code: '5' });
   assert.equal(locked.error, 'COURT_NUMBER_LOCKED');
   assert.equal(court.code, '1');

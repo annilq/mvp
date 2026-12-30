@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { region as canonicalRegion, regionTree } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const helpers = require('../miniprogram/cloudfunctions/api/helpers.js');
@@ -37,6 +38,9 @@ function pageEnv(respond) {
     cloud: {
       callFunction({ data }) {
         calls.push(data);
+        if (data.action === 'getRegionConfig') {
+          return Promise.resolve({ result: { ok: true, tree: regionTree } });
+        }
         return Promise.resolve({ result: respond(data.action, data.data) });
       },
       uploadFile() { return Promise.resolve({ fileID: 'cloud://avatars.7768/avatars/venues/o-1-1.jpg' }); },
@@ -46,6 +50,7 @@ function pageEnv(respond) {
       }
     },
     chooseMedia(opts) { opts.success({ tempFiles: [{ tempFilePath: '/tmp/venue.png' }] }); },
+    setStorageSync() {}, getStorageSync() { return undefined; },
     showLoading() {}, hideLoading() {}, showToast() {}, showModal() {},
     navigateBack() {}, navigateTo() {}, stopPullDownRefresh() {}
   };
@@ -146,10 +151,10 @@ test('venue-apply and venue-submit expose retry controls that resubmit after a f
   });
   const submitConfig = loadPage('pages/venue-submit/venue-submit.js');
   const submit = instance(submitConfig);
-  submit.setData({
+  submit.setData(Object.assign({
     name: '新场馆', photoId: 'cloud://avatars.7768/avatars/venues/o-1-1.jpg',
-    locationAddress: '体育路 1 号', province: '广东省', city: '广州市', district: '天河区'
-  });
+    locationAddress: '体育路 1 号'
+  }, canonicalRegion('广东省', '广州市', '天河区')));
   await submit.onSubmit();
   await settle();
   assert.match(submit.error, /请求未完成/);

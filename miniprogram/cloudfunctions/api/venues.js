@@ -1,6 +1,7 @@
 const auth = require('./auth');
 const operatorApp = require('./operator-application');
 const duplicate = require('./venue-duplicate');
+const regions = require('./regions');
 const slotDomain = require('./slots');
 const {
   fail, text, optionalText, validCoords, haversineKm, pad2, requireVenueManager
@@ -64,12 +65,7 @@ function validateLocation(value) {
 }
 
 function validateRegion(value) {
-  if (!value || typeof value !== 'object') fail('BAD_REGION');
-  return {
-    province: text(value.province, 40, 'BAD_REGION'),
-    city: text(value.city, 40, 'BAD_REGION'),
-    district: text(value.district, 40, 'BAD_REGION')
-  };
+  return regions.normalizeRegion(value);
 }
 
 function validateOpenRules(value) {
@@ -379,12 +375,9 @@ function buildNearbyResult(rows, input) {
 }
 
 function buildAllResult(rows, input) {
-  const data = input || {};
-  const filters = ['province', 'city', 'district']
-    .filter(k => typeof data[k] === 'string' && data[k].trim())
-    .map(k => [k, data[k].trim()]);
-  const venues = (rows || []).filter(v => v && v.status === 'active' && filters.every(([k, val]) =>
-    v.region && v.region[k] === val)).map(publicVenue);
+  const normalized = regions.normalizeFilter(input);
+  const venues = (rows || []).filter(v => v && v.status === 'active' && regions.matchesFilter(v, normalized))
+    .map(publicVenue);
   return { venues, truncated: (rows || []).length >= 1000 };
 }
 
@@ -394,13 +387,22 @@ async function listNearbyVenues(collections, data) {
 }
 
 async function listAllVenues(collections, data) {
-  const input = data || {};
-  const where = { status: 'active' };
-  for (const key of ['province', 'city', 'district']) {
-    if (typeof input[key] === 'string' && input[key].trim()) where['region.' + key] = input[key].trim();
+  const normalized = regions.normalizeFilter(data);
+  const queries = normalized ? regions.filterQueries(normalized, { status: 'active' }) : [{ status: 'active' }];
+  const results = await Promise.all(queries.map(q => collections.venues.where(q).limit(1000).get()));
+  const seen = Object.create(null);
+  const rows = [];
+  let truncated = false;
+  for (const res of results) {
+    const list = res.data || [];
+    if (list.length >= 1000) truncated = true;
+    for (const row of list) {
+      if (seen[row._id]) continue;
+      seen[row._id] = true;
+      rows.push(row);
+    }
   }
-  const res = await collections.venues.where(where).limit(1000).get();
-  return buildAllResult(res.data, input);
+  return buildAllResult(rows, data);
 }
 
 async function findById(col, id) {

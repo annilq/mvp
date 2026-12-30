@@ -5,7 +5,18 @@
     <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览均可在此操作。</view>
   </view>
 
-  <view class="u-card section">
+  <view class="admin-tabs" aria-role="group" aria-label="管理后台分区">
+    <view class="admin-tab {{adminTab==='venue'?'on':''}}" data-tab="venue" bindtap="onAdminTab"
+          hover-class="u-tap-hover" aria-role="button" aria-selected="{{adminTab==='venue'}}" aria-label="场馆审核">场馆审核</view>
+    <view class="admin-tab {{adminTab==='announce'?'on':''}}" data-tab="announce" bindtap="onAdminTab"
+          hover-class="u-tap-hover" aria-role="button" aria-selected="{{adminTab==='announce'}}" aria-label="系统公告">系统公告</view>
+    <view class="admin-tab {{adminTab==='operator'?'on':''}}" data-tab="operator" bindtap="onAdminTab"
+          hover-class="u-tap-hover" aria-role="button" aria-selected="{{adminTab==='operator'}}" aria-label="运营者">运营者</view>
+    <view class="admin-tab {{adminTab==='booking'?'on':''}}" data-tab="booking" bindtap="onAdminTab"
+          hover-class="u-tap-hover" aria-role="button" aria-selected="{{adminTab==='booking'}}" aria-label="预约与反馈">预约反馈</view>
+  </view>
+
+  <view class="u-card section" wx:if="{{adminTab==='venue'}}">
     <view class="head">
       <view class="u-marker-title">场馆资料审核</view>
       <view class="new-btn" bindtap="onCreateVenue" hover-class="u-tap-hover"
@@ -45,7 +56,7 @@
     </view>
   </view>
 
-  <view class="u-card section">
+  <view class="u-card section" wx:if="{{adminTab==='announce'}}">
     <view class="head">
       <view class="u-marker-title">系统公告</view>
       <view class="new-btn" bindtap="onCreate" hover-class="u-tap-hover"
@@ -77,9 +88,12 @@
     <view class="u-hint note" wx:if="{{announcementTruncated}}">仅显示最新 50 条公告</view>
   </view>
 
-  <view class="u-card section">
+  <view class="u-card section" wx:if="{{adminTab==='operator'}}">
     <view class="u-marker-title">场地运营者审批</view>
-    <view wx:if="{{applicationError}}" class="u-err">{{applicationError}}<text class="retry" bindtap="onRetry">重试</text></view>
+    <view wx:if="{{applicationError}}" class="u-err">
+      <text>{{applicationError}}</text>
+      <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载入驻申请">重试</view>
+    </view>
     <view wx:if="{{applicationLoading}}" class="u-hint">加载中…</view>
     <view wx:if="{{!applicationLoading && !applicationError && !applications.length}}" class="u-empty">暂无入驻申请</view>
     <view wx:if="{{applicationTruncated}}" class="u-hint">仅显示最近 100 条申请</view>
@@ -155,7 +169,7 @@
     </view>
   </view>
 
-  <view class="u-card section">
+  <view class="u-card section" wx:if="{{adminTab==='operator'}}">
     <view class="u-marker-title">场馆转交与上下架</view>
     <view wx:if="{{venueError}}" class="u-err">
       <text>{{venueError}}</text>
@@ -195,7 +209,7 @@
     </view>
   </view>
 
-  <view class="u-card section">
+  <view class="u-card section" wx:if="{{adminTab==='venue'}}">
     <view class="u-marker-title">球员提交场馆审核</view>
     <view wx:if="{{venueError}}" class="u-err">
       <text>{{venueError}}</text>
@@ -222,24 +236,30 @@
         </view>
         <view class="field-row">
           <view class="u-field cell">
-            <input class="u-input" maxlength="40" value="{{item.draft.province}}"
-                   data-id="{{item._id}}" data-field="province" bindinput="onSubmittedFieldInput"
-                   placeholder="省" placeholder-class="u-placeholder" aria-label="省" />
+            <picker mode="selector" range="{{item.draft.provinceOptions}}" range-key="name"
+                    value="{{item.draft.provinceIndex}}" data-id="{{item._id}}" data-level="province"
+                    bindchange="onSubmittedRegionChange">
+              <view class="u-input picker-cell" hover-class="u-tap-hover">{{item.draft.province || '选择省'}}</view>
+            </picker>
           </view>
           <view class="u-field cell">
-            <input class="u-input" maxlength="40" value="{{item.draft.city}}"
-                   data-id="{{item._id}}" data-field="city" bindinput="onSubmittedFieldInput"
-                   placeholder="市" placeholder-class="u-placeholder" aria-label="市" />
+            <picker mode="selector" range="{{item.draft.cityOptions}}" range-key="name"
+                    value="{{item.draft.cityIndex}}" data-id="{{item._id}}" data-level="city"
+                    bindchange="onSubmittedRegionChange" disabled="{{!item.draft.provinceCode}}">
+              <view class="u-input picker-cell" hover-class="u-tap-hover">{{item.draft.city || '选择市'}}</view>
+            </picker>
           </view>
           <view class="u-field cell">
-            <input class="u-input" maxlength="40" value="{{item.draft.district}}"
-                   data-id="{{item._id}}" data-field="district" bindinput="onSubmittedFieldInput"
-                   placeholder="区" placeholder-class="u-placeholder" aria-label="区" />
+            <picker mode="selector" range="{{item.draft.districtOptions}}" range-key="name"
+                    value="{{item.draft.districtIndex}}" data-id="{{item._id}}" data-level="district"
+                    bindchange="onSubmittedRegionChange" disabled="{{!item.draft.cityCode}}">
+              <view class="u-input picker-cell" hover-class="u-tap-hover">{{item.draft.district || '选择区'}}</view>
+            </picker>
           </view>
         </view>
         <view class="paid-row">
           <text>是否收费</text>
-          <switch checked="{{item.draft.isPaid}}" color="#e66c1f"
+          <switch checked="{{item.draft.isPaid}}" color="#c2410c"
                   data-id="{{item._id}}" bindchange="onSubmittedPaidChange" aria-label="是否收费" />
         </view>
         <view class="photo-row">
@@ -258,7 +278,7 @@
     </view>
   </view>
 
-  <view class="u-card section">
+  <view class="u-card section" wx:if="{{adminTab==='booking'}}">
     <view class="u-marker-title">预约总览</view>
     <view wx:if="{{reservationError}}" class="u-err">
       <text>{{reservationError}}</text>
@@ -278,7 +298,7 @@
     </view>
   </view>
 
-  <view class="u-card section">
+  <view class="u-card section" wx:if="{{adminTab==='booking'}}">
     <view class="u-marker-title">球友反馈</view>
     <view class="u-btn u-btn-primary btn" bindtap="onOpenFeedback" hover-class="u-tap-hover"
           aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
