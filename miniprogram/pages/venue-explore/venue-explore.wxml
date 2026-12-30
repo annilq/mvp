@@ -33,27 +33,29 @@
     </picker>
   </view>
 
-  <goat-loading wx:if="{{loading && !error}}"/>
-  <view class="u-err" wx:if="{{error}}">
-    <text>{{error}}</text>
-    <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
-  </view>
-  <view class="u-empty empty" wx:if="{{!venues.length && !loading && !error}}">
-    {{subTab==='nearby' ? '附近 5 公里内暂无已审核球场' : '暂无符合条件的球场'}}
-  </view>
+  <view class="list-area">
+    <goat-loading wx:if="{{loading && !error}}" mode="overlay"/>
+    <view class="u-err" wx:if="{{error}}">
+      <text>{{error}}</text>
+      <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    </view>
+    <view class="u-empty empty" wx:if="{{!venues.length && !loading && !error}}">
+      {{subTab==='nearby' ? '附近 5 公里内暂无已审核球场' : '暂无符合条件的球场'}}
+    </view>
 
-  <view class="card u-card" wx:for="{{venues}}" wx:key="_id"
-        data-id="{{item._id}}" bindtap="onOpenDetail" hover-class="u-tap-hover"
-        aria-role="button" aria-label="查看 {{item.name}} 详情">
-    <view class="thumb-wrap">
-      <image wx:if="{{item.thumbnail}}" class="thumb" src="{{item.thumbnail}}" mode="aspectFill"/>
-      <view wx:else class="thumb thumb-empty"></view>
+    <view class="card u-card" wx:for="{{venues}}" wx:key="_id"
+          data-id="{{item._id}}" bindtap="onOpenDetail" hover-class="u-tap-hover"
+          aria-role="button" aria-label="查看 {{item.name}} 详情">
+      <view class="thumb-wrap">
+        <image wx:if="{{item.thumbnail}}" class="thumb" src="{{item.thumbnail}}" mode="aspectFill"/>
+        <view wx:else class="thumb thumb-empty"></view>
+      </view>
+      <view class="info">
+        <view class="name">{{item.name}}</view>
+        <view class="address">{{item.address}}</view>
+        <view class="distance u-hint u-num" wx:if="{{item.distanceText}}">{{item.distanceText}}</view>
+      </view>
     </view>
-    <view class="info">
-      <view class="name">{{item.name}}</view>
-      <view class="address">{{item.address}}</view>
-      <view class="distance u-hint u-num" wx:if="{{item.distanceText}}">{{item.distanceText}}</view>
-    </view>
+    <view class="u-hint note" wx:if="{{truncated}}">仅显示前 1000 条场馆</view>
   </view>
-  <view class="u-hint note" wx:if="{{truncated}}">仅显示前 1000 条场馆</view>
 </view>

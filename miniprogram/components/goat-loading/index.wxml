@@ -1,4 +1,4 @@
-<view class="loading-overlay" aria-role="status" aria-label="正在加载，篮球弹跳">
+<view class="loading-overlay {{mode}}" aria-role="status" aria-label="正在加载，篮球弹跳">
   <view class="scene-card">
     <view class="scene">
       <view class="shadow" aria-hidden="true"></view>

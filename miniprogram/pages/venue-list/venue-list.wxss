@@ -1,5 +1,6 @@
 .page { padding: 32rpx; padding-bottom: 140rpx;
         padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); position: relative; }
+.list-area { position: relative; min-height: 320rpx; }
 .filter { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
 .filter-label { font-size: var(--fs-body); font-weight: 800; flex: none; }
 .filter-picker { flex: 1; min-width: 0; }
