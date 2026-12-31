@@ -1,4 +1,5 @@
 <view class="page">
+  <privacy-gate id="privacyGate"/>
   <court-lines/>
   <view class="u-card section">
     <view class="u-marker-title">提交新场馆</view>

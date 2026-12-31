@@ -1,0 +1,44 @@
+.privacy-page .u-card {
+  padding: var(--s4);
+}
+
+.updated {
+  margin-top: var(--s2);
+}
+
+.intro {
+  margin-top: var(--s3);
+}
+
+.section {
+  margin-top: var(--s5);
+}
+
+.section-title {
+  margin-bottom: var(--s2);
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.entry {
+  margin-top: var(--s3);
+}
+
+.entry-title {
+  margin-bottom: 4rpx;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.paragraph {
+  margin-top: 12rpx;
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+  line-height: 1.75;
+  text-align: justify;
+  word-break: break-word;
+}

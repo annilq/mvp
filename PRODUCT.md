@@ -44,7 +44,7 @@ adaptive
 - 意见反馈：正文 ≤1000 字、微信号 ≤40 字、最多 3 张图片（上传至 `avatars/feedback/` 并校验归属）；仅运营人员白名单可查看最近 100 条。
 - 云查询单次上限 1000 条，超出时界面提示统计仅取部分。
 
-**实现约束**：微信小程序原生 WXML/WXSS，无构建工具链；云开发绑定腾讯云生态。当前 20 个页面（`miniprogram/app.json`）：核心约球 7 页（`index`、`session`、`match`、`evaluations`、`session-list`、`feedback`、`feedback-list`）、场馆与预约 10 页（`venue-explore`、`venue-list`、`venue-detail`、`venue-submit`、`venue-apply`、`reservation-apply`、`reservation-list`、`operator/venue-manage`、`announcement-list`、`announcement-detail`）、管理后台 3 页（`admin/home`、`admin/venue-edit`、`admin/announcement-edit`）；3 个 tabBar 项（我的战绩 / 排行 / 球场）；3 个组件（`profile-drawer`、`court-lines`、`goat-loading`）与 `custom-tab-bar`。
+**实现约束**：微信小程序原生 WXML/WXSS，无构建工具链；云开发绑定腾讯云生态。当前 21 个页面（`miniprogram/app.json`）：核心约球 7 页（`index`、`session`、`match`、`evaluations`、`session-list`、`feedback`、`feedback-list`）、场馆与预约 10 页（`venue-explore`、`venue-list`、`venue-detail`、`venue-submit`、`venue-apply`、`reservation-apply`、`reservation-list`、`operator/venue-manage`、`announcement-list`、`announcement-detail`）、管理后台 3 页（`admin/home`、`admin/venue-edit`、`admin/announcement-edit`）、隐私协议 1 页（`privacy`）；3 个 tabBar 项（我的战绩 / 排行 / 球场）；4 个组件（`privacy-gate`、`profile-drawer`、`court-lines`、`goat-loading`）与 `custom-tab-bar`。
 
 **未决/待确认**：无强制视觉规范；暂无真实用户数据、可用性测试或商业指标，设计材料不得编造战绩、评价与用户证言；运营人员白名单目前硬编码在云函数中。
 
@@ -58,7 +58,7 @@ adaptive
 
 - `GLOSSARY.md`：领域术语及避免用词。
 - `docs/adr/0001-no-target-score.md` 至 `0010-score-breakdown-invariant.md`：10 条架构决策。
-- `miniprogram/`：7 个页面、3 个组件、云函数（`api` 34 个 action、`login` 21 行）、canvas 海报生成器、`utils/` 工具集。
+- `miniprogram/`：21 个页面、4 个组件、云函数（`api` 34 个 action、`login` 21 行）、canvas 海报生成器、`utils/` 工具集。
 - `icon.png`：144×144 现有图标。
 - 缺失：真实比赛/球员数据、用户访谈、可用性测试、品牌色板与字体规范；未来工作不得虚构这些证据。
 

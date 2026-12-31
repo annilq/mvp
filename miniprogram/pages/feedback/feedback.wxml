@@ -1,4 +1,5 @@
 <view class="page">
+  <privacy-gate id="privacyGate"/>
   <court-lines/>
   <view class="u-card">
     <view class="u-marker-title">意见反馈</view>

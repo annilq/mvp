@@ -44,12 +44,13 @@
 
 ## 页面与组件清单
 
-**20 个页面**（`app.json` 为唯一清单）：
+**21 个页面**（`app.json` 为唯一清单）：
 - 核心约球与战绩（7）：`index`、`session`、`match`、`evaluations`、`session-list`、`feedback`、`feedback-list`。
 - 场馆与预约（10）：`venue-explore`（附近/全部球场）、`venue-list`、`venue-detail`、`venue-submit`、`venue-apply`、`reservation-apply`、`reservation-list`、`operator/venue-manage`、`announcement-list`、`announcement-detail`。
 - 管理后台（3）：`admin/home`（场馆审核 / 系统公告 / 运营者 / 预约反馈 4 分区）、`admin/venue-edit`、`admin/announcement-edit`。
+- 隐私协议（1）：`privacy`（完整协议正文，允许未确认用户从弹窗进入阅读）。
 
-3 个组件：`court-lines`（纯 WXSS 球场线稿）、`goat-loading`（篮球弹跳加载）、`profile-drawer`（昵称与头像编辑、反馈入口）；另有 `custom-tab-bar`。
+4 个组件：`privacy-gate`（首次启动隐私确认弹窗）、`court-lines`（纯 WXSS 球场线稿）、`goat-loading`（篮球弹跳加载）、`profile-drawer`（昵称与头像编辑、反馈与隐私协议入口）；另有 `custom-tab-bar`。
 
 ## 导航与图标
 
@@ -59,6 +60,7 @@
 
 ## 交互契约
 
+- 首次启动隐私确认：所有入口页挂载 `privacy-gate`，未同意时用全屏遮罩展示「隐私保护提示」。左对齐的勾选框未选中前确认按钮禁用，标题右侧「查看协议」进入完整协议页，底部「不同意并退出」与「同意并继续」等宽同排；确认后把协议版本与时间写入本地并隐藏弹窗，拒绝则调用 `wx.exitMiniProgram`，失败时提示从右上角手动关闭。同一会话内跨 tab 通过页面 `show` 生命周期重新读取本地确认状态。`app.js` 给 `wx.cloud.callFunction` 装上等待队列，登录与业务云函数在本地保存同意记录前不发出。
 - 触控底线 **≥88rpx**（主按钮 ≥96rpx），全部交互控件满足，含错误条 `.u-err .retry`（`min-height`/`min-width: var(--tap)`）；星级展示、评分唯一入口 88rpx 的 `±0.5` 按钮。
 - 结束比赛**严格冻结**：后端拒绝已结束比赛的 `matchJoin`/`matchToggle`/`matchAdjust`/`startMatch`/`endMatch`（`MATCH_ENDED`），确认文案为「结束后名单与分数定格，胜负不可修改」。
 - 实时同步：`utils/realtime.js` 在 database_v2 禁用 watch，采用活跃 4s / 空闲 15s 退避轮询（ADR 0008），`setData` 差异比对跳过无变化轮询；`start` 支持 `{ immediate: false }` 避免与 `onLoad` 重复首屏请求；`getMatch` 轮询只返回本场参与球员，候选名单仅在进入名单态/刷新/手动下拉时通过 `includeCandidates` 拉取；头像批量 `getTempFileURL` + 缓存。

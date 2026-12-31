@@ -1,4 +1,5 @@
 <view class="page">
+  <privacy-gate id="privacyGate"/>
   <court-lines/>
   <goat-loading wx:if="{{loading && !error}}"/>
   <view class="head u-card" bindtap="onOpenDrawer" hover-class="u-tap-hover" hover-stay-time="60"

@@ -1,4 +1,5 @@
 <view class="page">
+  <privacy-gate id="privacyGate"/>
   <court-lines/>
   <view class="filter u-card">
     <text class="filter-label">选择日期</text>

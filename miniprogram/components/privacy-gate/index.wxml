@@ -1,0 +1,31 @@
+<view class="privacy-root" wx:if="{{show}}">
+  <view class="privacy-mask" catchtouchmove="noop"></view>
+  <view class="privacy-dialog" aria-role="dialog" aria-modal="true" aria-label="隐私保护提示">
+    <view class="privacy-head">
+      <view class="privacy-title-row">
+        <view class="privacy-title">隐私保护提示</view>
+        <view class="privacy-rule" aria-hidden="true"></view>
+      </view>
+      <navigator class="privacy-link" url="/pages/privacy/privacy" hover-class="privacy-tap-hover"
+                 aria-label="查看完整隐私协议">查看协议</navigator>
+    </view>
+    <view class="privacy-copy">欢迎使用 themvpis。为了提供约球、场馆预约和意见反馈服务，我们会处理你的账号资料、你主动填写的内容，以及使用相关功能时的位置或图片。请先阅读《隐私协议》。</view>
+    <view class="privacy-consent">
+      <view class="privacy-check-hit" bindtap="onToggle"
+            hover-class="privacy-tap-hover" hover-stay-time="60"
+            aria-role="checkbox" aria-checked="{{agreed}}"
+            aria-label="我已阅读并同意隐私协议">
+        <view class="privacy-box {{agreed ? 'on' : ''}}" aria-hidden="true">
+          <text wx:if="{{agreed}}">✓</text>
+        </view>
+        <text class="privacy-agree-text">我已阅读并同意《隐私协议》</text>
+      </view>
+    </view>
+    <view class="privacy-actions">
+      <button class="u-btn u-btn-ghost privacy-action" hover-class="privacy-tap-hover" bindtap="onDecline">不同意并退出</button>
+      <button class="u-btn u-btn-primary privacy-action privacy-confirm" hover-class="privacy-tap-hover"
+              disabled="{{!agreed || exiting}}" bindtap="onConfirm">同意并继续</button>
+    </view>
+    <view class="privacy-exit-note" wx:if="{{exitFailed}}">无法自动关闭，请点击右上角「···」选择「关闭小程序」。</view>
+  </view>
+</view>

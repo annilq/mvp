@@ -1,4 +1,5 @@
 <view class="page">
+  <privacy-gate id="privacyGate" bind:accepted="onPrivacyAccepted"/>
   <court-lines/>
   <view class="submit-bar" bindtap="onGoSubmit" hover-class="u-tap-hover"
         aria-role="button" aria-label="提交新场馆">

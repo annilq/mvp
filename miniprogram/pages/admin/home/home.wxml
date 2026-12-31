@@ -1,4 +1,5 @@
 <view class="page">
+  <privacy-gate id="privacyGate"/>
   <court-lines/>
   <view class="u-card intro">
     <view class="u-marker-title">管理后台</view>

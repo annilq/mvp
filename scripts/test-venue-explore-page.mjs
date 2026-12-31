@@ -6,6 +6,7 @@ import { region as canonicalRegion, regionTree } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const pagePath = require.resolve('../miniprogram/pages/venue-explore/venue-explore.js');
+const privacy = require('../miniprogram/utils/privacy.js');
 
 const gz = canonicalRegion('广东省', '广州市', '天河区');
 const hz = canonicalRegion('浙江省', '杭州市', '西湖区');
@@ -29,9 +30,11 @@ let locationMode = 'deny';
 const calls = [];
 const navigations = [];
 const storage = {};
+let locationCalls = 0;
 const tabBar = { data: { selected: -1 }, setData(patch) { Object.assign(this.data, patch); } };
 const wxStub = {
   getLocation(opts) {
+    locationCalls += 1;
     if (locationMode === 'deny') opts.fail({ errMsg: 'getLocation:fail auth deny' });
     else opts.success({ latitude: 23.13, longitude: 113.32 });
   },
@@ -82,6 +85,11 @@ function makePage() {
 }
 
 const settle = () => new Promise(r => setTimeout(r, 20));
+
+test.beforeEach(() => {
+  storage[privacy.STORAGE_KEY] = { version: privacy.POLICY_VERSION, acceptedAt: '2026-12-31T00:00:00.000Z' };
+  locationCalls = 0;
+});
 
 test('venue explore sets selected 2 and falls back to region selection on location denial', async () => {
   locationMode = 'deny';
@@ -162,4 +170,20 @@ test('venue explore cards navigate to venue detail by venueId', async () => {
   const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/venue-explore/venue-explore.wxml'), 'utf8');
   assert.match(wxml, /bindtap="onOpenDetail"/);
   assert.match(wxml, /data-id="\{\{item\._id\}\}"/);
+});
+
+test('venue explore does not request location before privacy consent', async () => {
+  delete storage[privacy.STORAGE_KEY];
+  locationMode = 'allow';
+  calls.length = 0;
+  const p = makePage();
+  p.onLoad();
+  await settle();
+  assert.equal(locationCalls, 0);
+  assert.equal(calls.some(c => c.action === 'listNearbyVenues'), false);
+
+  p.onPrivacyAccepted();
+  await settle();
+  assert.equal(locationCalls, 1);
+  assert.ok(calls.some(c => c.action === 'listNearbyVenues'));
 });

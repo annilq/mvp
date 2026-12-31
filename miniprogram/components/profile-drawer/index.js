@@ -20,6 +20,7 @@ Component({
     onClose() { this.triggerEvent('close'); },
     onViewAll() { this.triggerEvent('viewall'); },
     onFeedback() { this.triggerEvent('feedback'); },
+    onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }); },
     onViewFeedback() { this.triggerEvent('viewfeedback'); },
     onAdminHome() { this.triggerEvent('adminhome'); },
     onVenueApply() { this.triggerEvent('venueapply'); },

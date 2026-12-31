@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const regionUtil = require('../../utils/regions');
+const privacy = require('../../utils/privacy');
 
 const NEARBY_RADIUS_KM = 5;
 const ANY = '';
@@ -50,7 +51,14 @@ Page({
   onLoad() {
     const tb = this.getTabBar && this.getTabBar();
     if (tb) tb.setData({ selected: 2 });
-    this.loadRegions().then(() => this.load());
+    this.loadRegions().then(() => {
+      this._regionsLoaded = true;
+      if (privacy.hasAccepted()) this.load();
+    });
+  },
+
+  onPrivacyAccepted() {
+    if (this._regionsLoaded) this.load();
   },
 
   onShow() {

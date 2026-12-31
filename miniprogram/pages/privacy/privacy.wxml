@@ -1,0 +1,17 @@
+<view class="page privacy-page">
+  <court-lines/>
+  <view class="u-card">
+    <view class="u-marker-title">隐私协议</view>
+    <view class="updated u-hint u-num">更新日期：{{policy.updatedAt}}</view>
+    <view class="u-note intro">{{policy.intro}}</view>
+    <view class="section" wx:for="{{policy.sections}}" wx:key="heading">
+      <view class="section-title">{{item.heading}}</view>
+      <view class="paragraph" wx:for="{{item.paragraphs}}" wx:for-item="paragraph" wx:for-index="paragraphIndex"
+            wx:key="paragraphIndex">{{paragraph}}</view>
+      <view class="entry" wx:for="{{item.items}}" wx:for-item="entry" wx:for-index="entryIndex" wx:key="entryIndex">
+        <view class="entry-title">{{entry.title}}</view>
+        <view class="paragraph">{{entry.text}}</view>
+      </view>
+    </view>
+  </view>
+</view>

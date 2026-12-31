@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "bash scripts/check.sh",
+    "privacy:txt": "node scripts/export-privacy-txt.mjs",
     "upload": "node scripts/upload.mjs",
     "upload:dev": "node scripts/upload.mjs"
   },

@@ -1,4 +1,5 @@
 <view class="page apply-page">
+  <privacy-gate id="privacyGate"/>
   <view wx:if="{{error}}" class="u-err">
     <text>{{error}}</text>
     <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试提交入驻申请">重试提交</view>

@@ -19,7 +19,8 @@
     "pages/operator/venue-manage/venue-manage",
     "pages/venue-submit/venue-submit",
     "pages/reservation-apply/reservation-apply",
-    "pages/reservation-list/reservation-list"
+    "pages/reservation-list/reservation-list",
+    "pages/privacy/privacy"
   ],
   "window": {
     "navigationBarTitleText": "themvpis",
@@ -58,7 +59,8 @@
   },
   "usingComponents": {
     "court-lines": "/components/court-lines/index",
-    "goat-loading": "/components/goat-loading/index"
+    "goat-loading": "/components/goat-loading/index",
+    "privacy-gate": "/components/privacy-gate/index"
   },
   "requiredPrivateInfos": ["chooseLocation", "getLocation"],
   "permission": {
