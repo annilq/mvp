@@ -1,13 +1,12 @@
 const auth = require('./auth');
 const operatorApp = require('./operator-application');
 const duplicate = require('./venue-duplicate');
-const regions = require('./regions');
 const slotDomain = require('./slots');
 const {
-  fail, text, optionalText, validCoords, haversineKm, pad2, requireVenueManager
+  fail, text, optionalText, validCoords, haversineKm, boundingBox, pad2, requireVenueManager
 } = require('./helpers');
 
-const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'region', 'isPaid'];
+const DIRECT_FIELDS = ['name', 'openRules', 'closedDates', 'priceHint', 'bookingNote', 'parkingNote', 'isPaid'];
 const PENDING_FIELDS = ['photoIds', 'layoutPhotoId', 'operatorContact', 'contactPhone', 'contactWechat',
   'location',
   'description', 'notices', 'entranceNote'];
@@ -52,20 +51,10 @@ function validateLocation(value) {
   }
   const lat = value.latitude;
   const lng = value.longitude;
-  const hasLat = lat !== undefined && lat !== null && lat !== '';
-  const hasLng = lng !== undefined && lng !== null && lng !== '';
-  if (hasLat !== hasLng) fail('BAD_LOCATION');
-  if (hasLat) {
-    if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)
-      || lat < -90 || lat > 90 || lng < -180 || lng > 180) fail('BAD_LOCATION');
-    out.latitude = lat;
-    out.longitude = lng;
-  }
+  if (!validCoords(lat, lng)) fail('BAD_LOCATION');
+  out.latitude = lat;
+  out.longitude = lng;
   return out;
-}
-
-function validateRegion(value) {
-  return regions.normalizeRegion(value);
 }
 
 function validateOpenRules(value) {
@@ -128,7 +117,6 @@ function splitFields(input, status, current = {}, openid = current.operatorOpeni
       }
       case 'photoIds': assign(key, validatePhotos(raw, openid)); break;
       case 'location': assign(key, validateLocation(raw)); break;
-      case 'region': assign(key, validateRegion(raw)); break;
       case 'isPaid':
         if (typeof raw !== 'boolean') fail('BAD_IS_PAID');
         assign(key, raw);
@@ -189,7 +177,6 @@ function buildCreateDoc(input, openid, now = new Date()) {
     operatorOpenid: openid, claimStatus: 'claimed', claimedBy: openid, claimedAt: now,
     status: 'pending', createdAt: now, updatedAt: now
   }, fields);
-  if (has(data, 'region')) fields.region = validateRegion(data.region);
   if (typeof data.isPaid === 'boolean') venue.isPaid = data.isPaid;
 
   const court = buildFirstCourt(labelStyle, data, now);
@@ -272,10 +259,9 @@ function buildSubmissionDoc(input, openid, now = new Date()) {
   if (!Array.isArray(data.photoIds) || data.photoIds.length !== 1) fail('BAD_PHOTO');
   const photoIds = validatePhotos(data.photoIds, openid);
   const location = validateLocation(data.location);
-  const region = validateRegion(data.region);
   if (typeof data.isPaid !== 'boolean') fail('BAD_IS_PAID');
   const doc = {
-    name, photoIds, location, region, isPaid: data.isPaid,
+    name, photoIds, location, isPaid: data.isPaid,
     source: 'user_submitted', submittedBy: openid, claimStatus: 'unclaimed',
     status: 'pending', createdAt: now, updatedAt: now
   };
@@ -330,7 +316,6 @@ async function checkVenueDuplicate(collections, data) {
   const input = data || {};
   text(input.name, 40, 'BAD_VENUE_NAME');
   validateLocation(input.location);
-  validateRegion(input.region);
   const found = await duplicate.findDuplicateCandidates(collections, input);
   const result = duplicate.findDuplicates(input, found.rows);
   result.truncated = result.truncated || found.truncated;
@@ -354,17 +339,22 @@ function publicVenue(venue) {
   return out;
 }
 
-const EARTH_RADIUS_KM = 6371;
 const DEFAULT_NEARBY_RADIUS_KM = 5;
+const MAX_QUERY_RADIUS_KM = 100;
+
+function validateRadius(data) {
+  const radius = data.radius === undefined || data.radius === null || data.radius === ''
+    ? DEFAULT_NEARBY_RADIUS_KM : Number(data.radius);
+  if (!Number.isFinite(radius) || radius <= 0 || radius > MAX_QUERY_RADIUS_KM) fail('BAD_LOCATION');
+  return radius;
+}
 
 function buildNearbyResult(rows, input) {
   const data = input || {};
   const lat = data.latitude;
   const lng = data.longitude;
   if (!validCoords(lat, lng)) fail('BAD_LOCATION');
-  const radius = data.radius === undefined || data.radius === null || data.radius === ''
-    ? DEFAULT_NEARBY_RADIUS_KM : Number(data.radius);
-  if (!Number.isFinite(radius) || radius <= 0 || radius > 100) fail('BAD_LOCATION');
+  const radius = validateRadius(data);
   const venues = (rows || []).filter(v => v && v.status === 'active' && v.location
     && validCoords(v.location.latitude, v.location.longitude))
     .map(v => ({ venue: publicVenue(v), distanceKm: haversineKm(lat, lng, v.location.latitude, v.location.longitude) }))
@@ -374,35 +364,14 @@ function buildNearbyResult(rows, input) {
   return { venues, radius, truncated: (rows || []).length >= 1000 };
 }
 
-function buildAllResult(rows, input) {
-  const normalized = regions.normalizeFilter(input);
-  const venues = (rows || []).filter(v => v && v.status === 'active' && regions.matchesFilter(v, normalized))
-    .map(publicVenue);
-  return { venues, truncated: (rows || []).length >= 1000 };
-}
-
 async function listNearbyVenues(collections, data) {
-  const res = await collections.venues.where({ status: 'active' }).limit(1000).get();
+  const lat = (data || {}).latitude;
+  const lng = (data || {}).longitude;
+  if (!validCoords(lat, lng)) fail('BAD_LOCATION');
+  const radius = validateRadius(data);
+  const box = boundingBox(collections.commands, lat, lng, radius);
+  const res = await collections.venues.where(Object.assign({ status: 'active' }, box)).limit(1000).get();
   return buildNearbyResult(res.data, data);
-}
-
-async function listAllVenues(collections, data) {
-  const normalized = regions.normalizeFilter(data);
-  const queries = normalized ? regions.filterQueries(normalized, { status: 'active' }) : [{ status: 'active' }];
-  const results = await Promise.all(queries.map(q => collections.venues.where(q).limit(1000).get()));
-  const seen = Object.create(null);
-  const rows = [];
-  let truncated = false;
-  for (const res of results) {
-    const list = res.data || [];
-    if (list.length >= 1000) truncated = true;
-    for (const row of list) {
-      if (seen[row._id]) continue;
-      seen[row._id] = true;
-      rows.push(row);
-    }
-  }
-  return buildAllResult(rows, data);
 }
 
 async function findById(col, id) {
@@ -573,8 +542,8 @@ module.exports = {
   createVenue, updateVenue, reviewVenue, resubmitVenue, transferVenueOwner, setVenueStatus,
   listVenues, getVenueDetail,
   requireManager,
-  validateRegion, haversineKm, buildNearbyResult, buildAllResult,
-  listNearbyVenues, listAllVenues,
+  validateRadius, haversineKm, buildNearbyResult,
+  listNearbyVenues,
   checkVenueDuplicate, submitVenue,
   claimDecision, claimWhere, claimVenue
 };

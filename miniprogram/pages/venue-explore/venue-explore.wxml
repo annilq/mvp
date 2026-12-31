@@ -6,42 +6,29 @@
     <view class="submit-text">没找到常去的球场？提交新场馆</view>
     <view class="submit-cta">+ 提交</view>
   </view>
-  <view class="sub-tabs">
-    <view class="sub-tab {{subTab==='nearby'?'on':''}}" data-mode="nearby" bindtap="onSwitchSubTab"
-          hover-class="u-tap-hover" aria-role="button" aria-label="附近的球场">附近的球场</view>
-    <view class="sub-tab {{subTab==='all'?'on':''}}" data-mode="all" bindtap="onSwitchSubTab"
-          hover-class="u-tap-hover" aria-role="button" aria-label="所有球场">所有球场</view>
+
+  <view class="radius-bar" aria-role="group" aria-label="查询范围">
+    <view class="radius-chip {{radiusIndex===index?'on':''}}" wx:for="{{radiusOptions}}" wx:key="value"
+          data-index="{{index}}" bindtap="onRadiusChange" hover-class="u-tap-hover"
+          aria-role="button" aria-selected="{{radiusIndex===index}}">{{item.label}}</view>
   </view>
 
   <view class="u-note hint" wx:if="{{locationHint}}">{{locationHint}}</view>
 
-  <view class="u-err" wx:if="{{regionError}}">
-    <text>{{regionError}}</text>
-    <view class="retry" bindtap="onRetryRegions" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载省市区">重试</view>
-  </view>
-  <view class="region-bar" wx:if="{{subTab==='all' && !regionError}}">
-    <picker mode="selector" range="{{provinceOptions}}" range-key="name" value="{{provinceIndex}}"
-            data-level="province" bindchange="onRegionChange">
-      <view class="region-cell" hover-class="u-tap-hover">{{province || '全部省份'}}</view>
-    </picker>
-    <picker mode="selector" range="{{cityOptions}}" range-key="name" value="{{cityIndex}}"
-            data-level="city" bindchange="onRegionChange" disabled="{{!provinceCode}}">
-      <view class="region-cell" hover-class="u-tap-hover">{{city || '全部城市'}}</view>
-    </picker>
-    <picker mode="selector" range="{{districtOptions}}" range-key="name" value="{{districtIndex}}"
-            data-level="district" bindchange="onRegionChange" disabled="{{!cityCode}}">
-      <view class="region-cell" hover-class="u-tap-hover">{{district || '全部区县'}}</view>
-    </picker>
+  <view class="u-err" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
   </view>
 
   <view class="list-area">
-    <goat-loading wx:if="{{loading && !error}}" mode="overlay"/>
-    <view class="u-err" wx:if="{{error}}">
-      <text>{{error}}</text>
-      <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
+    <goat-loading wx:if="{{loading && !error}}"/>
+    <view class="u-empty empty" wx:if="{{needsCenter && !loading}}">
+      <view>定位不可用，选一个位置就能看到附近的球场</view>
+      <view class="u-btn u-btn-primary center-cta" bindtap="onChooseCenter" hover-class="u-tap-hover"
+            aria-role="button" aria-label="在地图上选择查询中心">在地图上选择位置</view>
     </view>
-    <view class="u-empty empty" wx:if="{{!venues.length && !loading && !error}}">
-      {{subTab==='nearby' ? '附近 5 公里内暂无已审核球场' : '暂无符合条件的球场'}}
+    <view class="u-empty empty" wx:elif="{{!venues.length && !loading && !error}}">
+      {{radiusOptions[radiusIndex].label}} 内暂无已审核球场，可放大地图范围或提交新场馆
     </view>
 
     <view class="card u-card" wx:for="{{venues}}" wx:key="_id"

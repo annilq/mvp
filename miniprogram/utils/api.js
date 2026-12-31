@@ -1,5 +1,6 @@
 function errorCode(raw) {
   const msg = String(raw || 'REQUEST_FAILED');
+  if (/UNKNOWN_ACTION/i.test(msg)) return 'UNKNOWN_ACTION';
   if (/PLAYER_NOT_FOUND/i.test(msg)) return 'PLAYER_NOT_FOUND';
   if (/does not exist|NO_MATCH/i.test(msg)) return 'NOT_FOUND';
   if (/DUPLICATE_VENUE/i.test(msg)) return 'DUPLICATE_VENUE';
@@ -19,6 +20,13 @@ function call(action, data) {
       }
       return r;
     });
+}
+
+function login() {
+  return call('login').catch(e => {
+    if (e.code !== 'UNKNOWN_ACTION') throw e;
+    return wx.cloud.callFunction({ name: 'login' }).then(res => res.result || {});
+  });
 }
 
 function friendlyError(raw) {
@@ -82,7 +90,6 @@ function friendlyError(raw) {
     [/DUPLICATE_COURT_CODE/i, '同一场馆内场地编号不能重复'],
     [/DUPLICATE_VENUE/i, '该场馆可能已被添加，请核对已有场馆'],
     [/VENUE_NOT_CLAIMABLE/i, '该场馆不可认领'],
-    [/BAD_REGION/i, '请从标准配置中选择有效的省市区'],
     [/COURT_NUMBER_LOCKED/i, '该场地已有预约，暂不能调整编号，请先处理预约'],
     [/COURT_HAS_RESERVATIONS/i, '该场地已有预约，不能删除'],
     [/BAD_PHOTO/i, '请上传 1 到 5 张场馆照片'],
@@ -202,4 +209,4 @@ function submitFeedback(input) {
     });
 }
 
-module.exports = { call, label, resolveAvatar, resolveAvatars, errorCode, friendlyError, submitFeedback };
+module.exports = { call, login, label, resolveAvatar, resolveAvatars, errorCode, friendlyError, submitFeedback };

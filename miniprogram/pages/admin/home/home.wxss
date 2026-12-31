@@ -1,6 +1,4 @@
 .intro { padding: var(--s3); }
-.picker-cell { display: flex; align-items: center; min-height: var(--tap); padding: 0 12rpx;
-               font-size: var(--fs-sm); color: var(--ink); }
 .intro .u-hint { margin-top: var(--s2); }
 .admin-tabs { display: flex; gap: var(--s1); margin-top: var(--s2); }
 .admin-tab { flex: 1; min-height: var(--tap); display: flex; align-items: center; justify-content: center;

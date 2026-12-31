@@ -1,73 +1,51 @@
 <view class="page">
   <privacy-gate id="privacyGate"/>
   <court-lines/>
-  <view class="u-card section">
+
+  <view class="u-card section intro">
     <view class="u-marker-title">提交新场馆</view>
-    <view class="u-hint">填写场馆名称、1 张照片、位置、省市区与是否收费。提交后由运营人员审核，审核通过后出现在球场列表。</view>
+    <view class="u-hint intro-note">填写场馆名称、照片与地图位置，提交后由运营人员审核，通过后出现在附近球场列表。</view>
   </view>
 
   <view class="u-card section">
     <view class="u-field">
-      <view class="u-hint label">场馆名称</view>
+      <view class="label">场馆名称</view>
       <input class="u-input" maxlength="40" value="{{name}}" data-field="name" bindinput="onFieldInput"
              placeholder="例如 天河体育中心篮球场" placeholder-class="u-placeholder" aria-label="场馆名称" />
     </view>
 
     <view class="u-field">
-      <view class="u-hint label">场馆照片（1 张）</view>
-      <view class="photo-row">
+      <view class="label">场馆照片（1 张）</view>
+      <view class="photo-upload" bindtap="onChoosePhoto" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="{{photoUrl ? '更换场馆照片' : '上传场馆照片'}}">
         <image wx:if="{{photoUrl}}" class="photo-preview" src="{{photoUrl}}" mode="aspectFill"/>
-        <view wx:else class="photo-preview photo-empty"></view>
-        <button class="u-btn u-btn-ghost btn" bindtap="onChoosePhoto"
-                aria-role="button" aria-label="上传场馆照片">{{photoId ? '更换照片' : '上传照片'}}</button>
+        <view wx:else class="upload-tile">
+          <image class="upload-icon" src="/assets/icon-upload.png" mode="aspectFit" aria-hidden="true"/>
+          <view class="upload-caption">上传照片</view>
+        </view>
       </view>
     </view>
 
     <view class="u-field">
-      <view class="u-hint label">位置</view>
-      <button class="u-btn u-btn-ghost btn" bindtap="onChooseLocation"
-              aria-role="button" aria-label="选择场馆位置">选择位置</button>
-      <input class="u-input" maxlength="120" value="{{locationAddress}}" data-field="locationAddress"
-             bindinput="onFieldInput" placeholder="或手工填写地址" placeholder-class="u-placeholder"
-             aria-label="位置地址" />
-      <view wx:if="{{locationName}}" class="u-hint">位置点：{{locationName}}</view>
-    </view>
-
-    <view class="u-field">
-      <view class="u-hint label">省市区（从标准配置中选择）</view>
-      <view wx:if="{{regionError}}" class="u-err err">
-        <text>{{regionError}}</text>
-        <view class="retry" bindtap="onRetryRegions" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载省市区">重试</view>
+      <view class="label">场馆位置</view>
+      <view class="location-row" bindtap="onChooseLocation" hover-class="u-tap-hover" hover-stay-time="60"
+            aria-role="button" aria-label="在地图上选择场馆位置">
+        <view class="location-btn">
+          <image class="location-icon" src="/assets/icon-location.png" mode="aspectFit" aria-hidden="true"/>
+        </view>
+        <view class="location-input {{locationAddress ? '' : 'is-placeholder'}}">{{locationAddress || '点击在地图上选择场馆位置'}}</view>
       </view>
-      <view class="field-row" wx:else>
-        <view class="u-field cell">
-          <picker mode="selector" range="{{provinceOptions}}" range-key="name" value="{{provinceIndex}}"
-                  data-level="province" bindchange="onRegionChange">
-            <view class="u-input picker-cell" hover-class="u-tap-hover">{{province || '选择省'}}</view>
-          </picker>
-        </view>
-        <view class="u-field cell">
-          <picker mode="selector" range="{{cityOptions}}" range-key="name" value="{{cityIndex}}"
-                  data-level="city" bindchange="onRegionChange" disabled="{{!provinceCode}}">
-            <view class="u-input picker-cell" hover-class="u-tap-hover">{{city || '选择市'}}</view>
-          </picker>
-        </view>
-        <view class="u-field cell">
-          <picker mode="selector" range="{{districtOptions}}" range-key="name" value="{{districtIndex}}"
-                  data-level="district" bindchange="onRegionChange" disabled="{{!cityCode}}">
-            <view class="u-input picker-cell" hover-class="u-tap-hover">{{district || '选择区'}}</view>
-          </picker>
-        </view>
-      </view>
+      <view wx:if="{{hasCoords}}" class="u-hint location-name">已定位{{locationName ? '：' + locationName : ''}} · 坐标 {{latitude}}, {{longitude}}</view>
+      <view wx:else class="u-hint location-name">必须在地图上选点，附近的球场和重复校验都依赖坐标</view>
     </view>
 
     <view class="paid-row">
-      <text>是否收费</text>
+      <view class="label paid-label">是否收费</view>
       <switch checked="{{isPaid}}" color="#c2410c" bindchange="onPaidChange" aria-label="是否收费" />
     </view>
 
     <view class="u-field">
-      <view class="u-hint label">场馆意向说明（选填）</view>
+      <view class="label">场馆意向说明（选填）</view>
       <textarea class="u-input note-input" maxlength="500" value="{{note}}" data-field="note"
                 bindinput="onFieldInput" placeholder="补充开放时间、场地数量等线索"
                 placeholder-class="u-placeholder" aria-label="场馆意向说明" />

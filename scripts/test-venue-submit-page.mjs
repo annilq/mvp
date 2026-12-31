@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { region as canonicalRegion, regionTree } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -39,9 +38,6 @@ function env(options = {}) {
     cloud: {
       callFunction({ data }) {
         calls.push(data);
-        if (data.action === 'getRegionConfig') {
-          return Promise.resolve({ result: { ok: true, tree: regionTree } });
-        }
         return Promise.resolve({ result: respond(data.action, data.data) });
       },
       uploadFile({ cloudPath, filePath }) {
@@ -82,24 +78,15 @@ function env(options = {}) {
 
 const settle = () => new Promise(r => setTimeout(r, 20));
 
-async function selectRegion(page, prov = '广东省', city = '广州市', district = '天河区') {
-  await page.loadRegions();
-  const pick = (list, name) => list.findIndex(x => x.name === name);
-  page.onRegionChange({ currentTarget: { dataset: { level: 'province' } },
-    detail: { value: pick(page.provinceOptions, prov) } });
-  page.onRegionChange({ currentTarget: { dataset: { level: 'city' } },
-    detail: { value: pick(page.cityOptions, city) } });
-  page.onRegionChange({ currentTarget: { dataset: { level: 'district' } },
-    detail: { value: pick(page.districtOptions, district) } });
-}
-
 async function fillForm(page) {
   page.setData({
     name: '新球场',
     locationAddress: '新港路 10 号',
+    latitude: 23.13,
+    longitude: 113.32,
+    hasCoords: true,
     isPaid: true
   });
-  await selectRegion(page);
   await page.onChoosePhoto();
   await settle();
 }
@@ -109,12 +96,12 @@ test('venue-submit uploads one photo, chooses location and submits pending venue
   const config = loadPage('../miniprogram/pages/venue-submit/venue-submit.js');
   const p = instance(config);
   config.onLoad.call(p);
-  await selectRegion(p);
 
   config.onChooseLocation.call(p);
   assert.equal(p.locationAddress, '天河路 8 号');
   assert.equal(p.latitude, 23.13);
   assert.equal(p.longitude, 113.32);
+  assert.equal(p.hasCoords, true);
 
   config.onFieldInput.call(p, { currentTarget: { dataset: { field: 'name' } }, detail: { value: '天河球场' } });
   config.onPaidChange.call(p, { detail: { value: true } });
@@ -130,7 +117,7 @@ test('venue-submit uploads one photo, chooses location and submits pending venue
   assert.equal(sent.data.name, '天河球场');
   assert.equal(sent.data.isPaid, true);
   assert.deepEqual(sent.data.photoIds, [p.photoId]);
-  assert.deepEqual(sent.data.region, canonicalRegion('广东省', '广州市', '天河区'));
+  assert.equal('region' in sent.data, false, 'no province/city/district leaves the client');
   assert.deepEqual(sent.data.location, { address: '天河路 8 号', name: '天河体育中心', latitude: 23.13, longitude: 113.32 });
   assert.equal('pendingUpdate' in sent.data, false);
   assert.deepEqual(e.deletes, [], 'successful submission keeps the committed photo');
@@ -144,7 +131,7 @@ test('venue-submit falls back to manual address and rolls back photo on upload f
   const p = instance(config);
   config.onLoad.call(p);
   config.onChooseLocation.call(p);
-  assert.match(e.toasts[e.toasts.length - 1], /手工填写地址/);
+  assert.match(e.toasts[e.toasts.length - 1], /在地图上选择场馆位置/);
 
   config.onFieldInput.call(p, { currentTarget: { dataset: { field: 'locationAddress' } }, detail: { value: '手工地址 1 号' } });
   config.onChoosePhoto.call(p);
@@ -204,7 +191,6 @@ test('admin home shows inline editable player submissions and approves with fiel
             submittedBy: 'o-player', createdAt: '2026-12-29T10:00:00Z',
             photoIds: ['cloud://avatars.7768/avatars/venues/o-player-1.png'],
             location: { address: '旧地址', latitude: 23.13, longitude: 113.32 },
-            region: canonicalRegion('广东省', '广州市', '天河区'),
             isPaid: true
           },
           { _id: 'v-op', name: '运营者录入', status: 'pending', source: 'operator_created', createdAt: '2026-12-29T10:00:00Z' }
@@ -215,11 +201,12 @@ test('admin home shows inline editable player submissions and approves with fiel
   });
   const config = loadPage('../miniprogram/pages/admin/home/home.js');
   const p = instance(config);
-  await config.loadRegions.call(p);
   await config.loadVenues.call(p);
   assert.equal(p.submittedVenues.length, 1);
   assert.equal(p.submittedVenues[0].draft.name, '用户提交球场');
   assert.equal(p.submittedVenues[0].draft.isPaid, true);
+  assert.equal(p.submittedVenues[0].draft.latitude, 23.13);
+  assert.equal(p.submittedVenues[0].draft.longitude, 113.32);
 
   config.onSubmittedFieldInput.call(p, {
     currentTarget: { dataset: { id: 'v-sub', field: 'name' } }, detail: { value: '核定后的球场' }
@@ -238,7 +225,7 @@ test('admin home shows inline editable player submissions and approves with fiel
   assert.equal(review.data.fields.isPaid, false);
   assert.equal(review.data.fields.location.address, '核定地址 2 号');
   assert.equal(review.data.fields.location.latitude, 23.13);
-  assert.deepEqual(review.data.fields.region, canonicalRegion('广东省', '广州市', '天河区'));
+  assert.equal('region' in review.data.fields, false, 'approval no longer writes a region');
   assert.equal('photoIds' in review.data.fields, false, 'unchanged player photo stays owned by submitter');
 
   config.onOpenVenueReject.call(p, { currentTarget: { dataset: { id: 'v-sub', name: '用户提交球场' } } });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Module from 'node:module';
+import { commandStub } from './command-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const RESET = { __remove: true };
@@ -13,10 +14,12 @@ const calls = [];
 function matches(doc, where) {
   return Object.keys(where).every(k => {
     const expected = where[k];
-    if (expected && expected.__in) return expected.__in.indexOf(doc[k]) >= 0;
-    if (expected && expected.__gte) return doc[k] >= expected.__gte;
-    if (Array.isArray(doc[k])) return doc[k].indexOf(expected) >= 0;
-    return doc[k] === expected;
+    const actual = k.split('.').reduce((value, key) => value == null ? undefined : value[key], doc);
+    if (expected && expected.__in) return expected.__in.indexOf(actual) >= 0;
+    if (expected && expected.__gte !== undefined) return actual >= expected.__gte;
+    if (expected && expected.__exists !== undefined) return (actual !== undefined) === expected.__exists;
+    if (Array.isArray(actual)) return actual.indexOf(expected) >= 0;
+    return actual === expected;
   });
 }
 
@@ -66,11 +69,10 @@ const serverStub = {
   getWXContext() { return Object.assign({}, context); },
   database() {
     return {
-      command: {
+      command: commandStub({
         remove: () => RESET,
-        in: list => ({ __in: list }),
-        gte: value => ({ __gte: value })
-      },
+        in: list => ({ __in: list })
+      }),
       createCollection(name) { store[name] = store[name] || []; return Promise.resolve(); },
       collection
     };

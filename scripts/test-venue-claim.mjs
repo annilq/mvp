@@ -1,3 +1,4 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -27,11 +28,7 @@ let seq = 0;
 let beforeVenueUpdate = null;
 
 function matches(doc, where) {
-  return Object.keys(where).every(k => {
-    const expected = where[k];
-    const actual = k.split('.').reduce((o, part) => (o == null ? undefined : o[part]), doc);
-    return actual === expected;
-  });
+  return matchWhere(doc, where, true);
 }
 
 function applyUpdate(doc, data) {
@@ -96,7 +93,7 @@ const stub = {
   getWXContext() { return Object.assign({}, context); },
   database() {
     return {
-      command: { remove: () => REMOVE },
+      command: commandStub({ remove: () => REMOVE }),
       createCollection(name) { store[name] = store[name] || []; return Promise.resolve(); },
       collection
     };
@@ -271,7 +268,7 @@ test('after claiming operator can edit venue via pendingUpdate, add courts and o
   assert.equal(listed.courts.length, 1);
   assert.equal(listed.courts[0].code, '1');
 
-  const all = await call('listAllVenues', {}, PLAYER);
+  const all = await call('listNearbyVenues', { latitude: 23.13, longitude: 113.32 }, PLAYER);
   assert.equal(all.ok, true, all.error);
   assert.equal(all.venues[0].claimStatus, 'claimed');
   assert.equal('claimStatusText' in require('../miniprogram/utils/venue-view.js').buildVenueCard(all.venues[0]), false);

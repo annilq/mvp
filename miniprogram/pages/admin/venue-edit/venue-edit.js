@@ -1,5 +1,4 @@
 const api = require('../../../utils/api');
-const regionUtil = require('../../../utils/regions');
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 const STYLE_OPTIONS = [
@@ -46,11 +45,7 @@ Page({
     name: '', operatorContact: '', contactPhone: '', contactWechat: '',
     photoIds: [], photoUrls: [], layoutPhotoId: '', layoutPhotoUrl: '',
     locationAddress: '', locationName: '', latitude: '', longitude: '',
-    province: '', city: '', district: '',
-    provinceCode: '', cityCode: '', districtCode: '',
-    provinceOptions: [], cityOptions: [], districtOptions: [],
-    provinceIndex: 0, cityIndex: 0, districtIndex: 0,
-    regionError: '', isPaid: false,
+    isPaid: false,
     openRules: defaultRules(), dayLabels: DAY_LABELS, closedDatesText: '',
     description: '', notices: '', priceHint: '', bookingNote: '', parkingNote: '', entranceNote: '',
     courtLabelStyle: 'number', styleIndex: 0, styleLabels: STYLE_OPTIONS.map(o => o.label),
@@ -59,77 +54,18 @@ Page({
     pendingRejectOpen: false, pendingRejectReason: ''
   },
 
-  regionTree: [],
-
   onLoad(options) {
     this.venueId = options && options.id ? options.id : '';
     this.sessionUploads = [];
     this.committedPhotoIds = [];
     this.committedLayoutPhotoId = '';
     this.setData({ venueId: this.venueId });
-    this.loadRegions();
     if (this.venueId) {
       wx.setNavigationBarTitle({ title: '编辑场馆资料' });
       this.load();
     } else {
       this.setData({ ready: true });
     }
-  },
-
-  loadRegions(force) {
-    return regionUtil.loadTree(force).then(tree => {
-      this.regionTree = tree || [];
-      this.refreshRegionOptions();
-      if (!this.regionTree.length) this.setData({ regionError: '省市区配置加载失败，请重试' });
-    }).catch(() => this.setData({ regionError: '省市区配置加载失败，请重试' }));
-  },
-
-  onRetryRegions() {
-    this.setData({ regionError: '' });
-    return this.loadRegions(true);
-  },
-
-  refreshRegionOptions() {
-    const opts = regionUtil.optionsAt(this.regionTree, this.data.provinceCode, this.data.cityCode);
-    const indexOf = (list, code) => (code ? list.findIndex(x => x.code === code) : -1);
-    const province = opts.provinces[indexOf(opts.provinces, this.data.provinceCode)];
-    const city = opts.cities[indexOf(opts.cities, this.data.cityCode)];
-    const district = opts.districts[indexOf(opts.districts, this.data.districtCode)];
-    this.setData({
-      provinceOptions: opts.provinces,
-      cityOptions: opts.cities,
-      districtOptions: opts.districts,
-      provinceIndex: Math.max(0, indexOf(opts.provinces, this.data.provinceCode)),
-      cityIndex: Math.max(0, indexOf(opts.cities, this.data.cityCode)),
-      districtIndex: Math.max(0, indexOf(opts.districts, this.data.districtCode)),
-      province: province ? province.name : '',
-      city: city ? city.name : '',
-      district: district ? district.name : ''
-    });
-  },
-
-  onRegionChange(e) {
-    const level = e.currentTarget.dataset.level;
-    const idx = Number(e.detail.value);
-    const options = level === 'province' ? this.data.provinceOptions
-      : level === 'city' ? this.data.cityOptions : this.data.districtOptions;
-    const picked = options[idx] || null;
-    const next = {
-      provinceCode: this.data.provinceCode,
-      cityCode: this.data.cityCode,
-      districtCode: this.data.districtCode
-    };
-    if (level === 'province') {
-      next.provinceCode = picked ? picked.code : '';
-      next.cityCode = '';
-      next.districtCode = '';
-    } else if (level === 'city') {
-      next.cityCode = picked ? picked.code : '';
-      next.districtCode = '';
-    } else {
-      next.districtCode = picked ? picked.code : '';
-    }
-    this.setData(next, () => this.refreshRegionOptions());
   },
 
   onUnload() {
@@ -151,14 +87,10 @@ Page({
         return;
       }
       const loc = found.location || {};
-      const region = found.region || {};
       const photoIds = Array.isArray(found.photoIds) ? found.photoIds : [];
       const layoutPhotoId = found.layoutPhotoId || '';
       const openRules = Array.isArray(found.openRules) && found.openRules.length
         ? found.openRules.map(rule => Object.assign({ dayFlags: dayFlags(rule.weekdays) }, rule)) : defaultRules();
-      const canonical = region.provinceCode && region.cityCode && region.districtCode
-        ? regionUtil.namesByCodes(this.regionTree, region)
-        : regionUtil.codesByNames(this.regionTree, region);
       const pendingUpdate = found.status === 'active' ? (found.pendingUpdate || {}) : {};
       const pendingDiffs = Object.keys(pendingUpdate).map(key => ({
         key, label: PENDING_LABELS[key] || key,
@@ -176,12 +108,6 @@ Page({
         locationAddress: loc.address || '', locationName: loc.name || '',
         latitude: loc.latitude === undefined || loc.latitude === null ? '' : loc.latitude,
         longitude: loc.longitude === undefined || loc.longitude === null ? '' : loc.longitude,
-        province: canonical ? canonical.province : '',
-        city: canonical ? canonical.city : '',
-        district: canonical ? canonical.district : '',
-        provinceCode: canonical ? canonical.provinceCode : '',
-        cityCode: canonical ? canonical.cityCode : '',
-        districtCode: canonical ? canonical.districtCode : '',
         isPaid: !!found.isPaid, openRules,
         closedDatesText: Array.isArray(found.closedDates) ? found.closedDates.join(',') : '',
         description: found.description || '', notices: found.notices || '', priceHint: found.priceHint || '',
@@ -192,7 +118,6 @@ Page({
         isOperator: !!(dash && dash.capabilities && dash.capabilities.isOperator),
         hasPendingUpdate: pendingDiffs.length > 0, pendingDiffs
       });
-      this.refreshRegionOptions();
       return this.resolvePhotos();
     }).catch(e => {
       this.setData({ ready: false, error: e.message });
@@ -359,22 +284,24 @@ Page({
     const contactPhone = d.contactPhone.trim();
     const contactWechat = d.contactWechat.trim();
     const locationAddress = d.locationAddress.trim();
+    const latitude = Number(d.latitude);
+    const longitude = Number(d.longitude);
     if (!name || !operatorContact || (!contactPhone && !contactWechat)) {
       throw new Error('请填写场馆名称、联系人以及电话或微信');
     }
     if (!d.photoIds.length) throw new Error('请上传 1 至 5 张场馆照片');
     if (!locationAddress) throw new Error('请填写场馆地址');
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+      || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      throw new Error('请用微信选点获取场馆坐标');
+    }
     if (!d.entranceNote.trim()) throw new Error('请填写入口视角说明');
     const rules = d.openRules.map(normalizeRule);
     if (!rules.length || rules.some(r => !r.weekdays.length || r.start >= r.end)) {
       throw new Error('请完整配置运营时间');
     }
-    const location = { address: locationAddress };
+    const location = { address: locationAddress, latitude, longitude };
     if (d.locationName.trim()) location.name = d.locationName.trim();
-    if (d.latitude !== '' && d.longitude !== '') {
-      location.latitude = Number(d.latitude);
-      location.longitude = Number(d.longitude);
-    }
     const closedDates = d.closedDatesText.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
     const payload = {
       name, operatorContact, photoIds: d.photoIds, location,
@@ -384,12 +311,6 @@ Page({
       bookingNote: d.bookingNote.trim(), parkingNote: d.parkingNote.trim(),
       entranceNote: d.entranceNote.trim()
     };
-    if (d.provinceCode && d.cityCode && d.districtCode) {
-      payload.region = {
-        province: d.province, city: d.city, district: d.district,
-        provinceCode: d.provinceCode, cityCode: d.cityCode, districtCode: d.districtCode
-      };
-    }
     if (!this.venueId) {
       payload.courtLabelStyle = d.courtLabelStyle;
       if (d.firstCourtPhysicalLabel.trim()) payload.firstCourtPhysicalLabel = d.firstCourtPhysicalLabel.trim();

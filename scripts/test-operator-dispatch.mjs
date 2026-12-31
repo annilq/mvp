@@ -1,3 +1,4 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ const context = { OPENID: 'player-a' };
 let seq = 0;
 
 function matches(doc, where) {
-  return Object.keys(where).every(k => doc[k] === where[k]);
+  return matchWhere(doc, where);
 }
 
 function applyUpdate(doc, data) {
@@ -61,7 +62,7 @@ const stub = {
   getWXContext() { return Object.assign({}, context); },
   database() {
     return {
-      command: { remove: () => RESET },
+      command: commandStub({ remove: () => RESET }),
       createCollection(name) { store[name] = store[name] || []; return Promise.resolve(); },
       collection
     };

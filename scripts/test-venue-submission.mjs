@@ -1,8 +1,8 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Module from 'node:module';
-import { region as canonicalRegion } from './region-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const duplicate = require('../miniprogram/cloudfunctions/api/venue-duplicate.js');
@@ -14,7 +14,6 @@ const remove = () => REMOVE;
 
 const photo = (openid = PLAYER, i = 0) =>
   `cloud://avatars.7768-whoismvp-d5gv7x9b78f2ed337/avatars/venues/${openid}-1700000000000-${i}.jpg`;
-const region = (city = '广州市', district = '天河区') => canonicalRegion('广东省', city, district);
 
 const store = {};
 const context = { OPENID: PLAYER };
@@ -22,11 +21,7 @@ const queries = [];
 let seq = 0;
 
 function matches(doc, where) {
-  return Object.keys(where).every(k => {
-    const expected = where[k];
-    const actual = k.split('.').reduce((o, part) => (o == null ? undefined : o[part]), doc);
-    return actual === expected;
-  });
+  return matchWhere(doc, where, true);
 }
 
 function applyUpdate(doc, data) {
@@ -81,7 +76,7 @@ const stub = {
   getWXContext() { return Object.assign({}, context); },
   database() {
     return {
-      command: { remove: () => REMOVE },
+      command: commandStub({ remove: () => REMOVE }),
       createCollection(name) { store[name] = store[name] || []; return Promise.resolve(); },
       collection
     };
@@ -116,7 +111,6 @@ function existingVenue(patch = {}) {
     _id: 'v-existing',
     name: '天河篮球场',
     status: 'active',
-    region: region(),
     location: { address: '天河路 1 号', latitude: 23.13, longitude: 113.32 },
     photoIds: [photo(ADMIN, 0)]
   }, patch);
@@ -126,53 +120,52 @@ const submitInput = (patch = {}) => Object.assign({
   name: '新球场',
   photoIds: [photo(PLAYER, 0)],
   location: { address: '新港路 10 号', latitude: 23.10, longitude: 113.40 },
-  region: region(),
   isPaid: true,
   pendingUpdate: { name: '注入字段' }
 }, patch);
 
-test('duplicate detection uses 100 m distance or 0.8 normalized name similarity in same region', () => {
+test('duplicate detection uses 100 m distance or 0.8 name similarity within 3 km', () => {
   const base = {
     name: '天河体育篮球场',
-    location: { address: '天河路 1 号', latitude: 23.13, longitude: 113.32 },
-    region: region()
+    location: { address: '天河路 1 号', latitude: 23.13, longitude: 113.32 }
   };
   const far = existingVenue({ _id: 'far', name: '完全不相关的名字',
     location: { address: '远', latitude: 23.14, longitude: 113.32 } });
   const near = existingVenue({ _id: 'near', name: '完全不相关的名字',
     location: { address: '近', latitude: 23.1305, longitude: 113.32 } });
-  const sameName = existingVenue({ _id: 'same', name: '天河体育 球场', location: { address: '无坐标' } });
-  const similarName = existingVenue({ _id: 'similar', name: '天河体育篮球场A', location: { address: '无坐标' } });
-  const otherDistrict = existingVenue({ _id: 'other-district', name: '天河体育 篮球场',
-    region: region('广州市', '越秀区'), location: { address: '无坐标' } });
+  const sameName = existingVenue({ _id: 'same', name: '天河体育 球场',
+    location: { address: '同片场地', latitude: 23.135, longitude: 113.32 } });
+  const similarName = existingVenue({ _id: 'similar', name: '天河体育篮球场A',
+    location: { address: '隔壁', latitude: 23.132, longitude: 113.32 } });
+  const acrossTown = existingVenue({ _id: 'across-town', name: '天河体育 篮球场',
+    location: { address: '三公里外', latitude: 23.17, longitude: 113.32 } });
   const disabled = existingVenue({ _id: 'disabled', status: 'disabled', name: '天河体育篮球场' });
 
-  const found = duplicate.findDuplicates(base, [far, near, sameName, similarName, otherDistrict, disabled]);
+  const found = duplicate.findDuplicates(base, [far, near, sameName, similarName, acrossTown, disabled]);
   const ids = found.duplicates.map(d => d._id);
   assert.ok(ids.includes('near'));
   assert.ok(ids.includes('same'));
   assert.ok(ids.includes('similar'));
-  assert.equal(ids.includes('far'), false);
-  assert.equal(ids.includes('other-district'), false);
+  assert.equal(ids.includes('far'), false, 'name similarity only counts within 3 km');
+  assert.equal(ids.includes('across-town'), false, 'same name beyond 3 km is not a duplicate');
   assert.equal(ids.includes('disabled'), false);
   const nearMatch = found.duplicates.find(d => d._id === 'near');
   assert.ok(nearMatch.distanceM > 0 && nearMatch.distanceM <= 100);
   assert.equal(nearMatch.name, '完全不相关的名字');
-  assert.equal(found.duplicates.find(d => d._id === 'same').distanceM, undefined);
+  assert.ok(found.duplicates.find(d => d._id === 'same').distanceM > 100);
   assert.equal(duplicate.nameSimilarity('天河 篮球场', '天河球场'), 1);
   assert.ok(duplicate.nameSimilarity('天河篮球场', '天河篮球馆') >= 0.8);
   assert.ok(duplicate.nameSimilarity('天河篮球场', '越秀篮球场') < 0.8);
 });
 
-test('checkVenueDuplicate filters by city or district in database and reports truncated', async () => {
+test('checkVenueDuplicate scans by coordinate box and reports truncated', async () => {
   resetStore();
   store.venues = [
     existingVenue({ _id: 'v1', name: '星河球场', location: { address: '星河路', latitude: 23.13, longitude: 113.32 } })
   ];
   const res = await call('checkVenueDuplicate', {
     name: '星河 篮球场',
-    location: { address: '星河路', latitude: 23.1301, longitude: 113.32 },
-    region: region()
+    location: { address: '星河路', latitude: 23.1301, longitude: 113.32 }
   }, PLAYER);
   assert.equal(res.ok, true, res.error);
   assert.equal(res.duplicates.length, 1);
@@ -180,16 +173,20 @@ test('checkVenueDuplicate filters by city or district in database and reports tr
   assert.ok(res.duplicates[0].distanceM <= 100);
   assert.equal(res.truncated, false);
   const venueQueries = queries.filter(q => q.name === 'venues');
-  assert.ok(venueQueries.some(q => q.where['region.cityCode'] === '4401'));
-  assert.ok(venueQueries.some(q => q.where['region.districtCode'] === '440106'));
+  assert.ok(venueQueries.some(q => 'location.latitude' in q.where), 'candidate scan narrows by latitude');
+  assert.equal(venueQueries.some(q => Object.keys(q.where).some(k => k.indexOf('region.') === 0)), false,
+    'no province/city/district query remains');
   assert.equal(store.venues.length, 1, 'precheck must not write');
 
-  const bad = await call('checkVenueDuplicate', { name: 'x', location: { address: 'a' }, region: { city: '广州市' } }, PLAYER);
-  assert.equal(bad.error, 'BAD_REGION');
+  const bad = await call('checkVenueDuplicate', { name: 'x', location: { address: '无坐标' } }, PLAYER);
+  assert.equal(bad.error, 'BAD_LOCATION');
 
-  store.venues = Array.from({ length: 1000 }, (_, i) => existingVenue({ _id: 'bulk-' + i, name: '无关场馆' + i }));
+  store.venues = Array.from({ length: 1000 }, (_, i) => existingVenue({
+    _id: 'bulk-' + i, name: '无关场馆' + i,
+    location: { address: '一公里外', latitude: 23.14, longitude: 113.32 }
+  }));
   const capped = await call('checkVenueDuplicate', {
-    name: '完全不相似的名字', location: { address: '无坐标' }, region: region()
+    name: '完全不相似的名字', location: { address: '同片', latitude: 23.13, longitude: 113.32 }
   }, PLAYER);
   assert.equal(capped.ok, true, capped.error);
   assert.equal(capped.duplicates.length, 0);
@@ -208,14 +205,14 @@ test('submitVenue writes pending submitted venue and hides it from player lists'
   assert.equal(doc.submittedBy, PLAYER);
   assert.equal(doc.claimStatus, 'unclaimed');
   assert.deepEqual(doc.photoIds, [photo(PLAYER, 0)]);
-  assert.deepEqual(doc.region, region());
+  assert.equal(doc.region, undefined, 'submissions no longer carry province/city/district');
   assert.equal(doc.isPaid, true);
   assert.equal(doc.name, '新球场');
   assert.equal('pendingUpdate' in doc, false);
   assert.equal('note' in doc, false);
   assert.equal('operatorOpenid' in doc, false);
 
-  const all = await call('listAllVenues', {}, PLAYER);
+  const all = await call('listNearbyVenues', { latitude: 23.10, longitude: 113.40 }, PLAYER);
   assert.equal(all.ok, true, all.error);
   assert.equal(all.venues.length, 0);
   const nearby = await call('listNearbyVenues', { latitude: 23.10, longitude: 113.40 }, PLAYER);
@@ -246,7 +243,7 @@ test('submitVenue validates boundary fields and requires a player profile', asyn
   assert.equal((await call('submitVenue', submitInput({ photoIds: [] }), PLAYER)).error, 'BAD_PHOTO');
   assert.equal((await call('submitVenue', submitInput({ photoIds: [photo(PLAYER, 0), photo(PLAYER, 1)] }), PLAYER)).error, 'BAD_PHOTO');
   assert.equal((await call('submitVenue', submitInput({ photoIds: [photo(ADMIN, 0)] }), PLAYER)).error, 'BAD_PHOTO');
-  assert.equal((await call('submitVenue', submitInput({ region: { province: '广东省' } }), PLAYER)).error, 'BAD_REGION');
+  assert.equal((await call('submitVenue', submitInput({ location: { address: '无坐标' } }), PLAYER)).error, 'BAD_LOCATION');
   assert.equal((await call('submitVenue', submitInput({ location: { address: '' } }), PLAYER)).error, 'BAD_LOCATION');
   assert.equal((await call('submitVenue', submitInput({ isPaid: 'yes' }), PLAYER)).error, 'BAD_IS_PAID');
   assert.equal((await call('submitVenue', submitInput(), 'unknown-openid')).error, 'PLAYER_NOT_FOUND');
@@ -269,8 +266,7 @@ test('operator approves player-submitted venue with inline field corrections', a
     fields: {
       name: '新球场（已核实）',
       isPaid: false,
-      location: { address: '新港路 12 号', latitude: 23.10, longitude: 113.40 },
-      region: region('广州市', '海珠区')
+      location: { address: '新港路 12 号', latitude: 23.10, longitude: 113.40 }
     }
   }, ADMIN);
   assert.equal(approved.ok, true, approved.error);
@@ -278,10 +274,10 @@ test('operator approves player-submitted venue with inline field corrections', a
   assert.equal(approved.venue.name, '新球场（已核实）');
   assert.equal(approved.venue.isPaid, false);
   assert.equal(approved.venue.location.address, '新港路 12 号');
-  assert.equal(approved.venue.region.district, '海珠区');
+  assert.equal(approved.venue.region, undefined);
   assert.deepEqual(approved.venue.photoIds, [photo(PLAYER, 0)]);
   assert.equal('pendingUpdate' in approved.venue, false);
-  const all = await call('listAllVenues', { province: '广东省', city: '广州市', district: '海珠区' }, PLAYER);
+  const all = await call('listNearbyVenues', { latitude: 23.10, longitude: 113.40 }, PLAYER);
   assert.equal(all.ok, true, all.error);
   assert.equal(all.venues.length, 1);
   assert.equal(all.venues[0]._id, venueId);
@@ -296,6 +292,6 @@ test('operator rejects player-submitted venue with reason and keeps it hidden', 
   assert.equal(rejected.ok, true, rejected.error);
   assert.equal(rejected.venue.status, 'disabled');
   assert.equal(rejected.venue.reviewReason, '与已有场馆重复');
-  assert.equal((await call('listAllVenues', {}, PLAYER)).venues.length, 0);
+  assert.equal((await call('listNearbyVenues', { latitude: 23.13, longitude: 113.32 }, PLAYER)).venues.length, 0);
   assert.equal((await call('reviewVenue', { venueId, action: 'reject', reason: '' }, ADMIN)).error, 'REJECT_REASON_REQUIRED');
 });

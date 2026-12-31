@@ -1,10 +1,11 @@
-const { fail, validCoords, haversineKm } = require('./helpers');
-const regions = require('./regions');
+const { fail, validCoords, haversineKm, boundingBox } = require('./helpers');
 const GENERIC_SUFFIXES = [
   '篮球场', '篮球馆', '羽毛球场', '羽毛球馆', '足球场', '网球场', '乒乓球馆',
   '体育馆', '体育场', '运动场', '球场', '球馆', '场馆'
 ];
 const DUPLICATE_DISTANCE_M = 100;
+const DUPLICATE_NAME_RADIUS_M = 3000;
+const DUPLICATE_SCAN_RADIUS_KM = 3;
 const MIN_NAME_SIMILARITY = 0.8;
 const EARTH_RADIUS_M = 6371000;
 const MAX_SCAN = 1000;
@@ -45,14 +46,9 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return haversineKm(lat1, lng1, lat2, lng2) * 1000;
 }
 
-function sameRegion(a, b) {
-  return regions.sameRegion(a, b);
-}
-
 function findDuplicates(input, rows) {
   const data = input || {};
   const name = typeof data.name === 'string' ? data.name.trim() : '';
-  const region = data.region || {};
   const loc = data.location || {};
   const hasCoords = validCoords(loc.latitude, loc.longitude);
   const duplicates = [];
@@ -66,7 +62,9 @@ function findDuplicates(input, rows) {
       distanceM = haversineMeters(loc.latitude, loc.longitude, vLoc.latitude, vLoc.longitude);
     }
     const near = distanceM !== null && distanceM <= DUPLICATE_DISTANCE_M;
-    if (sameRegion(region, v.region)) similarity = nameSimilarity(name, v.name);
+    if (distanceM !== null && distanceM <= DUPLICATE_NAME_RADIUS_M) {
+      similarity = nameSimilarity(name, v.name);
+    }
     if (!near && similarity < MIN_NAME_SIMILARITY) continue;
     const hit = {
       _id: v._id,
@@ -88,26 +86,15 @@ function findDuplicates(input, rows) {
 }
 
 async function findDuplicateCandidates(collections, data) {
-  const normalized = regions.normalizeRegion((data || {}).region);
-  const queries = regions.regionQueries(normalized);
-  const results = await Promise.all(queries.map(q =>
-    collections.venues.where(q).limit(MAX_SCAN).get()));
-  const seen = Object.create(null);
-  const rows = [];
-  let truncated = false;
-  for (const res of results) {
-    const list = res.data || [];
-    if (list.length >= MAX_SCAN) truncated = true;
-    for (const row of list) {
-      if (seen[row._id]) continue;
-      seen[row._id] = true;
-      rows.push(row);
-    }
-  }
-  return { rows, truncated };
+  const loc = (data || {}).location || {};
+  if (!validCoords(loc.latitude, loc.longitude)) fail('BAD_LOCATION');
+  const box = boundingBox(collections.commands, loc.latitude, loc.longitude, DUPLICATE_SCAN_RADIUS_KM);
+  const res = await collections.venues.where(box).limit(MAX_SCAN).get();
+  const list = res.data || [];
+  return { rows: list, truncated: list.length >= MAX_SCAN };
 }
 
 module.exports = {
-  GENERIC_SUFFIXES, DUPLICATE_DISTANCE_M, MIN_NAME_SIMILARITY, MAX_SCAN,
+  GENERIC_SUFFIXES, DUPLICATE_DISTANCE_M, DUPLICATE_NAME_RADIUS_M, DUPLICATE_SCAN_RADIUS_KM, MIN_NAME_SIMILARITY, MAX_SCAN,
   normalizeName, nameSimilarity, haversineMeters, findDuplicates, findDuplicateCandidates
 };

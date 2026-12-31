@@ -1,4 +1,4 @@
-/* 默认 inline：只占数据区一行，透明背景，不影响上方 tab 与筛选栏 */
+/* 默认 center：固定在中场线与中圈，脱离文档流，不挤压页面结构与个人信息 */
 .loading-overlay {
   position: relative;
   display: flex;
@@ -9,7 +9,32 @@
   background: transparent;
   pointer-events: none;
 }
-/* overlay：覆盖最近的定位父容器（数据区），半透明，不遮挡交互入口 */
+.loading-overlay.center {
+  position: fixed;
+  left: calc(50% - 120rpx);
+  top: calc(50% - 168rpx);
+  width: 240rpx;
+  height: 200rpx;
+  padding: 0;
+  z-index: 50;
+  background: transparent;
+}
+/* 橘色地板上用白色贴纸球 + 橙色缝线，保证与地板足够分离；地面线落在 50% 中场线上 */
+.loading-overlay.center .ball {
+  background: var(--board);
+  box-shadow: inset -8rpx -10rpx 0 rgba(230, 108, 31, .18), 0 4rpx 12rpx rgba(31, 42, 51, .18);
+}
+.loading-overlay.center .seam-v,
+.loading-overlay.center .seam-h { background: rgba(194, 65, 12, .82); }
+.loading-overlay.center .seam-arc { border-color: rgba(194, 65, 12, .72); }
+.loading-overlay.center .floor-line { background: rgba(255, 255, 255, .55); }
+.loading-overlay.center .shadow { background: rgba(31, 42, 51, .34); }
+/* inline：仅占所在数据区一行，用于管理后台分区内的局部加载 */
+.loading-overlay.inline {
+  position: relative;
+  padding: var(--s3) 0;
+}
+/* overlay：覆盖最近的定位父容器（列表数据区），保留旧数据与交互入口 */
 .loading-overlay.overlay {
   position: absolute;
   inset: 0;

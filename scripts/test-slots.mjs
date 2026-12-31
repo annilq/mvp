@@ -1,3 +1,4 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -188,7 +189,7 @@ function createStore() {
     getWXContext() { return { OPENID: context.openid }; },
     database() {
       return {
-        command: { remove },
+        command: commandStub({ remove }),
         createCollection() { return Promise.resolve(); },
         collection
       };

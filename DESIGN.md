@@ -44,9 +44,9 @@
 
 ## 页面与组件清单
 
-**21 个页面**（`app.json` 为唯一清单）：
+**20 个页面**（`app.json` 为唯一清单）：
 - 核心约球与战绩（7）：`index`、`session`、`match`、`evaluations`、`session-list`、`feedback`、`feedback-list`。
-- 场馆与预约（10）：`venue-explore`（附近/全部球场）、`venue-list`、`venue-detail`、`venue-submit`、`venue-apply`、`reservation-apply`、`reservation-list`、`operator/venue-manage`、`announcement-list`、`announcement-detail`。
+- 场馆与预约（9）：`venue-explore`（按坐标查询附近球场，半径可切换）、`venue-detail`、`venue-submit`、`venue-apply`、`reservation-apply`、`reservation-list`、`operator/venue-manage`、`announcement-list`、`announcement-detail`。
 - 管理后台（3）：`admin/home`（场馆审核 / 系统公告 / 运营者 / 预约反馈 4 分区）、`admin/venue-edit`、`admin/announcement-edit`。
 - 隐私协议（1）：`privacy`（完整协议正文，允许未确认用户从弹窗进入阅读）。
 
@@ -56,7 +56,7 @@
 
 3 项文字+图标 **自定义 tabBar**（`custom-tab-bar/`，「我的战绩」/「排行」/「球场」），深墨 dock `#1b2733` 与顶部导航呼应，白图标白标签、选中柠檬黄图标，纯几何 CSS 绘制；`height: 100%` 填满微信原生栏位，`padding-top: 16rpx` + `env(safe-area-inset-bottom)` 垂直居中；`app.json` 回退栏位同步深墨。首页深墨 FAB 位于 `144rpx + safe-area`，与 dock 和列表末行均留呼吸空间。首页公告喇叭使用程序化绘制的 `assets/icon-notice.png`；81×81 原生图标见 [assets-provenance.md](docs/design/assets-provenance.md)。
 
-**篮球弹跳加载**：`components/goat-loading` 默认 `inline` 模式，透明背景、不脱离文档流，只占数据区一行，不遮挡上方 tab 与筛选栏；`overlay` 模式通过半透明遮罩覆盖最近的定位父容器（列表数据区），保留旧数据与交互入口。只保留一颗 72rpx 白色缝线篮球在地面线上做重力弹跳（加速下落、触地压扁贴地、减速回弹），地面影子同步缩放深浅，共用 1s 周期；无白色卡片与文字，加载含义由 `aria-label` 提供；reduced-motion 下静止定格在触地瞬间。品牌 GOAT 形象由 `icon.png` 与 `u-jersey` 承载，不进入加载态。
+**篮球弹跳加载**：`components/goat-loading` 默认 `center` 模式，`position: fixed` 脱离文档流，球与地面线精确落在视口 50% 的中场线与中圈内（地面积线在场景 168rpx 处，场景 `top: calc(50% - 168rpx)`），不挤压首页个人信息、排行与球场等任何页面结构；橘色地板上白色贴纸球配橙色缝线，保证与地板分离，加载含义由 `aria-label` 提供，无白色卡片与文字。`inline` 模式保留给管理后台分区内的局部加载；`overlay` 模式覆盖最近的定位父容器（列表数据区），保留旧数据与交互入口。只保留一颗 72rpx 篮球在地面线上做重力弹跳（加速下落、触地压扁贴地、减速回弹），地面影子同步缩放深浅，共用 1s 周期；reduced-motion 下静止定格在触地瞬间。品牌 GOAT 形象由 `icon.png` 与 `u-jersey` 承载，不进入加载态。
 
 ## 交互契约
 

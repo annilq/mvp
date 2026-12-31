@@ -77,8 +77,7 @@ Page({
   },
 
   ensureMe() {
-    return wx.cloud.callFunction({ name: 'login' }).then(res => {
-      const r = res.result || {};
+    return api.login().then(r => {
       if (!r.openid || !r.player) return;
       getApp().globalData.openid = r.openid;
       getApp().globalData.playerId = r.player._id;
@@ -89,6 +88,7 @@ Page({
   refresh() {
     return api.call('getSession', { sessionId: this.data.sessionId }).then(r => {
       const s = r.session, pm = r.playerMap || {}, me = this.data.me;
+      this.renderSession(r, s, pm, me);
       return api.resolveAvatars(Object.keys(pm).map(id => pm[id] && pm[id].avatarUrl)).then(avatarMap => {
         Object.keys(pm).forEach(id => {
           const raw = pm[id] && pm[id].avatarUrl;

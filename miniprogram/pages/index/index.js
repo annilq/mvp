@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const meta = require('../../utils/session-meta');
+const LOAD_CACHE_MS = 60000;
 
 Page({
   data: {
@@ -14,6 +15,7 @@ Page({
     timeDate: '', timeClock: '19:00', location: '',
     venueMode: 'manual', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0,
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
+    statsTruncated: false,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
     stats: { matches: 0, wins: 0, winRate: 0, points: 0, fouls: 0, sessionCount: 0 },
     sessions: [],
@@ -24,13 +26,19 @@ Page({
     const y = new Date().getFullYear();
     const years = [];
     for (let i = y - 3; i <= y + 1; i++) years.push(i);
-    this.setData({ years, year: y, yearIndex: 2 }, () => this.login());
+    this.setData({ years, year: y, yearIndex: 2 }, () => {
+      this.login();
+      this.loadBanner();
+    });
   },
 
   onShow() {
     const tb = this.getTabBar && this.getTabBar();
     if (tb) tb.setData({ selected: 0 });
-    if (this.data.openid) this.loadDashboard();
+    if (this.data.openid) {
+      this.loadDashboard();
+      this.loadBanner();
+    }
   },
 
   onHide() { this.stopBanner(); },
@@ -38,19 +46,25 @@ Page({
 
   onPullDownRefresh() {
     if (!this.data.openid) { wx.stopPullDownRefresh(); return; }
-    this.loadDashboard().then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
+    Promise.all([this.loadDashboard(true), this.loadBanner(true)])
+      .then(() => wx.stopPullDownRefresh(), () => wx.stopPullDownRefresh());
   },
 
   onRetry() {
     this.setData({ error: '', loading: true }, () => {
-      if (this.data.openid) this.loadDashboard(); else this.login();
+      if (this.data.openid) {
+        this.loadDashboard(true);
+        this.loadBanner(true);
+      } else {
+        this.login();
+        this.loadBanner(true);
+      }
     });
   },
 
   login() {
-    wx.cloud.callFunction({ name: 'login' })
-      .then(res => {
-        const r = res.result || {};
+    api.login()
+      .then(r => {
         if (!r.openid) { this.setData({ loading: false, error: '获取身份失败' }); return; }
         getApp().globalData.openid = r.openid;
         getApp().globalData.playerId = r.player && r.player._id;
@@ -64,15 +78,23 @@ Page({
       });
   },
 
-  loadDashboard() {
+  loadDashboard(force) {
+    if (!force && this._dashboardLoadedAt && Date.now() - this._dashboardLoadedAt < LOAD_CACHE_MS) {
+      return Promise.resolve();
+    }
+    const loadId = (this._dashboardLoadId || 0) + 1;
+    this._dashboardLoadId = loadId;
     return api.call('getDashboard', {
       period: this.data.period,
       year: this.data.period === 'all' ? 0 : this.data.year,
       month: this.data.period === 'month' ? this.data.month : 0
     }).then(r => {
+      if (this._dashboardLoadId !== loadId) return;
+      this._dashboardLoadedAt = Date.now();
       this._healed = false;
       this.setData({
         stats: r.stats,
+        statsTruncated: !!r.statsTruncated,
         capabilities: r.capabilities || this.data.capabilities,
         isOperator: !!(r.capabilities && r.capabilities.isOperator),
         years: r.years && r.years.length ? r.years : this.data.years,
@@ -85,6 +107,7 @@ Page({
       if (r.player) this.applyProfile(r.player);
       if (r.profileStats) this.setData({ profileStats: r.profileStats });
     }).catch(e => {
+      if (this._dashboardLoadId !== loadId) return;
       if (e.code === 'PLAYER_NOT_FOUND' && !this._healed) {
         this._healed = true;
         this.setData({ error: '' });
@@ -102,15 +125,28 @@ Page({
     });
   },
 
-  loadBanner() {
-    return api.call('getAnnouncementBanner').then(r => {
+  loadBanner(force) {
+    if (!force && this._bannerLoadedAt && Date.now() - this._bannerLoadedAt < LOAD_CACHE_MS) {
+      return Promise.resolve();
+    }
+    if (this._bannerPromise) return this._bannerPromise;
+    const loadId = (this._bannerLoadId || 0) + 1;
+    this._bannerLoadId = loadId;
+    const request = api.call('getAnnouncementBanner').then(r => {
+      if (this._bannerLoadId !== loadId) return;
+      this._bannerLoadedAt = Date.now();
       const banners = r.banners || [];
       this.setData({ banners, bannerIndex: 0, bannerTitle: banners.length ? banners[0].title : '' },
         () => this.scheduleBanner());
     }).catch(() => {
+      if (this._bannerLoadId !== loadId) return;
       this.stopBanner();
       this.setData({ banners: [], bannerIndex: 0, bannerTitle: '' });
+    }).finally(() => {
+      if (this._bannerPromise === request) this._bannerPromise = null;
     });
+    this._bannerPromise = request;
+    return request;
   },
 
   scheduleBanner() {
@@ -228,14 +264,14 @@ Page({
   },
 
   onPeriod(e) {
-    this.setData({ period: e.currentTarget.dataset.period }, () => this.loadDashboard());
+    this.setData({ period: e.currentTarget.dataset.period }, () => this.loadDashboard(true));
   },
   onYear(e) {
     const idx = Number(e.detail.value);
-    this.setData({ year: this.data.years[idx], yearIndex: idx }, () => this.loadDashboard());
+    this.setData({ year: this.data.years[idx], yearIndex: idx }, () => this.loadDashboard(true));
   },
   onMonth(e) {
-    this.setData({ month: Number(e.detail.value) }, () => this.loadDashboard());
+    this.setData({ month: Number(e.detail.value) }, () => this.loadDashboard(true));
   },
 
   onOpenSession(e) {

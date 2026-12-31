@@ -39,8 +39,7 @@ Page({
   },
 
   login() {
-    return wx.cloud.callFunction({ name: 'login' }).then(res => {
-      const r = res.result || {};
+    return api.login().then(r => {
       if (!r.openid) throw new Error('获取身份失败，请稍后重试');
       const app = getApp();
       if (app && app.globalData) app.globalData.openid = r.openid;

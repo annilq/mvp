@@ -1,5 +1,4 @@
 const api = require('../../../utils/api');
-const regionUtil = require('../../../utils/regions');
 
 const STATUS_TEXT = { draft: '草稿', published: '已发布', offline: '已下架' };
 const VENUE_STATUS_TEXT = { pending: '待审核', active: '已上线', disabled: '已停用' };
@@ -39,6 +38,12 @@ function shortOpenid(value) {
   return value ? '…' + String(value).slice(-8) : '未指派';
 }
 
+function toCoord(value) {
+  if (value === '' || value === null || value === undefined) return NaN;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 Page({
   data: {
     announcements: [], announcementLoading: true, announcementError: '', announcementTruncated: false,
@@ -49,7 +54,7 @@ Page({
     venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: '',
     transferVenues: [], activeOperators: [], transferOpen: false, transferVenueId: '',
     transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: '',
-    submittedVenues: [], regionTree: [], regionError: '',
+    submittedVenues: [],
     reservations: [], reservationLoading: false, reservationError: '', reservationTruncated: false,
     adminTab: 'venue'
   },
@@ -59,18 +64,10 @@ Page({
   },
 
   onShow() {
-    this.loadRegions();
     this.load();
     this.loadApplications();
     this.loadVenues();
     this.loadReservations();
-  },
-
-  loadRegions() {
-    return regionUtil.loadTree().then(tree => {
-      this.setData({ regionTree: tree || [], regionError: '' });
-      this.refreshSubmittedRegions();
-    }).catch(() => this.setData({ regionError: '省市区配置加载失败' }));
   },
 
   onPullDownRefresh() {
@@ -332,34 +329,6 @@ Page({
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   },
 
-  draftRegion(item, tree) {
-    const reg = (item.draft && item.draft.region) || item.region || {};
-    let canonical = reg.provinceCode && reg.cityCode && reg.districtCode
-      ? regionUtil.namesByCodes(tree, reg) : regionUtil.codesByNames(tree, reg);
-    if (!canonical) canonical = { province: '', city: '', district: '', provinceCode: '', cityCode: '', districtCode: '' };
-    return canonical;
-  },
-
-  refreshSubmittedRegions() {
-    const tree = this.data.regionTree || [];
-    const list = this.data.submittedVenues.map(item => {
-      const canonical = this.draftRegion(item, tree);
-      const opts = regionUtil.optionsAt(tree, canonical.provinceCode, canonical.cityCode);
-      const idxOf = (arr, code) => (code ? arr.findIndex(x => x.code === code) : -1);
-      return Object.assign({}, item, {
-        draft: Object.assign({}, item.draft, canonical, {
-          provinceOptions: opts.provinces,
-          cityOptions: opts.cities,
-          districtOptions: opts.districts,
-          provinceIndex: Math.max(0, idxOf(opts.provinces, canonical.provinceCode)),
-          cityIndex: Math.max(0, idxOf(opts.cities, canonical.cityCode)),
-          districtIndex: Math.max(0, idxOf(opts.districts, canonical.districtCode))
-        })
-      });
-    });
-    this.setData({ submittedVenues: list });
-  },
-
   buildSubmittedVenues(all) {
     const list = (all || []).filter(v => v.source === 'user_submitted' && v.status === 'pending')
       .map(v => {
@@ -370,7 +339,8 @@ Page({
           draft: {
             name: v.name || '',
             address: loc.address || '',
-            region: v.region || {},
+            latitude: loc.latitude === undefined || loc.latitude === null ? '' : loc.latitude,
+            longitude: loc.longitude === undefined || loc.longitude === null ? '' : loc.longitude,
             isPaid: !!v.isPaid,
             photoId: photoIds[0] || '',
             photoUrl: photoIds[0] || ''
@@ -384,50 +354,13 @@ Page({
         draft: Object.assign({}, v.draft, { photoUrl: map[v.draft.photoId] || v.draft.photoUrl })
       }));
       this.setData({ submittedVenues: decorated });
-      this.refreshSubmittedRegions();
-    }).catch(() => { this.refreshSubmittedRegions(); });
+    }).catch(() => {});
   },
 
   patchSubmittedDraft(venueId, patch) {
     const venues = this.data.submittedVenues.map(v => v._id === venueId
       ? Object.assign({}, v, { draft: Object.assign({}, v.draft, patch) }) : v);
     this.setData({ submittedVenues: venues });
-  },
-
-  onSubmittedRegionChange(e) {
-    const { id, level } = e.currentTarget.dataset;
-    const idx = Number(e.detail.value);
-    const item = this.data.submittedVenues.find(v => v._id === id);
-    if (!item) return;
-    const list = level === 'province' ? item.draft.provinceOptions
-      : level === 'city' ? item.draft.cityOptions : item.draft.districtOptions;
-    const picked = list[idx] || null;
-    const patch = {};
-    if (level === 'province') {
-      patch.provinceCode = picked ? picked.code : '';
-      patch.cityCode = '';
-      patch.districtCode = '';
-    } else if (level === 'city') {
-      patch.cityCode = picked ? picked.code : '';
-      patch.districtCode = '';
-    } else {
-      patch.districtCode = picked ? picked.code : '';
-    }
-    this.patchSubmittedDraft(id, patch);
-    const tree = this.data.regionTree || [];
-    const canonical = this.draftRegion(Object.assign({}, item, {
-      draft: Object.assign({}, item.draft, patch)
-    }), tree);
-    const opts = regionUtil.optionsAt(tree, canonical.provinceCode, canonical.cityCode);
-    const idxOf = (arr, code) => (code ? arr.findIndex(x => x.code === code) : -1);
-    this.patchSubmittedDraft(id, Object.assign({}, canonical, {
-      provinceOptions: opts.provinces,
-      cityOptions: opts.cities,
-      districtOptions: opts.districts,
-      provinceIndex: Math.max(0, idxOf(opts.provinces, canonical.provinceCode)),
-      cityIndex: Math.max(0, idxOf(opts.cities, canonical.cityCode)),
-      districtIndex: Math.max(0, idxOf(opts.districts, canonical.districtCode))
-    }));
   },
 
   onSubmittedFieldInput(e) {
@@ -474,22 +407,18 @@ Page({
     const venue = this.data.submittedVenues.find(v => v._id === venueId);
     if (!venue) return;
     const draft = venue.draft;
-    if (!draft.name.trim() || !draft.address.trim() || !draft.provinceCode
-      || !draft.cityCode || !draft.districtCode || !draft.photoId) {
-      wx.showToast({ title: '请补全名称、照片、地址与省市区', icon: 'none' });
+    const latitude = toCoord(draft.latitude);
+    const longitude = toCoord(draft.longitude);
+    if (!draft.name.trim() || !draft.address.trim() || !draft.photoId
+      || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      wx.showToast({ title: '请补全名称、照片、地址与坐标', icon: 'none' });
       return;
     }
+    const location = { address: draft.address.trim(), latitude, longitude };
+    if (venue.location && venue.location.name) location.name = venue.location.name;
     const fields = {
       name: draft.name.trim(),
-      location: Object.assign({}, venue.location || {}, { address: draft.address.trim() }),
-      region: {
-        province: draft.province,
-        city: draft.city,
-        district: draft.district,
-        provinceCode: draft.provinceCode,
-        cityCode: draft.cityCode,
-        districtCode: draft.districtCode
-      },
+      location,
       isPaid: !!draft.isPaid
     };
     const originalPhoto = (venue.photoIds && venue.photoIds[0]) || '';

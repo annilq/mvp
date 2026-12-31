@@ -1,3 +1,4 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -183,7 +184,7 @@ function createStore() {
     getWXContext() { return { OPENID: context.openid }; },
     database() {
       return {
-        command: { remove, in: values => ({ __in: true, values }) },
+        command: commandStub({ remove, in: values => ({ __in: true, values }) }),
         createCollection() { return Promise.resolve(); },
         collection
       };
@@ -401,9 +402,10 @@ test('reserved slots expose only 已约 and never organizer name or phone to oth
 test('listReservations pendingCount counts only unexpired applied rows', async () => {
   const db = createStore();
   const today = dateOffset(0);
+  const yesterday = dateOffset(-1);
   const tomorrow = dateOffset(1);
   seed(db, today);
-  db.store.venue_reservations.push(Object.assign(baseDoc(today, [9]), {
+  db.store.venue_reservations.push(Object.assign(baseDoc(yesterday, [9]), {
     _id: 'past-1', creatorOpenid: PLAYER, organizerName: '张三', contactPhone: '13800138000'
   }));
   const future = await db.call('applyReservation', {

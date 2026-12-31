@@ -1,5 +1,5 @@
 Component({
   properties: {
-    mode: { type: String, value: 'inline' }
+    mode: { type: String, value: 'center' }
   }
 });

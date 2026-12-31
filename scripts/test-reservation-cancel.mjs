@@ -1,3 +1,4 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -17,7 +18,7 @@ NOW.setDate(NOW.getDate() + 1);
 NOW.setHours(10, 30, 0, 0);
 const fmt = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const DAY = fmt(NOW);
-const YESTERDAY = fmt(new Date(NOW.getTime() - 86400000));
+const YESTERDAY = fmt(new Date(Date.now() - 86400000));
 
 function baseDoc(date, hours = [9, 10], status = 'applied') {
   const pad = n => String(n).padStart(2, '0');
@@ -175,7 +176,7 @@ function createStore() {
     getWXContext() { return { OPENID: context.openid }; },
     database() {
       return {
-        command: { remove, in: values => ({ __in: true, values }) },
+        command: commandStub({ remove, in: values => ({ __in: true, values }) }),
         createCollection() { return Promise.resolve(); },
         collection
       };

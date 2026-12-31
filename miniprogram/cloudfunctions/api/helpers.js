@@ -52,6 +52,19 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+function boundingBox(commands, lat, lng, radiusKm) {
+  const latDelta = radiusKm / 111.195;
+  const cosLat = Math.max(0.01, Math.cos(lat * Math.PI / 180));
+  const lngDelta = radiusKm / (111.195 * cosLat);
+  const where = {
+    'location.latitude': commands.range(Math.max(-90, lat - latDelta), Math.min(90, lat + latDelta))
+  };
+  if (lng - lngDelta >= -180 && lng + lngDelta <= 180) {
+    where['location.longitude'] = commands.range(lng - lngDelta, lng + lngDelta);
+  }
+  return where;
+}
+
 async function requireVenueManager(collections, venue, openid) {
   const auth = require('./auth');
   const caps = await auth.resolveCapabilities(openid, collections.roles);
@@ -61,5 +74,5 @@ async function requireVenueManager(collections, venue, openid) {
 
 module.exports = {
   fail, pad2, text, optionalText, defaultCourtName, formatCourtLabel,
-  sortByEntranceOrder, validCoords, haversineKm, requireVenueManager
+  sortByEntranceOrder, validCoords, haversineKm, boundingBox, requireVenueManager
 };

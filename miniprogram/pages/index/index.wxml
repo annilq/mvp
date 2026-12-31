@@ -61,6 +61,7 @@
     </view>
     <view class="u-hint note" wx:if="{{period==='year'}}">赛季为自然年（1 月 1 日至 12 月 31 日），胜率 = 胜场 ÷ 场次</view>
     <view class="u-hint note" wx:elif="{{period==='month'}}">按月汇总仅用于回看，赛季战绩请切到「赛季」</view>
+    <view class="u-hint note" wx:if="{{statsTruncated}}">比赛记录超过查询上限，统计可能不完整</view>
   </view>
 
   <view class="u-card" wx:if="{{openid}}">

@@ -36,7 +36,9 @@ function env(initialOpenid = 'o-123') {
     cloud: {
       callFunction({ name, data }) {
         calls.push({ name, data });
-        if (name === 'login') return Promise.resolve({ result: { openid: 'o-123' } });
+        if (name === 'api' && data.action === 'login') {
+          return Promise.resolve({ result: { ok: true, openid: 'o-123', player: { _id: 'p-1' } } });
+        }
         return Promise.resolve({ result: respond(name, data) });
       },
       getTempFileURL({ fileList }) {

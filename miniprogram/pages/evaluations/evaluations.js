@@ -42,6 +42,8 @@ Page({
   },
 
   loadList() {
+    const loadId = (this._listLoadId || 0) + 1;
+    this._listLoadId = loadId;
     return api.call('listPlayers').then(r => {
       const items = (r.players || []).map(p => Object.assign({}, p, {
         tagsView: (p.tags || []).map(t => t.count > 0 ? t.text + '+' + t.count : t.text)
@@ -52,7 +54,9 @@ Page({
         mode: 'list', sortBy: this.data.sortBy, meId: r.meId,
         statsTruncated: !!r.truncated, error: '', loading: false
       });
+      this.render(this.data.sortBy);
       return api.resolveAvatars(this.sortedBy.winRate.map(p => p.avatarUrl)).then(map => {
+        if (this._listLoadId !== loadId) return;
         this.sortedBy.winRate.forEach(p => {
           const url = map[p.avatarUrl];
           if (url) p.avatarUrl = url;
@@ -88,11 +92,12 @@ Page({
   },
 
   loadDetail(id) {
+    this._listLoadId = (this._listLoadId || 0) + 1;
     this.setData({ mode: 'detail', targetId: id });
     const ensureMe = this.data.meId || (getApp().globalData && getApp().globalData.playerId)
       ? Promise.resolve(this.data.meId || getApp().globalData.playerId)
-      : wx.cloud.callFunction({ name: 'login' }).then(res => {
-        const me = (res.result && res.result.player && res.result.player._id) || '';
+      : api.login().then(r => {
+        const me = (r.player && r.player._id) || '';
         getApp().globalData.playerId = me;
         this.setData({ meId: me });
         return me;

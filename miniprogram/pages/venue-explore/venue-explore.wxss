@@ -1,17 +1,12 @@
 .list-area { position: relative; min-height: 320rpx; }
-.sub-tabs { display: flex; padding: var(--s2) 0 var(--s1); gap: var(--s1); }
-.sub-tab { flex: 1; min-height: var(--tap); display: flex; align-items: center; justify-content: center;
-           border-radius: var(--radius-ctl); background: var(--paper-soft); color: var(--ink-2);
-           font-size: var(--fs-body); font-weight: 700; }
-.sub-tab.on { background: var(--selected); color: var(--selected-ink); font-weight: 800; }
+.radius-bar { display: flex; gap: var(--s1); padding: var(--s2) 0 var(--s1); }
+.radius-chip { flex: 1; min-height: var(--tap); display: flex; align-items: center; justify-content: center;
+              border-radius: var(--radius-ctl); background: var(--paper-soft); color: var(--ink-2);
+              font-size: var(--fs-sm); font-weight: 700; }
+.radius-chip.on { background: var(--selected); color: var(--selected-ink); font-weight: 800; }
 .hint { margin: 0 0 var(--s1); }
 .empty { margin: var(--s2) 0 var(--s3); }
-.region-bar { display: flex; gap: 8rpx; padding: 0 0 var(--s2); }
-.region-bar picker { flex: 1; min-width: 0; }
-.region-cell { min-height: var(--tap); display: flex; align-items: center; justify-content: center;
-               padding: 0 8rpx; border-radius: var(--radius-ctl); background: var(--paper);
-               color: var(--ink); font-size: 24rpx; font-weight: 700;
-               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.center-cta { margin-top: var(--s3); font-size: var(--fs-body); }
 .card { display: flex; align-items: center; gap: var(--s2); padding: var(--s2); margin: 0 0 var(--s2); }
 .thumb-wrap { flex: none; width: 160rpx; height: 160rpx; border-radius: var(--radius-ctl);
               overflow: hidden; background: var(--paper-soft); }

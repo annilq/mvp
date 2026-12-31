@@ -1,3 +1,4 @@
+import { commandStub, matchWhere } from './command-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -129,7 +130,7 @@ test('first court name is strictly derived from code and ignores firstCourtName'
   assert.throws(() => v.buildFirstCourt('roman', {}, NOW), /^Error: BAD_COURT_LABEL_STYLE$/);
   assert.throws(() => v.buildFirstCourt('number', { firstCourtPhysicalLabel: '字'.repeat(31) }, NOW), /^Error: BAD_PHYSICAL_LABEL$/);
   const doc = v.buildCreateDoc({
-    name: '测试馆', operatorContact: '张三', location: { address: '体育路 1 号' },
+    name: '测试馆', operatorContact: '张三', location: { address: '体育路 1 号', latitude: 23.0, longitude: 113.0 },
     openRules: [{ weekdays: [1], start: '08:00', end: '22:00' }], entranceNote: '入口说明',
     courtLabelStyle: 'letter', firstCourtName: '自定义名'
   }, 'o-1', NOW);
@@ -202,7 +203,7 @@ const context = { OPENID: PLAYER };
 let seq = 0;
 
 function matches(doc, where) {
-  return Object.keys(where).every(k => doc[k] === where[k]);
+  return matchWhere(doc, where);
 }
 
 function applyUpdate(doc, data) {
@@ -261,7 +262,7 @@ const stub = {
   getWXContext() { return Object.assign({}, context); },
   database() {
     return {
-      command: { remove: () => RESET },
+      command: commandStub({ remove: () => RESET }),
       createCollection(name) { store[name] = store[name] || []; return Promise.resolve(); },
       collection
     };

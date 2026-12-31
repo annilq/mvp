@@ -27,7 +27,7 @@
       <text>{{venueError}}</text>
       <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载场馆">重试</view>
     </view>
-    <goat-loading wx:if="{{venueLoading && !venueError}}"/>
+    <goat-loading wx:if="{{venueLoading && !venueError}}" mode="inline"/>
     <view wx:if="{{!venueLoading && !venueError && !venues.length}}" class="u-empty">暂无待审核场馆或资料变更</view>
     <view wx:if="{{venueTruncated}}" class="u-hint">仅显示最近 1000 条场馆</view>
 
@@ -63,7 +63,7 @@
       <view class="new-btn" bindtap="onCreate" hover-class="u-tap-hover"
             aria-role="button" aria-label="新建公告">+ 新建</view>
     </view>
-    <goat-loading wx:if="{{announcementLoading && !announcementError}}"/>
+    <goat-loading wx:if="{{announcementLoading && !announcementError}}" mode="inline"/>
     <view class="u-err" wx:if="{{announcementError}}">
       <text>{{announcementError}}</text>
       <view class="retry" bindtap="load" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载">重试</view>
@@ -237,25 +237,14 @@
         </view>
         <view class="field-row">
           <view class="u-field cell">
-            <picker mode="selector" range="{{item.draft.provinceOptions}}" range-key="name"
-                    value="{{item.draft.provinceIndex}}" data-id="{{item._id}}" data-level="province"
-                    bindchange="onSubmittedRegionChange">
-              <view class="u-input picker-cell" hover-class="u-tap-hover">{{item.draft.province || '选择省'}}</view>
-            </picker>
+            <input class="u-input u-num" type="text" value="{{item.draft.latitude}}"
+                   data-id="{{item._id}}" data-field="latitude" bindinput="onSubmittedFieldInput"
+                   placeholder="纬度" placeholder-class="u-placeholder" aria-label="场馆纬度" />
           </view>
           <view class="u-field cell">
-            <picker mode="selector" range="{{item.draft.cityOptions}}" range-key="name"
-                    value="{{item.draft.cityIndex}}" data-id="{{item._id}}" data-level="city"
-                    bindchange="onSubmittedRegionChange" disabled="{{!item.draft.provinceCode}}">
-              <view class="u-input picker-cell" hover-class="u-tap-hover">{{item.draft.city || '选择市'}}</view>
-            </picker>
-          </view>
-          <view class="u-field cell">
-            <picker mode="selector" range="{{item.draft.districtOptions}}" range-key="name"
-                    value="{{item.draft.districtIndex}}" data-id="{{item._id}}" data-level="district"
-                    bindchange="onSubmittedRegionChange" disabled="{{!item.draft.cityCode}}">
-              <view class="u-input picker-cell" hover-class="u-tap-hover">{{item.draft.district || '选择区'}}</view>
-            </picker>
+            <input class="u-input u-num" type="text" value="{{item.draft.longitude}}"
+                   data-id="{{item._id}}" data-field="longitude" bindinput="onSubmittedFieldInput"
+                   placeholder="经度" placeholder-class="u-placeholder" aria-label="场馆经度" />
           </view>
         </view>
         <view class="paid-row">
@@ -285,7 +274,7 @@
       <text>{{reservationError}}</text>
       <view class="retry" bindtap="loadReservations" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载预约总览">重试</view>
     </view>
-    <goat-loading wx:if="{{reservationLoading && !reservationError}}"/>
+    <goat-loading wx:if="{{reservationLoading && !reservationError}}" mode="inline"/>
     <view wx:if="{{!reservationLoading && !reservationError && !reservations.length}}" class="u-empty">暂无预约申请</view>
     <view wx:if="{{reservationTruncated}}" class="u-hint">仅显示最近 1000 条预约</view>
     <view wx:for="{{reservations}}" wx:key="_id" class="venue">

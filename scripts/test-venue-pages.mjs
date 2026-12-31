@@ -40,7 +40,9 @@ function env(initialOpenid = 'o-123') {
     cloud: {
       callFunction({ name, data }) {
         calls.push({ name, data });
-        if (name === 'login') return Promise.resolve({ result: { openid: 'o-123' } });
+        if (name === 'api' && data.action === 'login') {
+          return Promise.resolve({ result: { ok: true, openid: 'o-123', player: { _id: 'p-1' } } });
+        }
         return Promise.resolve({ result: respond(name, data) });
       },
       getTempFileURL({ fileList }) {
@@ -111,7 +113,8 @@ test('venue detail does not request data when unauthenticated and recovers via l
   e.setResponse(() => ({ ok: true, venue: venueDoc('auth'), courts: [], slots: [] }));
   await config.login.call(page);
   await settle();
-  assert.equal(e.calls[0].name, 'login');
+  assert.equal(e.calls[0].name, 'api');
+  assert.equal(e.calls[0].data.action, 'login');
   const detailCalls = e.calls.filter(c => c.data && c.data.action === 'getVenueDetail');
   assert.equal(detailCalls.length, 1);
   assert.deepEqual(detailCalls[0].data.data, { venueId: 'v-auth', date: '2026-12-29' });
@@ -176,54 +179,4 @@ test('venue detail keeps error visible on failure and stops pull-down refresh on
   assert.equal(e.stops.length, 2);
   assert.equal(page.error, '');
   assert.equal(page.venue.name, '南城篮球馆');
-});
-
-test('venue list filters by date, resolves photos, shows court counts and stops refresh', async () => {
-  const e = env();
-  e.setResponse((name, data) => {
-    if (data.action === 'getVenueDetail') return { ok: true, venue: venueDoc('count'), courts: [{ status: 'active' }, { status: 'active' }] };
-    return { ok: true, venues: [Object.assign(venueDoc('list'), { activeCourtCount: 2 }), venueDoc('count')] };
-  });
-  const config = loadPage('../miniprogram/pages/venue-list/venue-list.js');
-  const page = instance(config);
-  config.onLoad.call(page);
-  await settle();
-
-  const listCall = e.calls.find(c => c.data && c.data.action === 'listVenues');
-  assert.equal(listCall.data.data.date, page.date);
-  assert.equal(page.venues.length, 2);
-  assert.equal(page.venues[0].photoUrl, 'https://tmp.example/o-1-list.jpg');
-  assert.equal(page.venues[0].contactSummary, '张三 · 13800138000 · 微信 zs-ball');
-  assert.equal(page.venues[0].activeCourtCountText, '已启用 2 个场地');
-  assert.equal('claimStatusText' in page.venues[0], false);
-  assert.equal(page.venues[1].activeCourtCountText, '已启用 2 个场地');
-
-  config.onDateChange.call(page, { detail: { value: '2027-01-02' } });
-  await settle();
-  const listCalls = e.calls.filter(c => c.data && c.data.action === 'listVenues');
-  assert.equal(listCalls.length, 2);
-  assert.equal(listCalls[1].data.data.date, '2027-01-02');
-
-  config.onPullDownRefresh.call(page);
-  await settle();
-  assert.equal(e.stops.length, 1);
-
-  e.setResponse(() => ({ ok: false, error: 'REQUEST_FAILED' }));
-  config.onPullDownRefresh.call(page);
-  await settle();
-  assert.equal(e.stops.length, 2);
-  assert.equal(page.error, '请求未完成，请稍后重试');
-});
-
-test('venue list does not request data when unauthenticated', async () => {
-  const e = env(null);
-  const config = loadPage('../miniprogram/pages/venue-list/venue-list.js');
-  const page = instance(config);
-  config.onLoad.call(page);
-  assert.equal(e.calls.length, 0);
-  assert.equal(page.authRequired, true);
-  assert.match(page.error, /登录/);
-  config.onPullDownRefresh.call(page);
-  assert.equal(e.stops.length, 1);
-  assert.equal(e.calls.length, 0);
 });

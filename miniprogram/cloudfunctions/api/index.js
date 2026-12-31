@@ -8,7 +8,6 @@ const venueDomain = require('./venues');
 const courtDomain = require('./courts');
 const slotDomain = require('./slots');
 const reservationDomain = require('./reservations');
-const regions = require('./regions');
 const { fail } = require('./helpers');
 
 const db = cloud.database();
@@ -27,14 +26,16 @@ const courts = db.collection('courts');
 const venueSlots = db.collection('venue_slots');
 const venueReservations = db.collection('venue_reservations');
 
-let collectionsReady = false;
+let collectionsReady = null;
 async function ensureCollections() {
-  if (collectionsReady) return;
-  for (const name of ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements',
-    'admin_logs', 'venues', 'courts', 'venue_slots', 'venue_reservations']) {
-    try { await db.createCollection(name); } catch (e) {}
+  if (!collectionsReady) {
+    const names = ['sessions', 'matches', 'ratings', 'tags', 'feedbacks', 'roles', 'announcements',
+      'admin_logs', 'venues', 'courts', 'venue_slots', 'venue_reservations'];
+    collectionsReady = Promise.all(names.map(name =>
+      Promise.resolve().then(() => db.createCollection(name)).catch(() => {})
+    ));
   }
-  collectionsReady = true;
+  return collectionsReady;
 }
 
 function matchDate(m) {
@@ -284,6 +285,14 @@ function sessionVenueCard(venue) {
 }
 
 async function handle(action, data, openid) {
+  if (action === 'login') {
+    const found = await players.where({ openid }).limit(1).get();
+    if (found.data[0]) return { openid, player: found.data[0] };
+    const player = { openid, nickName: '', avatarUrl: '', createdAt: new Date() };
+    const added = await players.add({ data: player });
+    return { openid, player: Object.assign({ _id: added._id }, player) };
+  }
+
   if (action === 'createSession') {
     const me = await requirePlayer(openid);
     const assignMode = data.assignMode === 'captain' ? 'captain' : 'self';
@@ -408,18 +417,14 @@ async function handle(action, data, openid) {
     const period = data.period === 'year' || data.period === 'month' ? data.period : 'all';
     const year = period === 'all' ? 0 : (Number(data.year) || now.getFullYear());
     const month = Number(data.month) || 0;
-    const start = period === 'all' ? null : new Date(year, (month || 1) - 1, 1);
     const end = period === 'all' ? null : (month ? new Date(year, month, 1) : new Date(year + 1, 0, 1));
-    const query = period === 'all'
-      ? { ended: true }
-      : { ended: true, endedAt: _.gte(start) };
-    const all = (await matches.where(query).limit(1000).get()).data
+    const allMatches = (await matches.where({ ended: true, ['parts.' + me._id]: _.exists(true) }).limit(1000).get()).data;
+    const all = allMatches
       .filter(m => !end || matchDate(m) < end);
     const mine = all.filter(m => participated(m.parts && m.parts[me._id]));
-    const allEnded = period === 'all' ? all : (await matches.where({ ended: true })
-      .field({ parts: true, endedAt: true }).limit(1000).get()).data;
     const years = Array.from(new Set(
-      allEnded.filter(m => m.parts && m.parts[me._id]).map(m => matchDate(m).getFullYear()).concat(now.getFullYear())
+      allMatches.filter(m => participated(m.parts && m.parts[me._id]))
+        .map(m => matchDate(m).getFullYear()).concat(now.getFullYear())
     )).sort((a, b) => b - a);
     const inRange = mine.filter(m => {
       if (period === 'all') return true;
@@ -437,6 +442,7 @@ async function handle(action, data, openid) {
       capabilities,
       profileStats: await summarizePlayer(me._id),
       years,
+      statsTruncated: allMatches.length >= 1000,
       stats: {
         period, year, month,
         matches: inRange.length,
@@ -1020,7 +1026,7 @@ async function handle(action, data, openid) {
   }
 
   const venueCollections = { venues, courts, venueSlots, venueReservations, roles, adminLogs,
-    remove: () => _.remove() };
+    remove: () => _.remove(), commands: { range: (lo, hi) => _.and(_.gte(lo), _.lte(hi)) } };
   if (action === 'createVenue') return venueDomain.createVenue(venueCollections, data, openid, new Date());
   if (action === 'updateVenue') return venueDomain.updateVenue(venueCollections, data, openid, new Date());
   if (action === 'reviewVenue') return venueDomain.reviewVenue(venueCollections, data, openid, new Date());
@@ -1030,11 +1036,6 @@ async function handle(action, data, openid) {
   if (action === 'transferVenueOwner') return venueDomain.transferVenueOwner(venueCollections, data, openid, new Date());
   if (action === 'setVenueStatus') return venueDomain.setVenueStatus(venueCollections, data, openid, new Date());
   if (action === 'listNearbyVenues') return venueDomain.listNearbyVenues(venueCollections, data);
-  if (action === 'listAllVenues') return venueDomain.listAllVenues(venueCollections, data);
-  if (action === 'getRegionConfig') {
-    return data && data.parentCode ? { children: regions.getChildren(data.parentCode) } : { tree: regions.getTree() };
-  }
-
   const courtCollections = {
     venues, courts, venueSlots, venueReservations, roles, remove: () => _.remove()
   };
@@ -1074,11 +1075,12 @@ async function handle(action, data, openid) {
 }
 
 exports.main = async (event) => {
-  await ensureCollections();
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) return { error: 'NO_OPENID' };
   try {
-    const result = await handle(event.action, event.data || {}, OPENID);
+    const input = event || {};
+    if (input.action !== 'login') await ensureCollections();
+    const result = await handle(input.action, input.data || {}, OPENID);
     return Object.assign({ ok: true }, result);
   } catch (e) {
     const out = { ok: false, error: e.message || String(e) };

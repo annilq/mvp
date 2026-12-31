@@ -134,12 +134,18 @@ async function ensureVenueSlots(collections, venue, courts, date, now = new Date
   const { rows, truncated } = await loadVenueSlots(collections, venue._id, valid, courtId);
   const byId = new Map(rows.map(r => [r._id, r]));
   const byKey = new Map(rows.map(r => [r.courtId + '|' + r.hour, r]));
-  let created = 0;
+  const pending = [];
   for (const court of active) {
     for (const hour of dayHours(venue, court, valid)) {
       const key = court._id + '|' + hour;
       const doc = slotDoc(venue._id, court._id, valid, hour, now);
       if (byId.has(doc._id) || byKey.has(key)) continue;
+      pending.push(doc);
+    }
+  }
+  for (let i = 0; i < pending.length; i += 20) {
+    const batch = pending.slice(i, i + 20);
+    await Promise.all(batch.map(async doc => {
       try {
         await collections.venueSlots.add({ data: doc });
       } catch (e) {
@@ -147,11 +153,10 @@ async function ensureVenueSlots(collections, venue, courts, date, now = new Date
         if (!fresh.data[0]) throw e;
       }
       byId.set(doc._id, doc);
-      byKey.set(key, doc);
-      created++;
-    }
+      byKey.set(doc.courtId + '|' + doc.hour, doc);
+    }));
   }
-  return { rows: Array.from(byId.values()), truncated, created };
+  return { rows: Array.from(byId.values()), truncated, created: pending.length };
 }
 
 function reservationHours(reservation) {
