@@ -1,11 +1,8 @@
 <view class="drawer-root {{show?'open':''}}">
   <view class="mask" bindtap="onClose" aria-hidden="true"></view>
   <view class="panel" aria-role="dialog" aria-label="个人资料">
-    <view class="top">
-      <view class="title-row"><view class="u-jersey mini-jersey" aria-hidden="true">1</view><view class="title">个人资料</view></view>
-      <view class="u-icon-close" bindtap="onClose" hover-class="u-tap-hover" aria-role="button" aria-label="关闭个人资料">×</view>
-    </view>
-
+    <view class="u-icon-close drawer-close" bindtap="onClose" hover-class="u-tap-hover" hover-stay-time="60"
+          aria-role="button" aria-label="关闭个人资料">×</view>
     <view class="u-card edit-card">
       <view class="identity-row">
         <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar" aria-label="点击授权或更换微信头像">
@@ -18,59 +15,51 @@
         </view>
       </view>
       <view class="name-field">
-        <view class="name-label">昵称</view>
+        <text class="name-label">昵称</text>
         <!-- input 是原生组件，关闭抽屉时从渲染树移除，避免 placeholder 透出 -->
         <input wx:if="{{show}}" class="name-input" type="nickname" maxlength="20" value="{{editingName}}"
                placeholder="点击填写微信昵称" placeholder-class="u-placeholder"
                bindinput="onNicknameInput" aria-label="昵称"/>
-        <button class="u-btn u-btn-primary cta {{nameDirty ? '' : 'is-disabled'}}" disabled="{{!nameDirty}}" bindtap="onSave">保存昵称</button>
+        <button class="u-btn u-btn-primary name-save {{nameDirty ? '' : 'is-disabled'}}" disabled="{{!nameDirty}}"
+                bindtap="onSave" aria-label="保存昵称">保存</button>
       </view>
-    </view>
 
-    <view class="u-card stats-card">
-      <view class="section-title">赛季概览</view>
-      <view class="stats-grid">
-        <view class="stat-cell"><view class="stat-value u-num">{{stats.matches || 0}}</view><view class="stat-label">比赛数</view></view>
-        <view class="stat-cell"><view class="stat-value u-num">{{stats.winRate || 0}}%</view><view class="stat-label">胜率</view></view>
-        <view class="stat-cell"><view class="stat-value u-num">{{profileStats.avgRating || '—'}}</view><view class="stat-label">球友评分</view></view>
-      </view>
-    </view>
-
-    <view class="star-box">
-      <view class="star-title">星级评价 <text class="score u-num">{{profileStats.avgRating || '—'}}</text>
-        <text class="cnt u-num" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text>
-      </view>
-      <view class="stars" wx:if="{{profileStats.avgRating}}" aria-label="平均 {{profileStats.avgRating}} 星">
-        <view class="star-slot" wx:for="{{[1,2,3,4,5]}}" wx:key="*this">
-          <view class="star-ink">
-            <view class="star-bg">★</view>
-            <view class="star-fg" style="width:{{profileStats.avgRating >= item ? '100%' : (profileStats.avgRating >= item - 0.5 ? '50%' : '0%')}}">★</view>
+      <view class="star-box">
+        <view class="star-title">星级评价 <text class="score u-num">{{profileStats.avgRating || '—'}}</text>
+          <text class="cnt u-num" wx:if="{{profileStats.ratingCount}}">({{profileStats.ratingCount}} 人评分)</text>
+        </view>
+        <view class="stars" wx:if="{{profileStats.avgRating}}" aria-label="平均 {{profileStats.avgRating}} 星">
+          <view class="star-slot" wx:for="{{[1,2,3,4,5]}}" wx:key="*this">
+            <view class="star-ink">
+              <view class="star-bg">★</view>
+              <view class="star-fg" style="width:{{profileStats.avgRating >= item ? '100%' : (profileStats.avgRating >= item - 0.5 ? '50%' : '0%')}}">★</view>
+            </view>
           </view>
         </view>
+        <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">打完球后，球友可以给你评分</view>
+        <view class="tags" wx:if="{{profileStats.tags.length}}">
+          <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
+        </view>
+        <view class="viewall" wx:if="{{profileStats.ratingCount}}" bindtap="onViewAll" hover-class="u-tap-hover" hover-stay-time="60"
+              aria-role="button" aria-label="查看全部球友评价">查看全部评价 ›</view>
       </view>
-      <view class="star-hint" wx:if="{{!profileStats.ratingCount}}">打完球后，球友可以给你评分</view>
-      <view class="tags" wx:if="{{profileStats.tags.length}}">
-        <text class="tag" wx:for="{{profileStats.tags}}" wx:key="_id">{{item.text}}{{item.count > 0 ? '+' + item.count : ''}}</text>
-      </view>
-      <view class="viewall" wx:if="{{profileStats.ratingCount}}" bindtap="onViewAll" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="查看全部球友评价">查看全部评价 ›</view>
     </view>
 
-    <view class="drawer-footer">
-      <view class="feedback-entry" bindtap="onMyReservations" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="我的预约">我的预约</view>
-      <view wx:if="{{isVenueOperator}}" class="feedback-entry admin-entry" bindtap="onMyVenues" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="我的场馆">我的场馆</view>
-      <view wx:if="{{!isVenueOperator && !isOperator}}" class="feedback-entry admin-entry" bindtap="onVenueApply" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="申请成为场地运营者">申请成为场地运营者</view>
-      <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onAdminHome" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="管理后台">管理后台</view>
-      <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onViewFeedback" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
-      <view wx:if="{{!isOperator}}" class="feedback-entry" bindtap="onFeedback" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="意见反馈">意见反馈</view>
-      <view class="feedback-entry" bindtap="onPrivacy" hover-class="u-tap-hover" hover-stay-time="60"
-            aria-role="button" aria-label="查看隐私协议">隐私协议</view>
+    <view class="u-card drawer-footer">
+      <!-- <view class="feedback-entry" bindtap="onMyReservations" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="我的预约"><text class="feedback-label">我的预约</text><text class="item-arrow" aria-hidden="true">›</text></view>
+      <view wx:if="{{isVenueOperator}}" class="feedback-entry admin-entry" bindtap="onMyVenues" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="我的场馆"><text class="feedback-label">我的场馆</text><text class="item-arrow" aria-hidden="true">›</text></view>
+      <view wx:if="{{!isVenueOperator && !isOperator}}" class="feedback-entry admin-entry" bindtap="onVenueApply" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="申请成为场地运营者"><text class="feedback-label">申请成为场地运营者</text><text class="item-arrow" aria-hidden="true">›</text></view> -->
+      <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onAdminHome" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="管理后台"><text class="feedback-label">管理后台</text><text class="item-arrow" aria-hidden="true">›</text></view>
+      <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onViewFeedback" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="查看球友反馈"><text class="feedback-label">查看球友反馈</text><text class="item-arrow" aria-hidden="true">›</text></view>
+      <view wx:if="{{!isOperator}}" class="feedback-entry" bindtap="onFeedback" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="意见反馈"><text class="feedback-label">意见反馈</text><text class="item-arrow" aria-hidden="true">›</text></view>
+      <view class="feedback-entry" bindtap="onPrivacy" hover-class="item-hover" hover-stay-time="60"
+            aria-role="button" aria-label="查看隐私协议"><text class="feedback-label">隐私协议</text><text class="item-arrow" aria-hidden="true">›</text></view>
     </view>
   </view>
 </view>

@@ -13,7 +13,7 @@
           aria-role="button" aria-selected="{{radiusIndex===index}}">{{item.label}}</view>
   </view>
 
-  <view class="u-note hint" wx:if="{{locationHint}}">{{locationHint}}</view>
+  <!-- <view class="u-note hint" wx:if="{{locationHint}}">{{locationHint}}</view> -->
 
   <view class="u-err" wx:if="{{error}}">
     <text>{{error}}</text>
@@ -23,9 +23,11 @@
   <view class="list-area">
     <goat-loading wx:if="{{loading && !error}}"/>
     <view class="u-empty empty" wx:if="{{needsCenter && !loading}}">
-      <view>定位不可用，选一个位置就能看到附近的球场</view>
+      <!-- 自动定位与地图选点入口暂不开放。
+      <view>选一个位置就能看到附近的球场</view>
       <view class="u-btn u-btn-primary center-cta" bindtap="onChooseCenter" hover-class="u-tap-hover"
-            aria-role="button" aria-label="在地图上选择查询中心">在地图上选择位置</view>
+            aria-role="button" aria-label="在地图上选择查询中心">在地图上选择位置</view> -->
+      <view>附近球场暂未开放，请先提交新场馆</view>
     </view>
     <view class="u-empty empty" wx:elif="{{!venues.length && !loading && !error}}">
       {{radiusOptions[radiusIndex].label}} 内暂无已审核球场，可放大地图范围或提交新场馆

@@ -32,10 +32,11 @@ test('goat-loading pins the ball to the centre line by default and keeps inline 
 test('venue explore keeps filter bars above its scoped loader', () => {
   const explore = read('pages/venue-explore/venue-explore.wxml');
   const exploreStyle = read('pages/venue-explore/venue-explore.wxss');
+  const exploreMarkup = explore.replace(/<!--[\s\S]*?-->/g, '');
   assert.match(exploreStyle, /\.list-area \{ position: relative;/);
   assert.ok(explore.indexOf('class="radius-bar"') < explore.indexOf('class="list-area"'),
     'the radius bar stays above the list area');
-  assert.match(explore, /<view class="list-area">[\s\S]*<goat-loading wx:if="\{\{loading && !error\}\}"\/>/);
+  assert.match(exploreMarkup, /<view class="list-area">[\s\S]*<goat-loading wx:if="\{\{loading && !error\}\}"\/>/);
   assert.ok(explore.indexOf('class="submit-bar"') < explore.indexOf('class="list-area"'),
     'the submit entry stays above the list area');
   assert.equal(explore.includes('province'), false, 'no province picker remains');

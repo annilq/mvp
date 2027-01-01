@@ -45,13 +45,13 @@ function writeCenter(coords) {
   try { wx.setStorageSync(CENTER_KEY, coords); } catch (e) {}
 }
 
-function locationFallbackError(raw) {
-  const msg = String((raw && (raw.errMsg || raw.message)) || raw || '');
-  const denied = /auth deny|denied|authorize|permission|privacy/i.test(msg);
-  const err = new Error(denied ? '未获取定位权限，可在地图上选一个位置作为查询中心' : '暂时无法获取定位，可在地图上选一个位置作为查询中心');
-  err.isLocationFallback = true;
-  return err;
-}
+// function locationFallbackError(raw) {
+//   const msg = String((raw && (raw.errMsg || raw.message)) || raw || '');
+//   const denied = /auth deny|denied|authorize|permission|privacy/i.test(msg);
+//   const err = new Error(denied ? '未获取定位权限，可在地图上选一个位置作为查询中心' : '暂时无法获取定位，可在地图上选一个位置作为查询中心');
+//   err.isLocationFallback = true;
+//   return err;
+// }
 
 Page({
   data: {
@@ -59,8 +59,8 @@ Page({
     loading: true,
     error: '',
     truncated: false,
-    locationHint: '',
-    needsCenter: false,
+    // locationHint: '',
+    needsCenter: true,
     latitude: '',
     longitude: '',
     radius: RADIUS_OPTIONS[0].value,
@@ -90,7 +90,7 @@ Page({
   onShow() {
     const tb = this.getTabBar && this.getTabBar();
     if (tb) tb.setData({ selected: 2 });
-    // onLoad 之后紧跟的首次 onShow 不再重复定位，只处理回到 tab 时的刷新
+    // onLoad 之后紧跟的首次 onShow 不重复请求，只处理回到 tab 时的刷新
     if (this.shownOnce && this.loadedOnce) this.load();
     this.shownOnce = true;
   },
@@ -110,42 +110,35 @@ Page({
   },
 
   locate() {
-    this.setData({ loading: true, error: '', locationHint: '', needsCenter: false });
-    return this.getLocation()
-      .then(coords => this.applyCenter(coords))
-      .catch(e => {
-        if (e.isLocationFallback) {
-          this.setData({ needsCenter: true, locationHint: e.message, loading: false, error: '', venues: [] });
-          return undefined;
-        }
-        this.setData({ loading: false, error: e.message || '加载附近球场失败' });
-      });
+    // 暂停 wx.getLocation 自动定位，改为由用户主动地图选点作为查询中心。
+    this.setData({ loading: false, error: '', needsCenter: true, venues: [] });
+    return Promise.resolve();
   },
 
   applyCenter(coords) {
     writeCenter(coords);
-    this.setData({ latitude: coords.latitude, longitude: coords.longitude, needsCenter: false, locationHint: '' });
+    this.setData({ latitude: coords.latitude, longitude: coords.longitude, needsCenter: false });
     return this.loadVenues();
   },
 
-  getLocation() {
-    return new Promise((resolve, reject) => {
-      wx.getLocation({
-        type: 'gcj02',
-        success: res => resolve({ latitude: res.latitude, longitude: res.longitude }),
-        fail: err => reject(locationFallbackError(err))
-      });
-    });
-  },
+  // getLocation() {
+  //   return new Promise((resolve, reject) => {
+  //     wx.getLocation({
+  //       type: 'gcj02',
+  //       success: res => resolve({ latitude: res.latitude, longitude: res.longitude }),
+  //       fail: err => reject(locationFallbackError(err))
+  //     });
+  //   });
+  // },
 
-  onChooseCenter() {
-    wx.chooseLocation({
-      success: res => {
-        this.applyCenter({ latitude: res.latitude, longitude: res.longitude });
-      },
-      fail: () => wx.showToast({ title: '未获取定位，可重试', icon: 'none' })
-    });
-  },
+  // onChooseCenter() {
+  //   wx.chooseLocation({
+  //     success: res => {
+  //       this.applyCenter({ latitude: res.latitude, longitude: res.longitude });
+  //     },
+  //     fail: () => wx.showToast({ title: '未获取定位，可重试', icon: 'none' })
+  //   });
+  // },
 
   onRadiusChange(e) {
     const index = Number(e.currentTarget.dataset.index);

@@ -10,7 +10,7 @@
          padding: 6rpx 16rpx; border-radius: var(--radius-ctl); }
 .hero > .u-hint { padding: 0 var(--s3); margin-top: 6rpx; }
 /* 运营时间与联系方式并入顶部卡片，用细分隔线切分，段落上下各留 8rpx */
-.hero-block { margin: var(--s1) var(--s3) 0; padding-top: var(--s1); border-top: 1rpx solid var(--line); }
+.hero-block { margin: var(--s1) var(--s3) 0; padding-top: var(--s1); border-top: var(--hairline) solid var(--line); }
 .hero-label { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); line-height: 1.4;
               margin-bottom: 2rpx; }
 .pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.6; }

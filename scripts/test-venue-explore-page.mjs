@@ -23,7 +23,7 @@ const venues = [
 ];
 
 let pageConfig = null;
-let locationMode = 'deny';
+let locationMode = 'allow';
 let chosenCenter = { latitude: 23.13, longitude: 113.32 };
 const calls = [];
 const navigations = [];
@@ -88,15 +88,14 @@ test.beforeEach(() => {
   lastToast = '';
 });
 
-test('venue explore marks selected 2 and asks for a map centre when location is denied', async () => {
-  locationMode = 'deny';
+test('venue explore marks selected 2 and asks for a map centre without wx.getLocation', async () => {
   calls.length = 0;
   const p = makePage();
   p.onLoad();
   await settle();
   assert.equal(tabBar.data.selected, 2);
   assert.equal(p.data.needsCenter, true);
-  assert.match(p.data.locationHint, /定位权限/);
+  assert.equal(locationCalls, 0, 'opening venue explore does not request automatic location');
   assert.equal(p.data.error, '');
   assert.equal(p.data.loading, false);
   assert.deepEqual(p.data.venues, []);
@@ -104,13 +103,12 @@ test('venue explore marks selected 2 and asks for a map centre when location is 
 });
 
 test('venue explore loads the chosen centre and refreshes when the radius changes', async () => {
-  locationMode = 'deny';
   calls.length = 0;
   const p = makePage();
   p.onLoad();
   await settle();
 
-  p.onChooseCenter();
+  p.applyCenter(chosenCenter);
   await settle();
   assert.equal(p.data.needsCenter, false);
   assert.equal(p.data.latitude, 23.13);
@@ -136,25 +134,29 @@ test('venue explore loads the chosen centre and refreshes when the radius change
 });
 
 test('venue explore reuses the cached centre instead of asking for location again', async () => {
-  locationMode = 'allow';
   calls.length = 0;
   storage[CENTER_KEY] = { latitude: 23.2, longitude: 113.4 };
   const p = makePage();
   p.onLoad();
   await settle();
-  assert.equal(locationCalls, 0, 'cached centre skips wx.getLocation');
+  assert.equal(locationCalls, 0, 'cached centre does not call wx.getLocation');
   assert.deepEqual(calls[calls.length - 1], {
     action: 'listNearbyVenues', data: { latitude: 23.2, longitude: 113.4, radius: 5 }
   });
 });
 
-test('venue explore falls back to device location and shows its venues', async () => {
-  locationMode = 'allow';
+test('venue explore ignores available device location and keeps the manual map centre flow', async () => {
   calls.length = 0;
   const p = makePage();
   p.onLoad();
   await settle();
-  assert.equal(locationCalls, 1);
+  assert.equal(locationCalls, 0);
+  assert.equal(p.data.needsCenter, true);
+  assert.equal(pageConfig.onChooseCenter, undefined);
+  assert.equal(calls.some(c => c.action === 'listNearbyVenues'), false);
+  p.applyCenter(chosenCenter);
+  await settle();
+  assert.equal(locationCalls, 0);
   assert.equal(p.data.needsCenter, false);
   assert.deepEqual(calls[calls.length - 1], {
     action: 'listNearbyVenues', data: { latitude: 23.13, longitude: 113.32, radius: 5 }
@@ -163,7 +165,6 @@ test('venue explore falls back to device location and shows its venues', async (
 });
 
 test('venue explore cards navigate to venue detail by venueId', async () => {
-  locationMode = 'allow';
   navigations.length = 0;
   const p = makePage();
   p.onLoad();
@@ -179,7 +180,6 @@ test('venue explore cards navigate to venue detail by venueId', async () => {
 
 test('venue explore does not request location before privacy consent', async () => {
   delete storage[privacy.STORAGE_KEY];
-  locationMode = 'allow';
   calls.length = 0;
   const p = makePage();
   p.onLoad();
@@ -189,6 +189,6 @@ test('venue explore does not request location before privacy consent', async () 
 
   p.onPrivacyAccepted();
   await settle();
-  assert.equal(locationCalls, 1);
-  assert.ok(calls.some(c => c.action === 'listNearbyVenues'));
+  assert.equal(locationCalls, 0);
+  assert.equal(calls.some(c => c.action === 'listNearbyVenues'), false);
 });

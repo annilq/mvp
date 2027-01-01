@@ -56,7 +56,7 @@
 .modal-actions .btn { flex: 1; }
 .venue { margin-top: var(--s2); padding: var(--s2) 0 var(--s3); }
 .venue + .venue, .application + .application, .item + .item {
-  border-top: 1rpx solid var(--line);
+  border-top: var(--hairline) solid var(--line);
 }
 .venue .meta { margin-top: 8rpx; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
 .diffs { margin-top: var(--s2); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--paper-soft); }

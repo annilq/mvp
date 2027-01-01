@@ -277,7 +277,7 @@ test('the optional WeChat supplemental document mirrors the in-app policy and st
 
 test('the profile drawer keeps the full policy reachable after consent', () => {
   const wxml = read('components/profile-drawer/index.wxml');
-  assert.match(wxml, /bindtap="onPrivacy"[\s\S]*?aria-label="查看隐私协议">隐私协议<\/view>/);
+  assert.match(wxml, /bindtap="onPrivacy"[\s\S]*?aria-label="查看隐私协议"[^>]*><text[^>]*>隐私协议<\/text>/);
 
   let config;
   globalThis.Component = c => { config = c; };
@@ -287,4 +287,52 @@ test('the profile drawer keeps the full policy reachable after consent', () => {
   globalThis.wx = { navigateTo(opts) { navigations.push(opts.url); } };
   config.methods.onPrivacy();
   assert.deepEqual(navigations, ['/pages/privacy/privacy']);
+});
+
+test('the profile drawer combines editing and ratings, with a stacked list of links below', () => {
+  const wxml = read('components/profile-drawer/index.wxml');
+  const style = read('components/profile-drawer/index.wxss');
+  const panelStart = wxml.indexOf('<view class="panel"');
+  assert.ok(panelStart >= 0, 'drawer renders the panel');
+  assert.equal((wxml.match(/<view class="u-icon-close /g) || []).length, 1, 'only one close control');
+  const close = wxml.slice(panelStart).match(/<view class="panel"[^>]*>\s*(<view class="u-icon-close drawer-close"[^>]*>\s*×\s*<\/view>)\s*<view class="u-card edit-card">/);
+  assert.ok(close && close[1].includes('bindtap="onClose"'), 'close control sits at the top of the panel');
+  assert.equal(/class="(?:top|title-row|title)"/.test(wxml), false, 'no separate drawer title bar');
+  assert.equal(wxml.includes('stats-card'), false, 'no duplicate season overview card');
+  assert.equal(wxml.includes('赛季概览'), false, 'no duplicate season overview content');
+  assert.equal(wxml.includes('stats-grid'), false, 'no duplicate summary statistics');
+  const editCard = wxml.match(/<view class="u-card edit-card">([\s\S]*?)<\/view>\s*<view class="u-card drawer-footer">/);
+  assert.ok(editCard, 'profile card and list are siblings');
+  for (const part of ['open-type="chooseAvatar"', 'class="name-field"', 'class="star-box"']) {
+    assert.ok(editCard[1].includes(part), `edit card includes ${part}`);
+  }
+  const inputRow = editCard[1].match(/<view class="name-field">([\s\S]*?)<\/view>\s*<view class="star-box">/);
+  assert.ok(inputRow && inputRow[1].indexOf('<text class="name-label">昵称</text>') >= 0);
+  assert.ok(inputRow[1].indexOf('class="name-input"') < inputRow[1].indexOf('class="u-btn u-btn-primary name-save'));
+  const save = inputRow[1].match(/<button\b[^>]*>([^<]+)<\/button>/);
+  assert.ok(save && save[1] === '保存' && save[0].includes('bindtap="onSave"'), 'compact save button follows the input');
+  assert.ok(inputRow[1].indexOf('bindinput="onNicknameInput"') < inputRow[1].indexOf('bindtap="onSave"'));
+  assert.match(editCard[1], /<view class="viewall"[^>]*bindtap="onViewAll"/);
+  const footer = wxml.match(/<view class="u-card drawer-footer">([\s\S]*)<\/view>\s*<\/view>\s*<\/view>/);
+  assert.ok(footer, 'menu list is a separate card');
+  const list = footer[1].replace(/<!--[\s\S]*?-->/g, '');
+  assert.equal((list.match(/<view\b/g) || []).length, (list.match(/<\/view>/g) || []).length, 'all menu items are visible');
+  for (const label of ['管理后台', '查看球友反馈', '意见反馈', '隐私协议']) {
+    assert.ok(list.includes(`>${label}<`), `menu includes ${label}`);
+  }
+  assert.match(list, /bindtap="onPrivacy"[\s\S]*?>隐私协议</);
+  for (const heading of [/\.name-field \{[^}]*display: grid; grid-template-columns: max-content minmax\(0, 1fr\) var\(--tap\);/,
+    /\.name-input \{[^}]*width: 100%; min-width: 0;/,
+    /\.name-save \{[^}]*width: var\(--tap\); min-width: var\(--tap\);[^}]*max-width: var\(--tap\);/,
+    /\.name-save\[disabled\] \{ background: var\(--disabled-bg\); color: var\(--disabled-ink\); \}/,
+    /\.star-box \{[^}]*border-top:/,
+    /\.drawer-footer \{[^}]*padding: 0 var\(--s3\);/,
+    /\.feedback-entry \{[^}]*min-height: var\(--tap\)/]) assert.match(style, heading);
+  const closeStyle = style.match(/\.drawer-close \{[^}]*\}/);
+  assert.ok(closeStyle, 'close button styles exist');
+  assert.match(closeStyle[0], /position: absolute; top: calc\(var\(--s3\) \+ var\(--s1\) \+ env\(safe-area-inset-top\)\); right: calc\(var\(--s3\) \+ var\(--s1\)\);/);
+  assert.match(style, /\.edit-card \{ padding: var\(--s3\); \}/, 'close control does not reserve card padding');
+  assert.match(wxml, /open-type="chooseAvatar"/, 'avatar editing is preserved');
+  assert.match(wxml, /class="name-input"[^>]*type="nickname"[^>]*bindinput="onNicknameInput"/, 'nickname editing is preserved');
+  assert.match(wxml, /onViewFeedback"[\s\S]*?aria-label="查看球友反馈">[\s\S]*?onFeedback"[\s\S]*?aria-label="意见反馈">[\s\S]*?onPrivacy"/);
 });

@@ -12,7 +12,7 @@
   right: 10rpx;
   top: 10rpx;
   bottom: 10rpx;
-  border: 2rpx solid var(--court);
+  border: var(--hairline) solid var(--court);
   border-radius: 8rpx;
 }
 .halfline {
@@ -20,7 +20,7 @@
   left: 10rpx;
   right: 10rpx;
   top: 50%;
-  height: 2rpx;
+  height: var(--hairline);
   background: var(--court);
 }
 .center-circle {
@@ -30,7 +30,7 @@
   width: 240rpx;
   height: 240rpx;
   transform: translate(-50%, -50%);
-  border: 2rpx solid var(--court);
+  border: var(--hairline) solid var(--court);
   border-radius: 50%;
 }
 .key {
@@ -40,7 +40,7 @@
   width: 280rpx;
   height: 160rpx;
   transform: translateX(-50%);
-  border: 2rpx solid var(--court);
+  border: var(--hairline) solid var(--court);
   border-top: none;
 }
 .arc {
@@ -49,7 +49,7 @@
   width: 700rpx;
   height: 700rpx;
   transform: translateX(-50%);
-  border: 2rpx solid var(--court);
+  border: var(--hairline) solid var(--court);
   border-radius: 50%;
 }
 .arc.top { top: -520rpx; }

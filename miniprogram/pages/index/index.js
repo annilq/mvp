@@ -183,6 +183,13 @@ Page({
     wx.navigateTo({ url: '/pages/announcement-list/announcement-list' });
   },
 
+  onShareAppMessage() {
+    return {
+      title: 'themvpis · 微信群篮球约球',
+      path: '/pages/index/index'
+    };
+  },
+
   onOpenDrawer() { this.setData({ drawerOpen: true }); },
   onCloseDrawer() { this.setData({ drawerOpen: false }); },
   onDrawerSaved() { this.loadDashboard(); },

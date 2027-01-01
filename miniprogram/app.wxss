@@ -8,6 +8,9 @@ page {
   --accent-cool: #eaf3ff;
   --court: #ffffff;
   --line: #c6d0dc;
+  --hairline: 1px;
+  /* 卡片内分隔使用低对比度细线，不跟随卡片阴影或粗强调线。 */
+  --divider: 1px solid rgba(27, 39, 51, .1);
 
   /* 笔墨 */
   --ink: #1b2733;
@@ -88,6 +91,9 @@ page {
 view, text, button, input, textarea {
   box-sizing: border-box;
 }
+
+/* 控件边框统一采用 1px，WXSS 的 1px 会按设备像素比输出细线 */
+button::after { border: var(--hairline); }
 
 /* 全站页面统一留白与底部安全区：白贴纸卡浮在橘色球场地板上，不贴边、不被手势条遮挡 */
 .page { padding: var(--s4);
