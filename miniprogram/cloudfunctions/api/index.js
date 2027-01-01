@@ -8,6 +8,7 @@ const venueDomain = require('./venues');
 const courtDomain = require('./courts');
 const slotDomain = require('./slots');
 const reservationDomain = require('./reservations');
+const { deleteSession } = require('./session-delete');
 const { fail } = require('./helpers');
 
 const db = cloud.database();
@@ -313,6 +314,11 @@ async function handle(action, data, openid) {
     const me = await requirePlayer(openid);
     const session = await getSession(data.sessionId);
     return await loadSessionPayload(session);
+  }
+
+  if (action === 'deleteSession') {
+    await requirePlayer(openid);
+    return deleteSession({ sessions, matches }, data, openid);
   }
 
   if (action === 'updateSessionDetails') {

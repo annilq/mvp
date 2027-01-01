@@ -29,8 +29,8 @@ Page({
   data: {
     sessionId: '', session: null, matchesView: [], teamsView: [], pendingView: [],
     notSignedView: [], playerMap: {}, me: '', isCreator: false, myCaptainTeam: '',
-    nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canGenerate: false, error: '',
-    formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4],
+    nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canDelete: false, deleting: false, deleteOpen: false, canGenerate: false, error: '',
+    formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4], generating: false,
     standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '', loading: true,
     snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: [],
     canEditDetails: false, setupLocked: false, canEditSetup: false,
@@ -66,6 +66,10 @@ Page({
 
   onRefresh() { if (this.data.gone) return; realtime.markActivity(this); this.refresh(); },
   onBackHome() { wx.switchTab({ url: '/pages/index/index' }); },
+  onOpenDelete() {
+    if (!this.data.canDelete || this.data.deleting) return;
+    this.setData({ deleteOpen: true });
+  },
   onRetry() {
     if (this.data.gone) return;
     this.setData({ error: '', loading: true }, () => {
@@ -86,20 +90,19 @@ Page({
   },
 
   refresh() {
+    if (this.data.deleting) return Promise.resolve();
+    if (this.data.gone) return Promise.resolve();
+    this._sessionId = this.data.sessionId;
     return api.call('getSession', { sessionId: this.data.sessionId }).then(r => {
+      if (this.data.deleting || r.session._id !== this.data.sessionId) return;
       const s = r.session, pm = r.playerMap || {}, me = this.data.me;
       this.renderSession(r, s, pm, me);
-      return api.resolveAvatars(Object.keys(pm).map(id => pm[id] && pm[id].avatarUrl)).then(avatarMap => {
-        Object.keys(pm).forEach(id => {
-          const raw = pm[id] && pm[id].avatarUrl;
-          if (raw && avatarMap[raw]) pm[id].avatarUrl = avatarMap[raw];
-        });
-        this.renderSession(r, s, pm, me);
-      });
     }).catch(e => {
       if (e.code === 'NOT_FOUND') {
-        realtime.stop(this);
-        this.setData({ loading: false, gone: true, error: '该球局已不存在或已被删除，请返回首页' });
+        if (!this.data.deleting) {
+          realtime.stop(this);
+          this.setData({ loading: false, gone: true, error: '该球局已不存在或已被删除，请返回首页' });
+        }
         return;
       }
       this.setData({ loading: false, error: e.message });
@@ -107,6 +110,36 @@ Page({
   },
 
   renderSession(r, s, pm, me) {
+      if (!r || !s || !pm) return;
+      this._sessionResponse = r;
+      const previous = this.data.playerMap || {};
+      for (const id of Object.keys(pm)) {
+        const raw = pm[id] && pm[id].avatarUrl;
+        if (raw && raw.indexOf('cloud://') === 0) {
+          const cached = api.cachedAvatar(raw);
+          if (cached) {
+            pm[id] = Object.assign({}, pm[id], { avatarUrl: cached, avatarFileId: raw });
+            continue;
+          }
+          if (previous[id] && previous[id].avatarFileId === raw && previous[id].avatarUrl.indexOf('cloud://') !== 0) {
+            pm[id] = Object.assign({}, pm[id], { avatarUrl: previous[id].avatarUrl, avatarFileId: raw });
+            continue;
+          }
+          api.avatarUrl(raw).then(url => {
+            if (this._sessionId !== this.data.sessionId || !this._sessionResponse || !this._sessionResponse.playerMap
+              || this.data.deleting) return;
+            const playerMap = this._sessionResponse.playerMap;
+            const p = playerMap[id];
+            if (!p || p.avatarUrl !== raw) return;
+            const nextMap = Object.assign({}, playerMap);
+            if (url) nextMap[id] = Object.assign({}, p, { avatarUrl: url });
+            nextMap[id].avatarFileId = raw;
+            this._avatarFileIds = Object.assign({}, this._avatarFileIds, { [id]: raw });
+            this._sessionResponse.playerMap = nextMap;
+            this.renderSession(this._sessionResponse, this._sessionResponse.session, nextMap, me);
+          });
+        }
+      }
       const isCreator = s.creatorOpenid === getApp().globalData.openid;
       const keys = Object.keys(s.teams);
       const size = Number(s.teamSize) || 4;
@@ -129,10 +162,13 @@ Page({
           const canLeave = s.assignMode === 'self' && id === me;
           const canCaptainRemove = s.assignMode === 'captain' && myCaptainTeam === t && id !== me;
           const nm = nameOf(id, pm);
+          const raw = pm[id] && pm[id].avatarFileId || (pm[id] && pm[id].avatarUrl);
+          const url = raw && raw.indexOf('cloud://') === 0 ? api.cachedAvatar(raw) : raw;
           return {
             id, name: nm, isCaptain: s.captains[t] === id,
             initial: nm.slice(0, 1),
-            avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+            avatarKey: 'avatar-' + encodeURIComponent(id + ':' + (raw || '')),
+            avatarUrl: url || '',
             canLeave, canCaptainRemove, removable: canLeave || canCaptainRemove,
             act: canLeave ? 'leave' : (canCaptainRemove ? 'captainRemove' : ''),
             ariaLabel: canLeave ? ('退出 ' + t + ' 队：' + nm)
@@ -155,30 +191,22 @@ Page({
 
       let pendingView = [];
       if (s.assignMode === 'self') {
-        pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
-          avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+        pendingView = pending.map(id => this.pendingItem(id, pm, {
           kind: 'self', canAssign: id === me || isCreator,
           isMe: id === me, canManageOthers: isCreator && id !== me
         }));
       } else if (isCreator) {
-        pendingView = pending.map(id => ({
-          id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
-          avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+        pendingView = pending.map(id => this.pendingItem(id, pm, {
           kind: 'appoint', canAppoint: !!nextCaptainTeam, addTargets
         }));
       } else if (myCaptainTeam) {
-        pendingView = allCaptainsSet ? pending.map(id => ({
-          id, name: nameOf(id, pm), initial: nameOf(id, pm).slice(0, 1),
-          avatarUrl: pm[id] && pm[id].avatarUrl ? pm[id].avatarUrl : '',
+        pendingView = allCaptainsSet ? pending.map(id => this.pendingItem(id, pm, {
           kind: 'pick', team: myCaptainTeam,
           canPick: myCaptainTeam === r.currentPicker
         })) : [];
       }
 
-      const notSignedView = s.signed.indexOf(me) < 0
-        ? [{ id: me, name: nameOf(me, pm), initial: nameOf(me, pm).slice(0, 1),
-             avatarUrl: pm[me] && pm[me].avatarUrl ? pm[me].avatarUrl : '' }] : [];
+      const notSignedView = s.signed.indexOf(me) < 0 ? [this.pendingItem(me, pm, {})] : [];
 
       const matchesView = (r.matches || []).map(m => {
         const sum = t => Object.keys(m.parts).reduce((v, id) => m.parts[id].team === t ? v + m.parts[id].points : v, 0);
@@ -245,7 +273,10 @@ Page({
         canEditSetup: isCreator && !r.setupLocked, metaLine: meta.formatSessionLine(s),
         venueCard: buildVenueCard(r.venue),
         myCaptainTeam, nextCaptainTeam, allCaptainsSet,
-        currentPicker: picker, suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
+        currentPicker: picker || '', suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
+        canDelete: isCreator && !hasMatches && !(s.matchIds || []).length && !keys.some(t => (s.teams[t] || []).length),
+        deleting: this.data.deleting, deleteOpen: this.data.deleteOpen,
+        generating: this.data.generating,
         canGenerate: isCreator && keys.length >= 2 && !hasMatches,
         scheduleLocked: (r.matches || []).some(m => m.ended || m.startedAt),
         canAppend: isCreator && hasMatches && newTeamCount > 0 && !koStarted,
@@ -264,12 +295,51 @@ Page({
       else if (this.data.error) this.setData({ error: '' });
   },
 
+  pendingItem(id, playerMap, extra) {
+    const player = playerMap[id] || {};
+    const name = nameOf(id, playerMap);
+    const raw = player.avatarFileId || player.avatarUrl || '';
+    const url = raw.indexOf('cloud://') === 0 ? api.cachedAvatar(raw) : raw;
+    return Object.assign({
+      id, name, initial: name.slice(0, 1), avatarKey: 'avatar-' + encodeURIComponent(id + ':' + raw),
+      avatarUrl: url
+    }, extra);
+  },
+
   run(action, data) {
     realtime.markActivity(this);
     wx.showLoading({ title: '处理中' });
     return api.call(action, Object.assign({ sessionId: this.data.sessionId }, data || {}))
       .then(() => { wx.hideLoading(); return this.refresh(); })
       .catch(e => { wx.hideLoading(); wx.showToast({ title: e.message, icon: 'none' }); });
+  },
+
+  onCloseDelete() { if (!this.data.deleting) this.setData({ deleteOpen: false }); },
+  onConfirmDelete() { return this.deleteCurrentSession(); },
+
+  deleteCurrentSession() {
+    if (!this.data.canDelete || this.data.deleting) return;
+    if (this.data.gone) return;
+    // 删除期间不再应用在途的轮询结果，防止旧数据重新启用删除按钮。
+    realtime.stop(this);
+    this.setData({ deleting: true, canDelete: false });
+    wx.showLoading({ title: '删除中', mask: true });
+    return api.call('deleteSession', { sessionId: this.data.sessionId }).then(() => {
+      wx.hideLoading();
+      this.setData({ deleting: false, deleteOpen: false });
+      wx.showToast({ title: '球局已删除', icon: 'success' });
+      wx.navigateBack();
+    }).catch(e => {
+      wx.hideLoading();
+      this.setData({ deleting: false, deleteOpen: false });
+      wx.showToast({ title: e.message, icon: 'none' });
+      if (e.code === 'NOT_FOUND') return;
+      return this.refresh().then(() => {
+        if (!this.data.gone && typeof this._realtimeStop === 'function' && this._shownOnce) {
+          realtime.start(this, () => this.refresh(), { immediate: false });
+        }
+      });
+    });
   },
 
   onJoinSession() {
@@ -376,11 +446,21 @@ Page({
         this.refresh();
       });
   },
-  onFormat(e) { this.setData({ format: e.currentTarget.dataset.format }); },
+  onFormat(e) {
+    const format = e.currentTarget.dataset.format;
+    if (!this.data.canGroupsKnockout && format === 'groups_knockout') return;
+    if (format === 'round_robin' || format === 'groups_knockout') this.setData({ format });
+  },
   onAdvance(e) { this.setData({ advanceCount: Number(e.currentTarget.dataset.count) }); },
   onGenerate() {
-    this.setData({ formatModal: false });
-    this.run('generateMatches', { format: this.data.format, advanceCount: this.data.advanceCount });
+    if (this.data.generating) return;
+    if (!this.data.canGroupsKnockout && this.data.format === 'groups_knockout') return;
+    this.setData({ generating: true });
+    return this.run('generateMatches', { format: this.data.format, advanceCount: this.data.advanceCount })
+      .then(() => this.setData({
+        generating: false,
+        formatModal: this.data.formatModal && !!this.data.error
+      }));
   },
   onAppend() { this.run('appendTeamMatches'); },
   onGenerateKnockout() { this.run('generateKnockout'); },
@@ -438,7 +518,7 @@ Page({
 
   loadActiveVenues() {
     return api.call('listVenues').then(r => {
-      const venues = (r.venues || []).filter(v => v && v.status === 'active');
+      const venues = (r.venues || []).filter(v => v && v.status === 'active' && v._id);
       this.setData({ 'metaDraft.venues': venues, 'metaDraft.venueNames': venues.map(v => v.name || ''),
         'metaDraft.venueIndex': 0 });
     }).catch(() => {

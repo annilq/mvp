@@ -18,7 +18,8 @@ function matches(doc, where) {
     if (expected && expected.__in) return expected.__in.indexOf(actual) >= 0;
     if (expected && expected.__gte !== undefined) return actual >= expected.__gte;
     if (expected && expected.__exists !== undefined) return (actual !== undefined) === expected.__exists;
-    if (Array.isArray(actual)) return actual.indexOf(expected) >= 0;
+    if (expected && typeof expected === 'object') return JSON.stringify(actual) === JSON.stringify(expected);
+    if (Array.isArray(actual) && expected !== undefined) return actual.indexOf(expected) >= 0;
     return actual === expected;
   });
 }
@@ -37,6 +38,12 @@ function collection(name) {
     where(w) { query.where = Object.assign({}, query.where, w); return chain; },
     orderBy() { return chain; },
     limit(n) { query.limit = n; return chain; },
+    remove() {
+      const rows = store[name] || [];
+      const kept = rows.filter(r => !matches(r, query.where));
+      store[name] = kept;
+      return Promise.resolve({ stats: { removed: rows.length - kept.length } });
+    },
     get() {
       const found = rows().filter(r => matches(r, query.where)).slice(0, query.limit);
       return Promise.resolve({ data: found.map(r => Object.assign({}, r)) });
@@ -56,6 +63,12 @@ function collection(name) {
           const found = rows().find(r => r._id === id);
           if (found) applyUpdate(found, data);
           return Promise.resolve({ stats: { updated: found ? 1 : 0 } });
+        },
+        remove() {
+          const rows = store[name] || [];
+          const before = rows.length;
+          store[name] = rows.filter(r => r._id !== id);
+          return Promise.resolve({ stats: { removed: before - store[name].length } });
         }
       };
     }
@@ -114,7 +127,7 @@ globalThis.wx = {
   cloud: {
     callFunction({ name, data }) {
       calls.push({ name, data });
-      if (name === 'login') return Promise.resolve({ result: { openid: 'player-a', player: store.players[0] } });
+      if (name === 'login' && data.action === 'login') return Promise.resolve({ result: { openid: 'player-a', player: store.players[0] } });
       return cloudCall(data.action, data.data).then(result => ({ result }));
     }
   },
@@ -262,6 +275,11 @@ test('create-session modal sends venueId or manual location exclusively', async 
   const p = pageInstance(indexConfig);
   await p.onOpenCreate();
   assert.deepEqual(p.data.venues.map(v => v._id), ['v-active']);
+  assert.equal(p.data.assignMode, 'self');
+  assert.equal(p.data.venueMode, 'venue');
+  assert.equal(p.data.venueId, 'v-active');
+  assert.equal(p.data.venueName, '南城篮球馆');
+  assert.deepEqual(p.data.assignModeOptions.map(option => option.label), ['自选队伍', '队长选人']);
 
   p.onVenueMode({ currentTarget: { dataset: { mode: 'venue' } } });
   p.onVenuePick({ detail: { value: 0 } });

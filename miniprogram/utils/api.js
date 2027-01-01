@@ -2,6 +2,8 @@ function errorCode(raw) {
   const msg = String(raw || 'REQUEST_FAILED');
   if (/UNKNOWN_ACTION/i.test(msg)) return 'UNKNOWN_ACTION';
   if (/PLAYER_NOT_FOUND/i.test(msg)) return 'PLAYER_NOT_FOUND';
+  if (/SESSION_NOT_FOUND/.test(msg)) return 'NOT_FOUND';
+  if (/SESSION_HAS_MATCHES/.test(msg)) return 'SESSION_HAS_MATCHES';
   if (/does not exist|NO_MATCH/i.test(msg)) return 'NOT_FOUND';
   if (/DUPLICATE_VENUE/i.test(msg)) return 'DUPLICATE_VENUE';
   return 'REQUEST_FAILED';
@@ -33,6 +35,8 @@ function friendlyError(raw) {
   const msg = String(raw || 'REQUEST_FAILED');
   const rules = [
     [/PLAYER_NOT_FOUND/i, '未找到球员档案，请重新进入首页'],
+    [/SESSION_HAS_MATCHES/i, '已有比赛记录，不能删除这个球局'],
+    [/SESSION_NOT_FOUND/i, '该球局已不存在或已被删除'],
     [/does not exist|NO_MATCH/i, '该球局或比赛已不存在'],
     [/NETWORK|TIMEOUT|timeout|网络/i, '网络不稳定，请稍后重试'],
     [/NOT_CREATOR/i, '只有球局创建者可以执行此操作'],
@@ -144,40 +148,65 @@ function label(playerId, playerMap) {
 }
 
 const avatarCache = Object.create(null);
+const avatarPending = Object.create(null);
+const avatarGenerations = Object.create(null);
 
-// 批量解析 cloud:// fileID，合并为一次（或按 50 条分批）getTempFileURL 调用
+function cacheAvatar(fileID, tempFileURL) {
+  avatarCache[fileID] = tempFileURL;
+}
+
+function cachedAvatar(fileID) {
+  return avatarCache[fileID] || '';
+}
+
+function clearAvatarCache() {
+  [avatarCache, avatarPending, avatarGenerations].forEach(store => {
+    Object.keys(store).forEach(key => { delete store[key]; });
+  });
+}
+
+// 只为没有缓存的 fileID 获取临时链接，相同文件的并发请求只解析一次。
 function resolveAvatars(urls) {
-  const list = (urls || []).filter(u => typeof u === 'string' && u.length);
-  const pending = [];
   const result = Object.create(null);
-  list.forEach(u => {
-    if (u.indexOf('cloud://') !== 0 || avatarCache[u]) {
-      result[u] = avatarCache[u] || u;
-      return;
-    }
-    if (result[u] === undefined) {
-      result[u] = u; // 默认原样返回，失败时也能渲染
-      pending.push(u);
+  const missing = new Set();
+  (urls || []).forEach(u => {
+    if (typeof u !== 'string' || u.indexOf('cloud://') !== 0) {
+      if (u) result[u] = u;
+    } else if (avatarCache[u]) {
+      result[u] = avatarCache[u];
+    } else {
+      missing.add(u);
     }
   });
-  if (!pending.length) return Promise.resolve(result);
-
+  if (!missing.size) return Promise.resolve(result);
+  const list = Array.from(missing);
   const batches = [];
-  for (let i = 0; i < pending.length; i += 50) batches.push(pending.slice(i, i + 50));
+  for (let i = 0; i < list.length; i += 50) batches.push(list.slice(i, i + 50));
+  const generation = Object.assign({}, avatarGenerations);
   return Promise.all(batches.map(batch => wx.cloud.getTempFileURL({ fileList: batch })
     .then(r => {
-      (r.fileList || []).forEach(f => {
-        const url = f.tempFileURL || f.fileID;
-        avatarCache[f.fileID] = url;
-        result[f.fileID] = url;
+      const files = r && r.fileList || [];
+      batch.forEach(id => {
+        const file = files.find(item => item && item.fileID === id);
+        const url = file && file.status === 0 && file.tempFileURL;
+        if (url && generation[id] === avatarGenerations[id] && !avatarCache[id]) {
+          cacheAvatar(id, url);
+          result[id] = url;
+        }
       });
-    })
-    .catch(() => {}))).then(() => result);
+    }).catch(() => {}))).then(() => result);
+}
+
+function avatarUrl(fileID) {
+  if (!fileID) return Promise.resolve('');
+  if (fileID.indexOf('cloud://') !== 0) return Promise.resolve(fileID);
+  if (avatarCache[fileID]) return Promise.resolve(avatarCache[fileID]);
+  return resolveAvatars([fileID]).then(urls => urls[fileID] || '');
 }
 
 function resolveAvatar(url) {
   if (!url) return Promise.resolve('');
-  return resolveAvatars([url]).then(map => map[url] || url);
+  return avatarUrl(url);
 }
 
 const MAX_FEEDBACK_IMAGES = 3;
@@ -209,4 +238,7 @@ function submitFeedback(input) {
     });
 }
 
-module.exports = { call, login, label, resolveAvatar, resolveAvatars, errorCode, friendlyError, submitFeedback };
+module.exports = {
+  call, login, label, resolveAvatar, resolveAvatars, errorCode, friendlyError, submitFeedback,
+  cacheAvatar, cachedAvatar, clearAvatarCache, avatarUrl
+};

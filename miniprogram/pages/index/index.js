@@ -9,11 +9,11 @@ Page({
     profileStats: {},
     isOperator: false,
     capabilities: { isOperator: false, isVenueOperator: false, venueIds: [] },
-    drawerOpen: false, createOpen: false,
-    assignMode: 'captain', teamSize: 4,
+    drawerOpen: false, createOpen: false, creating: false,
+    assignMode: 'self', teamSize: 4,
     assignModeOptions: meta.ASSIGN_MODE_OPTIONS, sizeOptions: meta.TEAM_SIZE_OPTIONS,
     timeDate: '', timeClock: '19:00', location: '',
-    venueMode: 'manual', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0,
+    venueMode: 'venue', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0, venueLoading: false,
     period: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1,
     statsTruncated: false,
     years: [], yearIndex: 2, months: [1,2,3,4,5,6,7,8,9,10,11,12],
@@ -74,7 +74,7 @@ Page({
       })
       .catch(() => {
         this._healed = false;
-        this.setData({ loading: false, error: '云函数调用失败，请检查云开发环境' });
+        this.setData({ loading: false, error: '暂时无法加载，请稍后重试' });
       });
   },
 
@@ -219,28 +219,43 @@ Page({
   },
 
   loadActiveVenues() {
+    const loadId = (this._venueLoadId || 0) + 1;
+    this._venueLoadId = loadId;
+    this.setData({ venueLoading: true });
     return api.call('listVenues').then(r => {
-      const venues = (r.venues || []).filter(v => v && v.status === 'active');
-      this.setData({ venues, venueNames: venues.map(v => v.name || ''), venueIndex: 0 });
+      if (this._venueLoadId !== loadId) return;
+      const venues = (r.venues || []).filter(v => v && v.status === 'active' && v._id);
+      const venueIndex = Math.max(0, venues.findIndex(v => v._id === this.data.venueId));
+      const venue = venues[venueIndex];
+      this.setData({ venues, venueNames: venues.map(v => v.name || ''), venueIndex,
+        venueId: venue ? venue._id : '', venueName: venue ? venue.name || '' : '',
+        venueLoading: false });
     }).catch(() => {
-      this.setData({ venues: [], venueNames: [], venueIndex: 0 });
+      if (this._venueLoadId !== loadId) return;
+      this.setData({ venues: [], venueNames: [], venueIndex: 0, venueId: '', venueName: '', venueLoading: false });
     });
   },
 
   onOpenCreate() {
-    this.setData({ createOpen: true, timeDate: '', timeClock: '19:00', location: '',
-      venueMode: 'manual', venueId: '', venueName: '', venueIndex: 0 });
+    this._venueLoadId = (this._venueLoadId || 0) + 1;
+    this.setData({ createOpen: true, creating: false, assignMode: 'self', teamSize: 4, timeDate: '', timeClock: '19:00', location: '',
+      venueMode: 'venue', venueId: '', venueName: '', venues: [], venueNames: [], venueIndex: 0, venueLoading: true });
     return this.loadActiveVenues();
   },
-  onCloseCreate() { this.setData({ createOpen: false }); },
-  onMode(e) { this.setData({ assignMode: e.currentTarget.dataset.mode }); },
+  onCloseCreate() { if (!this.data.creating) this.setData({ createOpen: false }); },
+  onMode(e) {
+    const assignMode = e.currentTarget.dataset.mode;
+    if (assignMode === 'self' || assignMode === 'captain') this.setData({ assignMode });
+  },
   onSize(e) { this.setData({ teamSize: Number(e.currentTarget.dataset.size) }); },
   onTimeDate(e) { this.setData({ timeDate: e.detail.value }); },
   onTimeClock(e) { this.setData({ timeClock: e.detail.value }); },
   onLocation(e) { this.setData({ location: e.detail.value }); },
   onVenueMode(e) {
     const mode = e.currentTarget.dataset.mode === 'venue' ? 'venue' : 'manual';
-    this.setData({ venueMode: mode, location: '', venueId: '', venueName: '', venueIndex: 0 });
+    this._venueLoadId = (this._venueLoadId || 0) + 1;
+    this.setData({ venueMode: mode, location: '', venueId: '', venueName: '', venueIndex: 0, venueLoading: false });
+    if (mode === 'venue') return this.loadActiveVenues();
   },
   onVenuePick(e) {
     const idx = Number(e.detail.value) || 0;
@@ -249,7 +264,9 @@ Page({
   },
 
   onCreate() {
-    if (this.data.createOpen) this.setData({ createOpen: false });
+    if (this.data.creating) return;
+    this._venueLoadId = (this._venueLoadId || 0) + 1;
+    this.setData({ createOpen: false, creating: true, venueLoading: false });
     wx.showLoading({ title: '创建中' });
     const payload = {
       assignMode: this.data.assignMode,
@@ -261,11 +278,12 @@ Page({
     return api.call('createSession', payload)
       .then(r => {
         wx.hideLoading();
+        this.setData({ creating: false });
         wx.navigateTo({ url: '/pages/session/session?id=' + r.session._id });
       })
       .catch(e => {
         wx.hideLoading();
-        this.setData({ createOpen: true });
+        this.setData({ createOpen: true, creating: false });
         wx.showToast({ title: e.message, icon: 'none' });
       });
   },

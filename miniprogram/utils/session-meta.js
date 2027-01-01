@@ -5,8 +5,8 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CLOCK_RE = /^(\d{2}):(\d{2})$/;
 const LOCATION_MAX = 40;
 const ASSIGN_MODE_OPTIONS = [
-  { value: 'captain', label: '队长选人' },
-  { value: 'self', label: '自选队伍' }
+  { value: 'self', label: '自选队伍' },
+  { value: 'captain', label: '队长选人' }
 ];
 const TEAM_SIZE_OPTIONS = [3, 4, 5];
 

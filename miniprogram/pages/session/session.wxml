@@ -1,6 +1,5 @@
 <view class="page">
   <privacy-gate id="privacyGate"/>
-  <court-lines/>
   <goat-loading wx:if="{{loading && !error}}"/>
   <view class="u-err" wx:if="{{error}}">
     <text>{{error}}</text>
@@ -13,13 +12,15 @@
     <view class="top-head">
       <view class="u-marker-title">球局 · {{session.assignMode==='captain'?'队长选人':'自选队伍'}}</view>
       <view class="top-actions">
+        <view class="refresh delete-entry" wx:if="{{canDelete}}" bindtap="onOpenDelete" hover-class="u-tap-hover"
+              hover-stay-time="60" aria-role="button" aria-label="删除球局">删除</view>
         <view class="refresh" wx:if="{{canEditDetails}}" bindtap="onOpenEdit" hover-class="u-tap-hover"
               aria-role="button" aria-label="{{metaLine ? '修改球局设置' : '设置球局信息'}}">{{metaLine ? '修改' : '设置'}}</view>
         <view class="refresh" bindtap="onRefresh" hover-class="u-tap-hover" aria-role="button" aria-label="刷新球局状态">刷新</view>
       </view>
     </view>
     <view class="u-note" wx:if="{{session.assignMode==='captain' && isCreator && nextCaptainTeam}}">
-      下一个选为队长归入 {{nextCaptainTeam}} 队；移除队长可重选。
+      选一名球员担任 {{nextCaptainTeam}} 队队长，队长负责挑选队员。
     </view>
     <view class="u-note" wx:if="{{session.assignMode==='captain' && isCreator && allCaptainsSet}}">
       队长已选满，移除一名队长后才能重选。
@@ -85,21 +86,24 @@
         </view>
         <view class="empty-mag" wx:if="{{item.members.length < teamSize}}">＋</view>
       </view>
-      <view class="u-hint" wx:if="{{!item.members.length}}">暂无队员，等待报名或由创建者添加</view>
+      <view class="u-hint" wx:if="{{!item.members.length}}">这支队伍还没有队员</view>
     </view>
   </view>
 
   <view class="snake" wx:if="{{session.assignMode==='captain' && snakeView.length}}">
-    <view class="snake-label">边线磁贴路径 · 当前轮到 <text class="cur">{{currentPicker || nextCaptainTeam || '—'}}</text> 队</view>
+    <view class="snake-label">选人顺序 · {{currentPicker ? '轮到 ' + currentPicker + ' 队挑人' : nextCaptainTeam ? '等待 ' + nextCaptainTeam + ' 队队长挑人' : '待安排队长'}}</view>
     <view class="snake-path"><block wx:for="{{snakeView}}" wx:for-item="s" wx:key="idx"><text class="{{s.active?'cur':''}}">{{s.team}}</text><text wx:if="{{s.idx < snakeView.length - 1}}"> → </text></block></view>
   </view>
 
   <view class="u-sec" wx:if="{{pendingView.length}}">待选名单 ({{pendingView.length}})</view>
   <view class="u-empty" wx:if="{{!pendingView.length && session.signed.length}}">所有报名球员都已进入队伍</view>
   <view class="row" wx:for="{{pendingView}}" wx:key="id">
-    <view class="mag side">
-      <image wx:if="{{item.avatarUrl}}" class="mag-avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
-      <view wx:else class="mag-avatar ph">{{item.initial}}</view>
+    <view wx:if="{{item.avatarUrl}}" class="mag side" wx:key="avatarKey">
+      <image class="mag-avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"></image>
+      <text class="mag-name">{{item.name}}</text>
+    </view>
+    <view wx:else class="mag side">
+      <view class="mag-avatar ph">{{item.initial}}</view>
       <text class="mag-name">{{item.name}}</text>
     </view>
     <view class="actions">
@@ -143,7 +147,7 @@
           aria-label="{{item.title}}，未开始">
       <view class="stage">{{item.stageLabel}}</view>
       <view class="nm">{{item.title}}</view>
-      <view class="sc u-num">未开始</view>
+      <view class="sc idle u-num">未开始</view>
     </view>
   </block>
 
@@ -169,7 +173,7 @@
     </view>
   </view>
 
-  <view class="bottom u-safe-bottom" wx:if="{{isCreator}}">
+  <view class="bottom u-safe-bottom" wx:if="{{isCreator && (suggestedTeamCount>0 || canGenerate || canAppend || appendBlocked || canKnockout)}}">
     <button class="u-btn u-btn-primary" wx:if="{{suggestedTeamCount>0}}" bindtap="onCreateTeamsByCount">按人数建队（{{suggestedTeamCount}} 队）</button>
     <button class="u-btn u-btn-ghost" bindtap="onCreateTeam">创建队伍</button>
     <button class="u-btn u-btn-ink" wx:if="{{canGenerate}}" bindtap="onOpenFormat">生成比赛</button>
@@ -186,10 +190,10 @@
     <view class="mask" bindtap="onCloseFormat" aria-hidden="true"></view>
     <view class="modal" aria-role="dialog" aria-label="选择赛制">
       <view class="modal-head">
-        <view class="u-marker-title">选择赛制</view>
+        <view class="u-marker-title">生成比赛</view>
         <view class="u-icon-close" bindtap="onCloseFormat" hover-class="u-tap-hover" aria-role="button" aria-label="关闭赛制选择">×</view>
       </view>
-      <view class="label">赛制</view>
+      <view class="u-hint">先选赛制，再生成赛程。</view>
       <view class="modes" aria-role="group" aria-label="赛制">
         <view class="mode {{format==='round_robin'?'on':''}}" data-format="round_robin" bindtap="onFormat"
               hover-class="u-tap-hover" aria-role="button" aria-selected="{{format==='round_robin'}}">单循环</view>
@@ -199,14 +203,15 @@
       </view>
       <view class="u-hint" wx:if="{{!canGroupsKnockout}}">至少 4 队可选两半区+淘汰赛</view>
       <block wx:if="{{format==='groups_knockout'}}">
-        <view class="label">每半区出线队伍数（默认 2）</view>
+        <view class="u-hint">小组赛按胜率排名，每半区前几队进入淘汰赛。</view>
+        <view class="label">每半区出线队伍数</view>
         <view class="modes" aria-role="group" aria-label="每半区出线队伍数">
           <view class="mode {{advanceCount===item?'on':''}}" wx:for="{{advanceOptions}}" wx:key="*this"
                 data-count="{{item}}" bindtap="onAdvance" hover-class="u-tap-hover"
                 aria-role="button" aria-selected="{{advanceCount===item}}">{{item}} 队</view>
         </view>
       </block>
-      <button class="u-btn u-btn-primary cta" bindtap="onGenerate">生成比赛</button>
+      <button class="u-btn u-btn-primary cta" disabled="{{generating}}" bindtap="onGenerate">{{generating ? '正在生成…' : '生成比赛'}}</button>
     </view>
   </view>
 
@@ -236,10 +241,10 @@
       <view class="label">时间（选填）</view>
       <view class="field-row">
         <picker mode="date" value="{{metaDraft.date}}" start="2020-01-01" end="2035-12-31" bindchange="onEditTimeDate">
-          <view class="field u-num">{{metaDraft.date || '选择日期'}} ▾</view>
+          <view class="field pick-form u-num">{{metaDraft.date || '选择日期'}} ▾</view>
         </picker>
         <picker mode="time" value="{{metaDraft.clock}}" bindchange="onEditTimeClock">
-          <view class="field u-num">{{metaDraft.date ? metaDraft.clock : '选择时间'}} ▾</view>
+          <view class="field pick-form u-num">{{metaDraft.date ? metaDraft.clock : '选择时间'}} ▾</view>
         </picker>
       </view>
       <view class="clear-row">
@@ -255,9 +260,9 @@
       <block wx:if="{{metaDraft.venueMode==='venue'}}">
         <view class="label">场馆（选填）</view>
         <picker wx:if="{{metaDraft.venues.length}}" mode="selector" range="{{metaDraft.venueNames}}" value="{{metaDraft.venueIndex}}" bindchange="onEditVenuePick">
-          <view class="field u-num">{{metaDraft.venueName || '选择已上线场馆'}} ▾</view>
+          <view class="field pick-form u-num">{{metaDraft.venueName || '选择场馆'}} ▾</view>
         </picker>
-        <view class="u-hint u-field" wx:else>暂无已上线场馆，可切换手动输入地点</view>
+        <view class="u-hint u-field" wx:else>暂无可选场馆，可切换手动输入地点</view>
       </block>
       <block wx:else>
         <view class="label">地点（选填）</view>
@@ -267,8 +272,24 @@
           <view class="clear" bindtap="onClearLocation" hover-class="u-tap-hover" aria-role="button" aria-label="清除地点">清除地点</view>
         </view>
       </block>
-      <view class="u-hint u-field">修改后会更新球局与分享卡片中的地点，群内成员刷新即可看到更新</view>
+      <view class="u-hint u-field">保存后会更新球局详情和分享卡片中的时间与地点。</view>
       <button class="u-btn u-btn-primary cta" bindtap="onSaveDetails">保存</button>
+    </view>
+  </view>
+
+  <view class="modal-root {{deleteOpen?'open':''}}">
+    <view class="mask" bindtap="onCloseDelete" aria-hidden="true"></view>
+    <view class="modal" aria-role="dialog" aria-modal="true" aria-label="删除球局">
+      <view class="modal-head">
+        <view class="u-marker-title">删除球局</view>
+        <view class="u-icon-close" bindtap="onCloseDelete" hover-class="u-tap-hover" hover-stay-time="60"
+              aria-role="button" aria-label="取消删除球局">×</view>
+      </view>
+      <view class="u-hint">这会移除报名名单和球局入口，无法恢复。已有比赛记录的球局不能删除。</view>
+      <view class="delete-actions">
+        <button class="u-btn u-btn-ghost" bindtap="onCloseDelete">取消</button>
+        <button class="u-btn u-btn-danger" disabled="{{deleting}}" bindtap="onConfirmDelete">{{deleting ? '删除中…' : '删除球局'}}</button>
+      </view>
     </view>
   </view>
 
@@ -293,7 +314,7 @@
           <text class="team-full" wx:if="{{item.full}}">已满</text>
         </view>
       </view>
-      <view class="u-hint">队伍满员后不可再加入；可点「创建队伍」新增</view>
+      <view class="u-hint">满员的队伍不能选择；满员后可关闭面板，点「创建队伍」添加新队。</view>
     </view>
   </view>
   </block>

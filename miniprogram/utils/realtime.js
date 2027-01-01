@@ -6,26 +6,28 @@ function start(page, fn, opts) {
   const idleMs = o.idleMs || 15000;
   const immediate = o.immediate !== false;
   let busy = false, timer = null;
+  const stopRun = () => { if (timer) { clearTimeout(timer); timer = null; } };
 
   page._lastActivity = Date.now();
-  const tick = () => {
-    if (busy) return;
-    busy = true;
-    Promise.resolve(fn()).then(() => { busy = false; }, () => { busy = false; });
-  };
   const schedule = () => {
     if (timer) clearTimeout(timer);
+    if (page._realtimeStop !== stopRun) return;
     const idle = Date.now() - (page._lastActivity || 0);
     timer = setTimeout(() => {
       timer = null;
       tick();
-      schedule();
     }, idle > 30000 ? idleMs : activeMs);
   };
-
-  page._realtimeStop = () => { if (timer) { clearTimeout(timer); timer = null; } };
-  if (immediate) tick();
+  const tick = () => {
+    if (busy || page._realtimeStop !== stopRun) return;
+    busy = true;
+    Promise.resolve(fn()).then(() => { busy = false; }, () => { busy = false; }).then(() => {
+      if (page._realtimeStop === stopRun) schedule();
+    });
+  };
+  page._realtimeStop = stopRun;
   schedule();
+  if (immediate) tick();
 }
 
 function markActivity(page) {
