@@ -156,7 +156,7 @@ Page({
   onEnd() {
     wx.showModal({
       title: '结束比赛',
-      content: '结束后名单与分数定格，胜负不可修改。确认结束？',
+      content: '结束后名单与得分定格，不能再记分或修改胜负。',
       success: res => { if (res.confirm) this.run('endMatch'); }
     });
   },

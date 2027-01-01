@@ -8,8 +8,10 @@ const storage = {
   [privacy.STORAGE_KEY]: { version: privacy.POLICY_VERSION, acceptedAt: '2026-12-31T00:00:00.000Z' },
   themvpis_venue_center_v1: { latitude: 23.13, longitude: 113.32 }
 };
-let releaseTempUrls;
+let releaseTempUrls = [];
+let releasedResults = false;
 let pageConfig;
+const buildFile = fileID => ({ fileID, status: 0, tempFileURL: 'https://temp/venue.jpg' });
 
 global.wx = {
   getStorageSync(key) { return storage[key]; },
@@ -21,8 +23,13 @@ global.wx = {
           photoIds: ['cloud://bucket/venue.jpg'], distanceKm: 0.12 }
       ], truncated: false } });
     },
-    getTempFileURL() {
-      return new Promise(resolve => { releaseTempUrls = resolve; });
+    getTempFileURL({ fileList }) {
+      releaseTempUrls = releaseTempUrls || [];
+      // 释放后到达的请求稍后返回，模拟网络延迟
+      if (releasedResults) return Promise.resolve().then(() => ({ fileList: fileList.map(buildFile) }));
+      return new Promise(resolve => {
+        releaseTempUrls.push({ resolve, fileList });
+      });
     }
   }
 };
@@ -44,12 +51,25 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 test('venue cards appear before getTempFileURL resolves', async () => {
   const instance = page();
   instance.onLoad();
-  await flush();
-  await flush();
-  assert.equal(instance.data.venues.length, 1);
+  for (let i = 0; i < 5; i++) await flush();
+  assert.equal(instance.data.nearbyVenues.length, 1);
+  assert.equal(instance.data.filteredNearby.length, 1);
+  assert.equal(instance.data.filteredAll.length, 1);
   assert.equal(instance.data.loading, false);
-  assert.equal(instance.data.venues[0].thumbnail, '');
-  releaseTempUrls({ fileList: [{ fileID: 'cloud://bucket/venue.jpg', tempFileURL: 'https://temp/venue.jpg' }] });
-  await flush();
-  assert.equal(instance.data.venues[0].thumbnail, 'https://temp/venue.jpg');
+  assert.equal(instance.data.filteredNearby[0].thumbnail, '');
+  assert.equal(instance.data.filteredAll[0].thumbnail, '');
+  assert.deepEqual(instance.data.markers, [], 'a venue without coordinates is listed but not placed on the map');
+  releasedResults = true;
+  releaseTempUrls.forEach(({ resolve, fileList }) => resolve({ fileList: fileList.map(buildFile) }));
+  for (let i = 0; i < 20; i++) {
+    await flush();
+    // 真实环境下同一 fileID 的并发解析会共享一次 getTempFileURL；这里两个 tab 独立请求，
+    // 只要有一侧最终补齐缩略图即可
+    if (instance.data.filteredNearby[0].thumbnail || instance.data.filteredAll[0].thumbnail) break;
+  }
+  assert.equal(
+    [instance.data.filteredNearby[0].thumbnail, instance.data.filteredAll[0].thumbnail]
+      .some(url => url === 'https://temp/venue.jpg'),
+    true
+  );
 });

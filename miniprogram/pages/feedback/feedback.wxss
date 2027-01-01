@@ -4,17 +4,22 @@
 .textarea { display: block; width: 100%; min-height: 240rpx; margin-top: var(--s3); padding: 16rpx 20rpx;
             background: var(--paper-soft); border-radius: var(--radius-ctl); box-sizing: border-box;
             font-size: var(--fs-body); color: var(--ink); }
-.thumbs { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
-.thumb, .plus { width: 144rpx; height: 144rpx; flex: none;
-                border-radius: var(--radius-ctl); }
-.thumb { position: relative; background: var(--paper-soft); overflow: hidden; }
+.thumbs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); margin-top: var(--s3); }
+.thumb-item, .plus { width: 160rpx; height: 160rpx; flex: none;
+                     border-radius: var(--radius-ctl); }
+.thumb-item { position: relative; }
 .thumb-img { width: 100%; height: 100%; display: block; }
-.thumb-remove { position: absolute; right: 8rpx; top: 8rpx; width: 40rpx; height: 40rpx;
-                border-radius: 50%; background: var(--ink); color: var(--on-color);
-                font-size: 28rpx; line-height: 40rpx; text-align: center; }
-.plus { display: flex; align-items: center; justify-content: center;
-        background: var(--paper-soft); color: var(--ink-2); font-size: 56rpx; line-height: 1; }
+.thumb-item .thumb-img { border-radius: var(--radius-ctl); }
+.thumb-remove { position: absolute; right: 0; top: 0; min-width: var(--tap); min-height: var(--tap);
+                display: flex; align-items: center; justify-content: center; border-radius: 0 0 0 var(--radius-ctl);
+                border-bottom: var(--divider); border-left: var(--divider);
+                background: var(--ink); color: var(--on-color); font-size: var(--fs-body); }
+.plus { display: flex; align-items: center; justify-content: center; background: var(--paper-soft);
+        color: var(--ink-2); font-size: 58rpx; line-height: 1; transition: opacity .12s ease; }
+.plus[disabled] { background: var(--disabled-bg); color: var(--disabled-ink); pointer-events: none; }
+.item-hover { opacity: .72; }
 .count { margin-top: var(--s2); }
 .label { font-size: var(--fs-body); font-weight: 700; color: var(--ink-2);
          margin: var(--s4) 0 var(--s2); }
 .submit { width: 100%; margin-top: var(--s4); }
+@media (prefers-reduced-motion: reduce) { .plus { transition: none; } }

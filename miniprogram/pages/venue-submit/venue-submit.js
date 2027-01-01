@@ -137,7 +137,7 @@ Page({
       duplicates: rows,
       truncated: !!truncated,
       duplicateWarning: rows.length
-        ? '发现疑似重复场馆，请核对后再提交；若确为新场馆，可等待运营人员人工核对。'
+        ? '发现名称或位置相近的场馆。确认不是同一家后，仍可提交，由运营人员核对。'
         : ''
     });
   },
@@ -153,7 +153,7 @@ Page({
     }).then(r => {
       wx.hideLoading();
       this.showDuplicates(r.duplicates || [], r.truncated);
-      if (!(r.duplicates || []).length) wx.showToast({ title: '未发现疑似重复场馆', icon: 'none' });
+      if (!(r.duplicates || []).length) wx.showToast({ title: '未发现名称或位置相近的场馆', icon: 'none' });
     }).catch(err => {
       wx.hideLoading();
       if (err.code === 'DUPLICATE_VENUE') this.showDuplicates(err.duplicates, err.truncated);

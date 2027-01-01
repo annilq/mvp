@@ -168,7 +168,7 @@ test('venue-submit precheck and submit failure display suspected venue names and
   assert.equal(p.duplicates.length, 1);
   assert.equal(p.duplicates[0].name, '天河篮球场');
   assert.equal(p.duplicates[0].distanceText, '42 m');
-  assert.match(p.duplicateWarning, /疑似重复/);
+  assert.match(p.duplicateWarning, /确认不是同一家后，仍可提交/);
 
   await config.onSubmit.call(p);
   assert.equal(e.calls[e.calls.length - 1].action, 'submitVenue');

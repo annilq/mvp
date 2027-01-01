@@ -61,10 +61,10 @@
     "goat-loading": "/components/goat-loading/index",
     "privacy-gate": "/components/privacy-gate/index"
   },
-  "requiredPrivateInfos": ["chooseLocation"],
+  "requiredPrivateInfos": ["chooseLocation", "getLocation"],
   "permission": {
     "scope.userLocation": {
-      "desc": "用于选择场馆位置"
+      "desc": "用于查看附近的场馆和选择场馆位置"
     }
   },
   "style": "v2",

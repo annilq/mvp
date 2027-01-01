@@ -1,6 +1,7 @@
 .form-card, .done-card { padding: var(--s3); }
 .form-card .u-hint, .done-card .u-hint { margin-top: var(--s2); }
 .field-label { font-size: var(--fs-body); font-weight: 600; color: var(--ink-2); margin-bottom: 12rpx; }
+.form-card > .u-field:last-of-type { margin-bottom: var(--s3); }
 .intent-input { width: 100%; min-height: 200rpx; padding: 16rpx 20rpx; box-sizing: border-box; }
 .cta { width: 100% !important; margin-top: var(--s3) !important; }
 .cta.is-disabled { background: var(--disabled-bg); color: var(--disabled-ink); }

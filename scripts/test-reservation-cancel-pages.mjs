@@ -151,7 +151,7 @@ test('admin home loads reservation overview and links to feedback list without e
 
   const wxml = fs.readFileSync(require.resolve('../miniprogram/pages/admin/home/home.wxml'), 'utf8');
   assert.equal(wxml.includes('取消预约日志'), false);
-  assert.match(wxml, /bindtap="onOpenFeedback"[\s\S]*?查看球友反馈/);
+  assert.match(wxml, /bindtap="onOpenFeedback"[\s\S]*?查看意见反馈/);
 });
 
 test('venue-manage keeps error and loading states outside venue data and recovers by retry', async () => {

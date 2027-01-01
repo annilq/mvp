@@ -12,4 +12,7 @@
 .full { margin-top: var(--s2); }
 .actions { display: flex; gap: var(--s2); margin-top: var(--s2); }
 .act { flex: 1; min-height: var(--tap); line-height: var(--tap); padding: 0 var(--s2);
-       font-size: var(--fs-sm); font-weight: 800; }
+       margin: 0; font-size: var(--fs-sm); font-weight: 800; }
+.reason { margin-top: var(--s2); }
+.look { width: 100%; margin: var(--s2) 0 0; min-height: var(--tap); line-height: var(--tap);
+         font-size: var(--fs-body); }

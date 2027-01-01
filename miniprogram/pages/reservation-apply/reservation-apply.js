@@ -165,6 +165,7 @@ Page({
 
   onSubmit() {
     if (this.data.submitting) return;
+    if (!this.data.venue || !this.data.hours.length) return;
     const organizerName = String(this.data.organizerName || '').trim();
     const contactPhone = String(this.data.contactPhone || '').trim();
     const note = String(this.data.note || '').trim();
@@ -192,7 +193,7 @@ Page({
     }).then(() => {
       this.setData({ submitting: false });
       wx.showToast({ title: '已提交申请，待场地确认', icon: 'none' });
-      wx.navigateTo({ url: '/pages/reservation-list/reservation-list' });
+      wx.redirectTo({ url: '/pages/reservation-list/reservation-list' });
     }).catch(e => {
       this.setData({ submitting: false, formError: e.message });
     });

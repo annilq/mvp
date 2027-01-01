@@ -61,7 +61,7 @@ Page({
   data: {
     announcements: [], announcementLoading: true, announcementError: '', announcementTruncated: false,
     applications: [], applicationLoading: false, applicationError: '', applicationTruncated: false,
-    rejectOpen: false, rejectOpenid: '', rejectAction: 'reject', rejectReason: '',
+    rejectOpen: false, rejectOpenid: '', rejectReason: '',
     grantOpen: false, grantOpenid: '', grantVenueIds: '',
     venues: [], venueLoading: false, venueError: '', venueTruncated: false,
     venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: '',
@@ -269,7 +269,7 @@ Page({
     const next = status === 'published' ? 'offline' : 'published';
     wx.showLoading({ title: '处理中', mask: true });
     api.call('setAnnouncementStatus', { announcementId: id, status: next })
-      .then(() => { wx.hideLoading(); this.load(); })
+      .then(() => { wx.hideLoading(); wx.showToast({ title: next === 'published' ? '已发布公告' : '已下架公告', icon: 'none' }); return this.load(); })
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   },
 
@@ -278,7 +278,7 @@ Page({
     const isPinned = pinned === true || pinned === 'true';
     wx.showLoading({ title: '处理中', mask: true });
     api.call('updateAnnouncement', { announcementId: id, pinned: !isPinned })
-      .then(() => { wx.hideLoading(); this.load(); })
+      .then(() => { wx.hideLoading(); wx.showToast({ title: isPinned ? '已取消置顶' : '已置顶', icon: 'none' }); return this.load(); })
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   },
 
@@ -308,16 +308,20 @@ Page({
     api.call('approveVenueOperator', { openid })
       .then(() => {
         wx.hideLoading();
-        wx.showToast({ title: '已通过', icon: 'none' });
+        wx.showToast({ title: '已批准入驻', icon: 'none' });
         return this.loadApplications();
       })
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   },
 
   onOpenReject(e) {
+    if (e.currentTarget.dataset.action === 'reject') {
+      this.onEdit(e);
+      return;
+    }
     this.setData({
       rejectOpen: true, rejectOpenid: e.currentTarget.dataset.openid,
-      rejectAction: e.currentTarget.dataset.action || 'reject', rejectReason: ''
+      rejectReason: ''
     });
   },
 
@@ -333,7 +337,7 @@ Page({
       .then(() => {
         wx.hideLoading();
         this.setData({ rejectOpen: false, rejectReason: '' });
-        wx.showToast({ title: this.data.rejectAction === 'disable' ? '已停用' : '已拒绝', icon: 'none' });
+        wx.showToast({ title: '运营者已停用', icon: 'none' });
         return this.loadApplications();
       })
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
@@ -349,7 +353,7 @@ Page({
 
   onConfirmGrant() {
     const venueIds = this.data.grantVenueIds.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
-    if (!venueIds.length) { wx.showToast({ title: '请填写场馆 ID', icon: 'none' }); return; }
+    if (!venueIds.length) { wx.showToast({ title: '请填写场馆编号', icon: 'none' }); return; }
     wx.showLoading({ title: '授权中', mask: true });
     api.call('grantVenueAccess', { openid: this.data.grantOpenid, venueIds })
       .then(() => {

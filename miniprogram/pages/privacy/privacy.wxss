@@ -39,6 +39,6 @@
   color: var(--ink-2);
   font-size: var(--fs-body);
   line-height: 1.75;
-  text-align: justify;
+  text-align: left;
   word-break: break-word;
 }

@@ -1,6 +1,6 @@
 const SORT_DIMENSIONS = [
-  { key: 'winRate', label: '胜率' },
-  { key: 'avgPoints', label: '场均' }
+  { key: 'winRate', label: '总胜率' },
+  { key: 'avgPoints', label: '折算场均' }
 ];
 
 function sortPlayers(players, key) {

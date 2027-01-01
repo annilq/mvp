@@ -34,11 +34,8 @@ Page({
   },
 
   onRetry() {
-    this.setData({ error: '', loading: true }, () => {
-      if (this.data.mode === 'detail' && this.data.targetId) this.loadDetail(this.data.targetId);
-      else if (this.data.mode === 'detail') this.loadList();
-      else this.loadList();
-    });
+    if (this.data.mode === 'detail' && this.data.targetId) this.loadDetail(this.data.targetId);
+    else this.loadList();
   },
 
   loadList() {
@@ -60,6 +57,7 @@ Page({
         this.sortedBy.winRate.forEach(p => {
           const url = map[p.avatarUrl];
           if (url) p.avatarUrl = url;
+          this.sortedBy.avgPoints.forEach(q => { if (q._id === p._id && url) q.avatarUrl = url; });
         });
         this.render(this.data.sortBy);
       });
@@ -93,7 +91,7 @@ Page({
 
   loadDetail(id) {
     this._listLoadId = (this._listLoadId || 0) + 1;
-    this.setData({ mode: 'detail', targetId: id });
+    this.setData({ mode: 'detail', targetId: id, error: '', loading: true });
     const ensureMe = this.data.meId || (getApp().globalData && getApp().globalData.playerId)
       ? Promise.resolve(this.data.meId || getApp().globalData.playerId)
       : api.login().then(r => {
@@ -103,15 +101,19 @@ Page({
         return me;
       });
     return Promise.all([ensureMe, api.call('getPlayerProfile', { playerId: id })]).then(([me, r]) => {
+      if (this.data.targetId !== id) return;
       this.setData({ mode: 'detail', targetId: id, target: r.player, isSelf: !!me && id === me, error: '', loading: false });
       return api.resolveAvatar(r.player.avatarUrl).then(url => {
         if (this.data.targetId === id) this.setData({ 'target.avatarUrl': url });
       });
-    }).catch(e => this.setData({ mode: 'detail', target: null, loading: false, error: e.message }));
+    }).catch(e => {
+      if (this.data.targetId === id) this.setData({ mode: 'detail', target: null, loading: false, error: e.message });
+    });
   },
 
   onBack() { this.loadList(); },
   onOpenPlayer(e) { this.loadDetail(e.currentTarget.dataset.id); },
+  onGoHome() { wx.switchTab({ url: '/pages/index/index' }); },
 
   submitScore(score) {
     if (this.data.isSelf) return;
@@ -139,7 +141,9 @@ Page({
 
   onAddTag() {
     const text = this.data.newTag.trim();
-    if (!text || this.data.isSelf) return;
+    if (!text) { wx.showToast({ title: '请填写标签内容', icon: 'none' }); return; }
+    if (this.data.isSelf) return;
+    if (Array.from(text).length > 10) { wx.showToast({ title: '标签不能超过 10 个字', icon: 'none' }); return; }
     api.call('addTag', { playerId: this.data.targetId, text })
       .then(r => {
         this.setData({ newTag: '', 'target': Object.assign({}, this.data.target, r.profile) });

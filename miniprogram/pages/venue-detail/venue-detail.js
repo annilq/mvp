@@ -68,7 +68,7 @@ Page({
       return Promise.resolve();
     }
     if (!this.data.venueId) {
-      this.setData({ venue: null, slotGroups: [], loading: false, error: '缺少场馆编号，请从列表重新进入' });
+      this.setData({ venue: null, slotGroups: [], loading: false, error: '未找到场馆，请返回球场列表重新选择' });
       return Promise.resolve();
     }
     this.setData({ loading: true, error: '', authRequired: false });

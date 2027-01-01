@@ -54,6 +54,9 @@ Page({
     addPreview: '',
     loading: true,
     saving: false,
+    modalSaving: false,
+    blockError: '',
+    rejectError: '',
     error: '',
     authRequired: false
   },
@@ -153,7 +156,7 @@ Page({
     const idx = Number(((e.currentTarget || {}).dataset || {}).index || 0);
     const item = (this.data.pendingReservations || [])[idx];
     if (!item) return;
-    this.setData({ rejectModalOpen: true, rejectTarget: item, rejectReason: '', pendingError: '' });
+    this.setData({ rejectModalOpen: true, rejectTarget: item, rejectReason: '', rejectError: '', pendingError: '' });
   },
 
   onRejectReasonInput(e) {
@@ -161,22 +164,25 @@ Page({
   },
 
   onCancelReject() {
+    if (this.data.modalSaving) return;
     this.setData({ rejectModalOpen: false, rejectTarget: null, rejectReason: '' });
   },
 
   onConfirmReject() {
+    if (this.data.modalSaving) return;
     const target = this.data.rejectTarget;
     if (!target) return;
+    const index = this.data.pendingReservations.findIndex(item => item._id === target._id);
+    this.setData({ modalSaving: true, rejectError: '' });
     return api.call('rejectReservation', {
       reservationId: target._id,
       rejectReason: this.data.rejectReason
     }).then(() => {
-      this.setData({ rejectModalOpen: false, rejectTarget: null, rejectReason: '', pendingError: '' });
+      this.setData({ modalSaving: false, rejectModalOpen: false, rejectTarget: null, rejectReason: '', pendingError: '' });
       wx.showToast({ title: '已拒绝申请', icon: 'none' });
-      return this.loadPending();
+      return Promise.all([this.loadPending(), index >= 0 ? this.onContactApplicant({ currentTarget: { dataset: { index } } }) : null]);
     }).catch(err => {
-      this.setData({ pendingError: err.message });
-      wx.showToast({ title: err.message, icon: 'none' });
+      this.setData({ modalSaving: false, rejectError: err.message });
     });
   },
 
@@ -194,9 +200,12 @@ Page({
             layoutPhotoUrl: layoutPhotoId ? ((urlMap && urlMap[layoutPhotoId]) || layoutPhotoId) : ''
           }),
           courts,
-          previewLines: courts.map(c => c.previewLabel),
+          previewLines: courts.map(c => c.previewLabel), addCode, addPhysicalLabel: '',
+          addPreview: addCode ? draftPreview({ code: addCode, physicalLabel: '' },
+            (r.venue && r.venue.courtLabelStyle) || 'number') : '已达 20 个场上限',
+          modalSaving: false, saving: false,
+          blockError: '', rejectError: '',
           addCode,
-          addPreview: addCode ? view.defaultCourtName(style, addCode) : '已达 20 个场上限',
           loading: false,
           error: ''
         });
@@ -235,7 +244,7 @@ Page({
   onSlotTap(e) {
     const d = (e.currentTarget && e.currentTarget.dataset) || {};
     if (d.status === 'open') {
-      this.setData({ blockModalOpen: true, blockTarget: d, blockReason: '' });
+        this.setData({ blockModalOpen: true, blockTarget: d, blockReason: '', blockError: '' });
       return;
     }
     if (d.status === 'blocked') {
@@ -258,10 +267,12 @@ Page({
   },
 
   onCancelBlock() {
+    if (this.data.modalSaving) return;
     this.setData({ blockModalOpen: false, blockTarget: null, blockReason: '' });
   },
 
   onConfirmBlock() {
+    if (this.data.modalSaving) return;
     const d = this.data.blockTarget;
     if (!d) return;
     this.runSlotAction('blockVenueSlot', {
@@ -271,10 +282,14 @@ Page({
   },
 
   runSlotAction(action, data) {
+    if (this.data.modalSaving) return;
+    this.setData({ modalSaving: true, blockError: '' });
     return api.call(action, data).then(() => {
-      this.setData({ blockModalOpen: false, blockTarget: null, blockReason: '', slotError: '' });
+      this.setData({ modalSaving: false, blockModalOpen: false, blockTarget: null, blockReason: '', slotError: '' });
       return this.loadDaySlots();
-    }).catch(e => this.setData({ slotError: e.message }));
+    }).catch(e => {
+      this.setData({ modalSaving: false, blockError: e.message, slotError: e.message });
+    });
   },
 
   run(action, data) {

@@ -51,6 +51,7 @@ Page({
 
   onSubmit() {
     if (this.data.submitting) return;
+    if (!this.data.ready) return;
     const title = this.data.title.trim();
     const content = this.data.content.trim();
     if (!title || !content) {
@@ -66,7 +67,7 @@ Page({
     if (this.announcementId) payload.announcementId = this.announcementId;
     return api.call(action, payload).then(() => {
       wx.hideLoading();
-      wx.showToast({ title: '已保存', icon: 'success' });
+      wx.showToast({ title: this.announcementId ? '公告已保存' : '公告已创建', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 800);
     }).catch(e => {
       wx.hideLoading();

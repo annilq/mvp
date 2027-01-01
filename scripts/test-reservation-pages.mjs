@@ -32,6 +32,7 @@ function env(respond, initialOpenid = 'o-123') {
   const toasts = [];
   const modals = [];
   const navigations = [];
+  const redirects = [];
   const phoneCalls = [];
   global.wx = {
     cloud: {
@@ -52,10 +53,11 @@ function env(respond, initialOpenid = 'o-123') {
     showToast(o) { toasts.push(o); },
     showModal(o) { modals.push(o); if (o.success) o.success({ confirm: true }); },
     navigateTo(o) { navigations.push(o); },
+    redirectTo(o) { redirects.push(o); },
     makePhoneCall(o) { phoneCalls.push(o); }
   };
   global.getApp = () => ({ globalData: { openid } });
-  return { calls, toasts, modals, navigations, phoneCalls, setOpenid(v) { openid = v; } };
+  return { calls, toasts, modals, navigations, redirects, phoneCalls, setOpenid(v) { openid = v; } };
 }
 
 async function settle() {
@@ -119,7 +121,7 @@ test('reservation-apply shows court label, physical sign, entrance note and subm
     venueId: 'v1', courtId: 'c2', date, hours: [9, 10],
     organizerName: '张三', contactPhone: '13800138000', note: '凑四人'
   });
-  assert.equal(e.navigations[0].url, '/pages/reservation-list/reservation-list');
+  assert.equal(e.redirects[0].url, '/pages/reservation-list/reservation-list');
 });
 
 test('reservation-list renders applied, confirmed and rejected statuses with rejectReason', async () => {
@@ -182,7 +184,7 @@ test('venue-manage shows pending count badge, contacts applicant, confirms and r
   assert.equal(page.rejectModalOpen, true);
   config.onConfirmReject.call(page);
   await settle();
-  assert.equal(page.pendingError, '请填写拒绝原因');
+  assert.equal(page.rejectError, '请填写拒绝原因');
   assert.equal(page.rejectModalOpen, true);
 
   config.onRejectReasonInput.call(page, { detail: { value: '时段冲突' } });

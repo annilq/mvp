@@ -24,7 +24,7 @@ Page({
     if (contactPhone && !/^\d{11}$/.test(contactPhone)) { this.setData({ error: '请填写 11 位联系电话' }); return; }
     this.setData({ submitting: true, error: '' });
     wx.showLoading({ title: '提交中', mask: true });
-    api.call('applyVenueOperator', { contactName, contactPhone, contactWechat, venueIntent })
+    return api.call('applyVenueOperator', { contactName, contactPhone, contactWechat, venueIntent })
       .then(() => {
         wx.hideLoading();
         this.setData({ submitting: false, submitted: true });
@@ -39,6 +39,7 @@ Page({
   onBack() { wx.navigateBack(); },
 
   onRetry() {
+    if (this.data.submitting) return;
     this.setData({ error: '' });
     return this.onSubmit();
   }

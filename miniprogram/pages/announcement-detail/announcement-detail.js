@@ -8,7 +8,7 @@ function formatDate(value) {
 }
 
 Page({
-  data: { announcement: null, loading: true, error: '' },
+  data: { announcement: null, loading: true, error: '', missing: false },
 
   onLoad(options) {
     this.announcementId = options && options.id ? options.id : '';
@@ -20,11 +20,11 @@ Page({
   },
 
   load() {
-    this.setData({ loading: true, error: '' });
+    this.setData({ loading: true, error: '', missing: false });
     return api.call('listAnnouncements').then(r => {
       const found = (r.announcements || []).find(a => a._id === this.announcementId);
       if (!found) {
-        this.setData({ announcement: null, loading: false, error: '公告不存在或已下架' });
+        this.setData({ announcement: null, loading: false, missing: true, error: '公告不存在或已下架' });
         return;
       }
       this.setData({
@@ -43,6 +43,9 @@ Page({
   },
 
   onViewAll() {
-    wx.navigateTo({ url: '/pages/announcement-list/announcement-list' });
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    const prev = pages.length > 1 ? pages[pages.length - 2] : null;
+    if (prev && prev.route === 'pages/announcement-list/announcement-list') wx.navigateBack();
+    else wx.navigateTo({ url: '/pages/announcement-list/announcement-list' });
   }
 });
