@@ -106,7 +106,7 @@ test('groupSlotGrid builds six-state rows and keeps operator flags separate', ()
   assert.equal(view.dateOptions(new Date(2026, 11, 29)).length, 8);
 });
 
-test('venue detail renders six-state slot grid, switches date and reports non-open taps', async () => {
+test('venue detail renders only bookable-hours slots, switches date and reports non-open taps', async () => {
   const e = env(() => ({ ok: true, venue, courts, slots, truncated: false }));
   const config = loadPage('../miniprogram/pages/venue-detail/venue-detail.js');
   const page = instance(config);
@@ -114,8 +114,11 @@ test('venue detail renders six-state slot grid, switches date and reports non-op
   await settle();
 
   assert.equal(page.slotGroups.length, 2);
-  assert.equal(page.slotGroups[0].rows.length, 6);
-  assert.equal(page.legend.length, 6);
+  // 未开放的 12 点不渲染：只剩运营时间内的可约/已约/锁场/已申请/已过期
+  assert.deepEqual(page.slotGroups[0].rows.map(r => r.status),
+    ['open', 'reserved', 'blocked', 'mine', 'past']);
+  assert.equal(page.legend.length, 5);
+  assert.equal(page.legend.some(l => l.status === 'closed'), false);
   assert.equal(page.truncated, false);
 
   config.onSlotTap.call(page, { currentTarget: { dataset: { status: 'reserved' } } });

@@ -17,5 +17,4 @@
 .count { margin-top: var(--s2); }
 .label { font-size: var(--fs-body); font-weight: 700; color: var(--ink-2);
          margin: var(--s4) 0 var(--s2); }
-.u-input { background: var(--paper-soft); }
 .submit { width: 100%; margin-top: var(--s4); }

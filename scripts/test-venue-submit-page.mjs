@@ -202,11 +202,13 @@ test('admin home shows inline editable player submissions and approves with fiel
   const config = loadPage('../miniprogram/pages/admin/home/home.js');
   const p = instance(config);
   await config.loadVenues.call(p);
-  assert.equal(p.submittedVenues.length, 1);
-  assert.equal(p.submittedVenues[0].draft.name, '用户提交球场');
-  assert.equal(p.submittedVenues[0].draft.isPaid, true);
-  assert.equal(p.submittedVenues[0].draft.latitude, 23.13);
-  assert.equal(p.submittedVenues[0].draft.longitude, 113.32);
+  // 球员提交与资料变更已合并到同一个待审核集合，球员提交的排前面
+  const submitted = p.venues.filter(v => v.isSubmitted);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].draft.name, '用户提交球场');
+  assert.equal(submitted[0].draft.isPaid, true);
+  assert.equal(p.venues[p.venues.length - 1]._id, 'v-op', '运营者录入的待审核场馆跟在球员提交之后');
+  assert.equal('latitude' in submitted[0].draft, false, '坐标是元数据，不进审核表单');
 
   config.onSubmittedFieldInput.call(p, {
     currentTarget: { dataset: { id: 'v-sub', field: 'name' } }, detail: { value: '核定后的球场' }

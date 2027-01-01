@@ -1,17 +1,13 @@
 const api = require('../../../utils/api');
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
-const STYLE_OPTIONS = [
-  { value: 'number', label: '数字 1、2、3、4', defaultName: '1号场' },
-  { value: 'letter', label: '字母 A、B、C、D', defaultName: 'A场' }
-];
 const STATUS_TEXT = { pending: '待审核', active: '已上线', disabled: '已停用' };
 const PHOTO_PREFIX = 'avatars/venues/';
 const LAYOUT_PREFIX = 'avatars/venue-layout/';
 const PENDING_LABELS = {
   photoIds: '场馆照片', layoutPhotoId: '入口视角示意图', operatorContact: '运营者联系人',
   contactPhone: '联系电话', contactWechat: '联系微信', description: '场馆介绍',
-  notices: '注意事项', entranceNote: '入口视角说明', location: '位置与坐标'
+  notices: '注意事项', entranceNote: '入口视角说明', location: '场馆位置'
 };
 
 function pendingFieldText(value, key) {
@@ -48,8 +44,6 @@ Page({
     isPaid: false,
     openRules: defaultRules(), dayLabels: DAY_LABELS, closedDatesText: '',
     description: '', notices: '', priceHint: '', bookingNote: '', parkingNote: '', entranceNote: '',
-    courtLabelStyle: 'number', styleIndex: 0, styleLabels: STYLE_OPTIONS.map(o => o.label),
-    firstCourtPhysicalLabel: '',
     isOperator: false, hasPendingUpdate: false, pendingDiffs: [],
     pendingRejectOpen: false, pendingRejectReason: ''
   },
@@ -113,8 +107,6 @@ Page({
         description: found.description || '', notices: found.notices || '', priceHint: found.priceHint || '',
         bookingNote: found.bookingNote || '', parkingNote: found.parkingNote || '',
         entranceNote: found.entranceNote || '',
-        courtLabelStyle: found.courtLabelStyle || 'number',
-        styleIndex: found.courtLabelStyle === 'letter' ? 1 : 0,
         isOperator: !!(dash && dash.capabilities && dash.capabilities.isOperator),
         hasPendingUpdate: pendingDiffs.length > 0, pendingDiffs
       });
@@ -136,10 +128,6 @@ Page({
 
   onFieldInput(e) {
     this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
-  },
-
-  onStyleChange(e) {
-    this.setData({ styleIndex: Number(e.detail.value), courtLabelStyle: STYLE_OPTIONS[Number(e.detail.value)].value });
   },
 
   onPaidChange(e) { this.setData({ isPaid: !!e.detail.value }); },
@@ -293,7 +281,7 @@ Page({
     if (!locationAddress) throw new Error('请填写场馆地址');
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
       || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-      throw new Error('请用微信选点获取场馆坐标');
+      throw new Error('请用微信选点获取场馆位置');
     }
     if (!d.entranceNote.trim()) throw new Error('请填写入口视角说明');
     const rules = d.openRules.map(normalizeRule);
@@ -311,10 +299,6 @@ Page({
       bookingNote: d.bookingNote.trim(), parkingNote: d.parkingNote.trim(),
       entranceNote: d.entranceNote.trim()
     };
-    if (!this.venueId) {
-      payload.courtLabelStyle = d.courtLabelStyle;
-      if (d.firstCourtPhysicalLabel.trim()) payload.firstCourtPhysicalLabel = d.firstCourtPhysicalLabel.trim();
-    }
     return payload;
   },
 

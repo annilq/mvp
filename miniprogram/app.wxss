@@ -20,12 +20,14 @@ page {
   --selected-ink: #1a232c;
   --selected-soft: #fff8d6;
 
-  /* 主行动：球衣橙 + 墨字 6.11:1；轻动作：浅桃底 + 橙字 4.78:1 */
+  /* 主行动：深橙底 + 白字 5.18:1；轻动作：浅桃底 + 橙字 4.78:1 */
   --marker: #ff7a29;
   --marker-ink: #c2410c;
   --marker-action: #fff4ec;
   --marker-soft: #fff6f0;
   --on-marker: #1a232c;
+  --marker-strong: #c2410c;
+  --on-marker-strong: #ffffff;
 
   /* 队伍笔色 */
   --team-a: #ff7a29;
@@ -198,7 +200,7 @@ view, text, button, input, textarea {
 
 .u-btn::after { border: none; }
 
-.u-btn-primary { background: var(--marker); color: var(--on-marker); }
+.u-btn-primary { background: var(--marker-strong); color: var(--on-marker-strong); }
 .u-btn-ink { background: var(--ink); color: var(--on-color); }
 .u-btn-ghost {
   background: var(--paper-soft);
@@ -245,9 +247,10 @@ view, text, button, input, textarea {
 }
 
 .u-field { margin-top: var(--s3); }
+/* 输入框统一用浅灰填充与白贴纸区分，让用户能看出哪里可以输入 */
 .u-input { width: 100%; min-height: var(--tap); box-sizing: border-box;
            border-radius: var(--radius-ctl); padding: 16rpx 20rpx;
-           font-size: var(--fs-body); color: var(--ink); background: var(--paper); }
+           font-size: var(--fs-body); color: var(--ink); background: var(--paper-soft); }
 .u-placeholder { color: var(--ink-2); }
 .field-row { display: flex; gap: 12rpx; }
 .field-row picker { flex: 1; min-width: 0; }

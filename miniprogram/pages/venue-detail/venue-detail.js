@@ -1,6 +1,21 @@
 const api = require('../../utils/api');
 const view = require('../../utils/venue-view');
 
+// 页面只展示运营时间内真正排上号的时段，未开放的小时不再渲染，图例同步去掉
+const SLOT_LEGEND = view.SLOT_LEGEND.filter(item => item.status !== 'closed');
+
+// 长文本按需分页：只保留有内容的分类，默认打开第一项
+function buildInfoTabs(venue) {
+  const v = venue || {};
+  return [
+    { key: 'notices', text: '注意事项', on: !!v.notices },
+    { key: 'description', text: '场馆介绍', on: !!v.description },
+    { key: 'entrance', text: '入口视角', on: !!(v.entranceNote || v.layoutPhotoUrl) },
+    { key: 'booking', text: '预约说明', on: !!v.bookingNote },
+    { key: 'parking', text: '停车说明', on: !!v.parkingNote }
+  ].filter(tab => tab.on).map(tab => ({ key: tab.key, text: tab.text }));
+}
+
 Page({
   data: {
     venueId: '',
@@ -9,7 +24,9 @@ Page({
     courts: [],
     dates: view.dateOptions(),
     slotGroups: [],
-    legend: view.SLOT_LEGEND,
+    legend: SLOT_LEGEND,
+    infoTabs: [],
+    infoTab: '',
     truncated: false,
     canClaim: false,
     claiming: false,
@@ -72,32 +89,33 @@ Page({
         }));
         const labels = {};
         courtView.forEach(c => { labels[c._id] = c.displayLabel; });
-        const slotGroups = view.groupSlotGrid(courts, r.slots || [], { style, labels });
+        const slotGroups = view.groupSlotGrid(courts, r.slots || [], { style, labels })
+          .map(group => Object.assign({}, group, {
+            rows: group.rows.filter(row => row.status !== 'closed')
+          }))
+          .filter(group => group.rows.length);
         const ids = (Array.isArray(venue.photoIds) ? venue.photoIds : [])
           .concat(venue.layoutPhotoId ? [venue.layoutPhotoId] : []);
+        const venueView = view.buildVenueView(venue, courts, {});
+        const infoTabs = buildInfoTabs(venueView);
+        const keepTab = infoTabs.some(tab => tab.key === this.data.infoTab);
         this.setData({
-          venue: view.buildVenueView(venue, courts, {}),
+          venue: venueView,
           courts: courtView,
           slotGroups,
+          infoTabs,
+          infoTab: keepTab ? this.data.infoTab : (infoTabs.length ? infoTabs[0].key : ''),
           truncated: !!r.truncated,
           canClaim,
           loading: false,
           error: ''
         });
         return api.resolveAvatars(ids).then(urlMap => {
-          this.setData({
-            venue: view.buildVenueView(venue, courts, urlMap),
-            courts: courtView,
-            slotGroups,
-            truncated: !!r.truncated,
-            canClaim,
-            loading: false,
-            error: ''
-          });
+          this.setData({ venue: view.buildVenueView(venue, courts, urlMap) });
         });
       }).catch(e => {
-        this.setData({ venue: null, courts: [], slotGroups: [], truncated: false, canClaim: false,
-          loading: false, error: e.message });
+        this.setData({ venue: null, courts: [], slotGroups: [], infoTabs: [], infoTab: '',
+          truncated: false, canClaim: false, loading: false, error: e.message });
       });
   },
 
@@ -119,6 +137,13 @@ Page({
   onDateChange(e) {
     const date = e.detail && e.detail.value;
     if (date && date !== this.data.date) this.setData({ date }, () => this.load());
+  },
+
+  onInfoTab(e) {
+    const tab = (e.currentTarget && e.currentTarget.dataset || {}).tab;
+    if (!tab || tab === this.data.infoTab) return;
+    if (!this.data.infoTabs.some(item => item.key === tab)) return;
+    this.setData({ infoTab: tab });
   },
 
   onSlotTap(e) {

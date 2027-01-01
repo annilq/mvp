@@ -211,7 +211,8 @@ test('venue-detail accepts venueId and passes consecutive open hours to reservat
   detail.onLoad.call(dp, { venueId: 'v1', date });
   await settle();
   assert.equal(dp.venueId, 'v1');
-  assert.equal(dp.slotGroups.find(g => g.courtId === 'c2').rows.length, 24);
+  // 只保留运营者开放的小时（9-13），不再铺满 24 个时间点
+  assert.deepEqual(dp.slotGroups.find(g => g.courtId === 'c2').rows.map(r => r.hour), [9, 10, 11, 12, 13]);
   detail.onSlotTap.call(dp, { currentTarget: { dataset: { status: 'open', courtId: 'c2', hour: 9 } } });
   assert.match(e.navigations[0].url, /venueId=v1/);
   assert.match(e.navigations[0].url, /hours=9(?:%2C|,)(?:10(?:%2C|,))?11/);

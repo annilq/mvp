@@ -18,7 +18,7 @@
 | 禁用态 | `--disabled-ink` / `--disabled-bg` | `#5b6b76` / `#f1f4f8` | 5.00:1，替代整体 opacity 折叠 |
 | 状态贴纸 | `--pinned` / `--pending` / `--applied` | `#fff0d9` / `#eaf3ff` / `#e6f6ee` | 配 `--pinned-ink` `#8a4b08`、`--pending-ink` `#1d4ed8`、`--applied-ink` `#146c43`；与柠檬黄分离，避免强光下把状态误当行动 |
 | **选中态** | `--selected` + `--selected-ink` | `#ffe14d` + `#1a232c` | **12.21:1**；严格保留给「当前选中 / 轮到挑人 / 已投票 / 勾选框」；胜方盖章为例外并已写入本表下注 |
-| **主行动** | `--marker` + `--on-marker` | `#ff7a29` + `#1a232c` | **6.11:1**；创建球局、结束比赛、1 号徽章；**FAB 例外用深墨底白字**避免融进橘地板 |
+| **主行动** | `--marker-strong` + `--on-marker-strong` | `#c2410c` + `#ffffff` | **5.18:1**；`.u-btn-primary` 白字主按钮；`--marker` + `--on-marker`（`#ff7a29` + `#1a232c`，6.11:1）保留给 1 号徽章与状态贴纸；**FAB 例外用深墨底白字**避免融进橘地板 |
 | **轻动作** | `--marker-action` + `--marker-ink` | `#fff4ec` + `#c2410c` | 4.78:1；记分面板 `+1/+2/+3` 与橙字 |
 | 队伍 A/B/C/D | `--team-a/b/c/d` | `#ff7a29` / `#1d4ed8` / `#146c43` / `#6d28d9` | 首字母磁贴、比分、队标（对各自浅底 ≥5.77:1） |
 | 红笔 | `--red-pen` | `#c42419` | 退出划线、犯规与错误态 |

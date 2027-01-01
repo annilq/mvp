@@ -17,12 +17,14 @@
           hover-class="u-tap-hover" aria-role="button" aria-selected="{{adminTab==='booking'}}" aria-label="预约与反馈">预约反馈</view>
   </view>
 
+  <!-- 场馆审核：球员提交的新场馆与已有场馆的资料变更同属一个待审核集合，合并在同一张卡片内 -->
   <view class="u-card section" wx:if="{{adminTab==='venue'}}">
     <view class="head">
-      <view class="u-marker-title">场馆资料审核</view>
+      <view class="u-marker-title">场馆审核</view>
       <view class="new-btn" bindtap="onCreateVenue" hover-class="u-tap-hover"
             aria-role="button" aria-label="录入新场馆">+ 录入场馆</view>
     </view>
+    <view class="u-hint">球员提交的新场馆与资料变更都在这里审核，审核前球员看不到。</view>
     <view wx:if="{{venueError}}" class="u-err">
       <text>{{venueError}}</text>
       <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载场馆">重试</view>
@@ -36,7 +38,9 @@
         <view class="name">{{item.name}}</view>
         <view class="badge {{item.status}}">{{item.statusText}}</view>
       </view>
-      <view class="meta">{{item.location.address || '未填写地址'}} · {{item.createdText}}</view>
+      <view wx:if="{{item.isSubmitted}}" class="meta">球员提交 · {{item.submittedOpenidText}} · {{item.createdText}}</view>
+      <view wx:else class="meta">{{item.location.address || '未填写地址'}} · {{item.createdText}}</view>
+      <view wx:if="{{item.note}}" class="meta">意向说明：{{item.note}}</view>
       <view wx:if="{{item.reviewReason}}" class="meta reason">审核说明：{{item.reviewReason}}</view>
       <view wx:if="{{item.hasPendingUpdate}}" class="diffs">
         <view class="u-hint">待审核资料变更（球员仍看到旧资料）</view>
@@ -46,13 +50,44 @@
           <view class="diff-new u-num">新：{{diff.newText}}</view>
         </view>
       </view>
+      <view wx:if="{{item.isSubmitted}}" class="inline-form">
+        <view class="u-field">
+          <input class="u-input" maxlength="40" value="{{item.draft.name}}"
+                 data-id="{{item._id}}" data-field="name" bindinput="onSubmittedFieldInput"
+                 placeholder="场馆名称" placeholder-class="u-placeholder" aria-label="场馆名称" />
+        </view>
+        <view class="u-field">
+          <input class="u-input" maxlength="120" value="{{item.draft.address}}"
+                 data-id="{{item._id}}" data-field="address" bindinput="onSubmittedFieldInput"
+                 placeholder="位置地址" placeholder-class="u-placeholder" aria-label="位置地址" />
+        </view>
+        <view class="paid-row">
+          <text>是否收费</text>
+          <switch checked="{{item.draft.isPaid}}" color="#c2410c"
+                  data-id="{{item._id}}" bindchange="onSubmittedPaidChange" aria-label="是否收费" />
+        </view>
+        <view class="photo-row">
+          <image wx:if="{{item.draft.photoUrl}}" class="photo-preview" src="{{item.draft.photoUrl}}" mode="aspectFill"/>
+          <view wx:else class="photo-preview photo-empty"></view>
+          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onChangeSubmittedPhoto"
+                  aria-role="button" aria-label="更换场馆照片">更换照片</button>
+        </view>
+      </view>
       <view class="actions">
-        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onEditVenue"
-                aria-role="button" aria-label="编辑场馆 {{item.name}}">编辑资料</button>
-        <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveVenue"
-                aria-role="button" aria-label="审核通过场馆 {{item.name}}">通过</button>
-        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
-                bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝</button>
+        <block wx:if="{{item.isSubmitted}}">
+          <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveSubmitted"
+                  aria-role="button" aria-label="修改并通过场馆 {{item.name}}">修改并通过</button>
+          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
+                  bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝并说明</button>
+        </block>
+        <block wx:else>
+          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onEditVenue"
+                  aria-role="button" aria-label="编辑场馆 {{item.name}}">编辑资料</button>
+          <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveVenue"
+                  aria-role="button" aria-label="审核通过场馆 {{item.name}}">通过</button>
+          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
+                  bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝</button>
+        </block>
       </view>
     </view>
   </view>
@@ -75,6 +110,7 @@
         <view class="item-title">{{item.title}}</view>
       </view>
       <view class="meta u-hint u-num">{{item.statusText}}<text wx:if="{{item.publishedAtText}}"> · {{item.publishedAtText}}</text></view>
+      <view class="content" wx:if="{{item.content}}">{{item.content}}</view>
       <view class="ops">
         <view class="op" data-id="{{item._id}}" bindtap="onEdit" hover-class="u-tap-hover"
               aria-role="button" aria-label="编辑公告 {{item.title}}">编辑</view>
@@ -206,64 +242,6 @@
       <view class="modal-actions">
         <button class="u-btn u-btn-ghost btn" bindtap="onCancelTransfer">取消</button>
         <button class="u-btn u-btn-primary btn" disabled="{{!transferTargetOpenid}}" bindtap="onConfirmTransfer">确认转交</button>
-      </view>
-    </view>
-  </view>
-
-  <view class="u-card section" wx:if="{{adminTab==='venue'}}">
-    <view class="u-marker-title">球员提交场馆审核</view>
-    <view wx:if="{{venueError}}" class="u-err">
-      <text>{{venueError}}</text>
-      <view class="retry" bindtap="loadVenues" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载球员提交场馆">重试</view>
-    </view>
-    <view wx:if="{{!venueLoading && !venueError && !submittedVenues.length}}" class="u-empty">暂无球员提交的待审核场馆</view>
-    <view wx:for="{{submittedVenues}}" wx:key="_id" class="venue submitted">
-      <view class="row">
-        <view class="name">{{item.name}}</view>
-        <view class="badge pending">待审核</view>
-      </view>
-      <view class="meta">球员提交 · {{item.submittedOpenidText}} · {{item.createdText}}</view>
-      <view wx:if="{{item.note}}" class="meta">意向说明：{{item.note}}</view>
-      <view class="inline-form">
-        <view class="u-field">
-          <input class="u-input" maxlength="40" value="{{item.draft.name}}"
-                 data-id="{{item._id}}" data-field="name" bindinput="onSubmittedFieldInput"
-                 placeholder="场馆名称" placeholder-class="u-placeholder" aria-label="场馆名称" />
-        </view>
-        <view class="u-field">
-          <input class="u-input" maxlength="120" value="{{item.draft.address}}"
-                 data-id="{{item._id}}" data-field="address" bindinput="onSubmittedFieldInput"
-                 placeholder="位置地址" placeholder-class="u-placeholder" aria-label="位置地址" />
-        </view>
-        <view class="field-row">
-          <view class="u-field cell">
-            <input class="u-input u-num" type="text" value="{{item.draft.latitude}}"
-                   data-id="{{item._id}}" data-field="latitude" bindinput="onSubmittedFieldInput"
-                   placeholder="纬度" placeholder-class="u-placeholder" aria-label="场馆纬度" />
-          </view>
-          <view class="u-field cell">
-            <input class="u-input u-num" type="text" value="{{item.draft.longitude}}"
-                   data-id="{{item._id}}" data-field="longitude" bindinput="onSubmittedFieldInput"
-                   placeholder="经度" placeholder-class="u-placeholder" aria-label="场馆经度" />
-          </view>
-        </view>
-        <view class="paid-row">
-          <text>是否收费</text>
-          <switch checked="{{item.draft.isPaid}}" color="#c2410c"
-                  data-id="{{item._id}}" bindchange="onSubmittedPaidChange" aria-label="是否收费" />
-        </view>
-        <view class="photo-row">
-          <image wx:if="{{item.draft.photoUrl}}" class="photo-preview" src="{{item.draft.photoUrl}}" mode="aspectFill"/>
-          <view wx:else class="photo-preview photo-empty"></view>
-          <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" bindtap="onChangeSubmittedPhoto"
-                  aria-role="button" aria-label="更换场馆照片">更换照片</button>
-        </view>
-      </view>
-      <view class="actions">
-        <button class="u-btn u-btn-primary btn" data-id="{{item._id}}" bindtap="onApproveSubmitted"
-                aria-role="button" aria-label="修改并通过场馆 {{item.name}}">修改并通过</button>
-        <button class="u-btn u-btn-ghost btn" data-id="{{item._id}}" data-name="{{item.name}}"
-                bindtap="onOpenVenueReject" aria-role="button" aria-label="拒绝场馆 {{item.name}}">拒绝并填原因</button>
       </view>
     </view>
   </view>

@@ -18,6 +18,8 @@
 .item-title { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink);
               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { margin-top: 8rpx; }
+.content { margin-top: var(--s1); font-size: var(--fs-body); color: var(--ink);
+           line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 .ops { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s1); }
 .op { min-height: var(--tap); display: flex; align-items: center; padding: 0 20rpx;
       background: var(--paper-soft); border-radius: var(--radius-ctl);
@@ -32,26 +34,45 @@
 .badge.pending { background: var(--pending); color: var(--pending-ink); }
 .application .meta { margin-top: 8rpx; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
 .reason { color: var(--red-pen); }
-.actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+/* 卡片内动作横向平铺：均分一行，不再换行堆叠占高 */
+.actions { display: flex; flex-wrap: nowrap; gap: var(--s2); margin-top: var(--s2); }
+.actions .btn { flex: 1; min-width: 0; min-height: var(--tap); line-height: var(--tap);
+                padding: 0 12rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn { min-height: var(--tap); margin: 0 !important; font-size: var(--fs-sm); }
 .reason-input { width: 100%; min-height: 200rpx; padding: 16rpx 20rpx; box-sizing: border-box; }
+/* 弹层：与 index / session 同构，遮罩铺满视口、卡片居中浮起 */
+.modal-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; visibility: hidden; }
+.modal-root.open { pointer-events: auto; visibility: visible; }
+.modal-root .mask { position: absolute; inset: 0; background: rgba(31, 42, 51, 0); transition: background .2s ease; }
+.modal-root.open .mask { background: rgba(31, 42, 51, .45); }
+.modal-card { position: absolute; left: var(--s4); right: var(--s4); top: 50%;
+              transform: translateY(-50%) scale(.94); opacity: 0;
+              transition: transform .2s ease, opacity .2s ease;
+              background: var(--paper); border-radius: var(--radius-card); padding: var(--s4);
+              box-shadow: 0 12rpx 40rpx rgba(31, 42, 51, .18); max-width: 680rpx; margin: 0 auto;
+              max-height: 88vh; overflow-y: auto; }
+.modal-root.open .modal-card { transform: translateY(-50%) scale(1); opacity: 1; }
 .modal-actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
 .modal-actions .btn { flex: 1; }
-.venue { margin-top: var(--s2); padding: var(--s3) 0; }
+.venue { margin-top: var(--s2); padding: var(--s2) 0 var(--s3); }
+.venue + .venue, .application + .application, .item + .item {
+  border-top: 1rpx solid var(--line);
+}
 .venue .meta { margin-top: 8rpx; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
 .diffs { margin-top: var(--s2); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--paper-soft); }
 .diff { margin-top: var(--s1); font-size: var(--fs-sm); }
 .diff-label { font-weight: 800; color: var(--ink); }
 .diffs .u-hint { font-size: var(--fs-sm); color: var(--ink-2); word-break: break-all; }
 .diff-new { font-size: var(--fs-sm); color: var(--marker-ink); font-weight: 700; word-break: break-all; }
-.submitted .meta { font-size: var(--fs-sm); color: var(--ink-2); }
-.inline-form { margin-top: var(--s2); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--paper-soft); }
-.inline-form .u-input { background: var(--paper); min-height: var(--tap); padding: 0 16rpx; box-sizing: border-box; }
-.field-row { display: flex; gap: 8rpx; }
-.field-row .cell { flex: 1; min-width: 0; }
+.inline-form { margin-top: var(--s2); padding: var(--s2); border-radius: var(--radius-ctl); background: var(--board); }
+.inline-form .u-input { min-height: var(--tap); padding: 0 16rpx; box-sizing: border-box; }
 .paid-row { min-height: var(--tap); display: flex; align-items: center; justify-content: space-between;
             font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
 .photo-row { display: flex; align-items: center; gap: var(--s2); }
 .photo-preview { flex: none; width: 144rpx; height: 144rpx; border-radius: var(--radius-ctl); background: var(--board); }
 .photo-empty { background: var(--paper); }
 .log { margin-top: var(--s1); padding: var(--s2) 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mask, .modal-card { transition: none; }
+}

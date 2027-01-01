@@ -67,7 +67,7 @@
             aria-role="button" aria-label="管理后台">管理后台</view>
       <view wx:if="{{isOperator}}" class="feedback-entry admin-entry" bindtap="onViewFeedback" hover-class="u-tap-hover" hover-stay-time="60"
             aria-role="button" aria-label="查看球友反馈">查看球友反馈</view>
-      <view class="feedback-entry" bindtap="onFeedback" hover-class="u-tap-hover" hover-stay-time="60"
+      <view wx:if="{{!isOperator}}" class="feedback-entry" bindtap="onFeedback" hover-class="u-tap-hover" hover-stay-time="60"
             aria-role="button" aria-label="意见反馈">意见反馈</view>
       <view class="feedback-entry" bindtap="onPrivacy" hover-class="u-tap-hover" hover-stay-time="60"
             aria-role="button" aria-label="查看隐私协议">隐私协议</view>

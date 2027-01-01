@@ -35,8 +35,8 @@
         </view>
         <view class="location-input {{locationAddress ? '' : 'is-placeholder'}}">{{locationAddress || '点击在地图上选择场馆位置'}}</view>
       </view>
-      <view wx:if="{{hasCoords}}" class="u-hint location-name">已定位{{locationName ? '：' + locationName : ''}} · 坐标 {{latitude}}, {{longitude}}</view>
-      <view wx:else class="u-hint location-name">必须在地图上选点，附近的球场和重复校验都依赖坐标</view>
+      <view wx:if="{{hasCoords}}" class="u-hint location-name">已定位{{locationName ? '：' + locationName : ''}}</view>
+      <view wx:else class="u-hint location-name">必须在地图上选点，附近的球场和重复校验都依赖这个位置</view>
     </view>
 
     <view class="paid-row">

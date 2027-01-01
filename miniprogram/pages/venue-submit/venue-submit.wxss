@@ -4,7 +4,7 @@
 .u-field { margin-top: 24rpx; }
 .section > .u-field:first-child { margin-top: 0; }
 .label { font-size: var(--fs-body); font-weight: 800; color: var(--ink); margin-bottom: 12rpx; }
-.u-input { min-height: var(--tap); padding: 0 16rpx; box-sizing: border-box; background: var(--paper-soft); }
+.u-input { min-height: var(--tap); padding: 0 16rpx; box-sizing: border-box; }
 
 /* 上传入口与照片预览同为 200×200rpx，空态只显示 upload icon，无灰色占位 */
 .photo-upload { width: 200rpx; height: 200rpx; }

@@ -141,6 +141,14 @@ test('venue detail resolves cloud photo IDs in one batch and wires navigation an
   assert.equal(page.venue.parkingNote, '门口有停车位');
   assert.equal(page.venue.entranceNote, '从南门进入');
 
+  // 长文本合并为页签：只保留有内容的分类，默认打开第一项
+  assert.deepEqual(page.infoTabs.map(t => t.key), ['notices', 'entrance', 'booking', 'parking']);
+  assert.equal(page.infoTab, 'notices');
+  config.onInfoTab.call(page, { currentTarget: { dataset: { tab: 'entrance' } } });
+  assert.equal(page.infoTab, 'entrance');
+  config.onInfoTab.call(page, { currentTarget: { dataset: { tab: 'description' } } });
+  assert.equal(page.infoTab, 'entrance', '没有内容的分类不接受切换');
+
   config.onPreviewImage.call(page, { currentTarget: { dataset: { urls: page.venue.photoUrls, current: page.venue.photoUrls[0] } } });
   assert.deepEqual(e.previews[0], { urls: page.venue.photoUrls, current: page.venue.photoUrls[0] });
   config.onPreviewLayout.call(page);

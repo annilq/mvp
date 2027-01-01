@@ -9,7 +9,7 @@
   <view class="u-card form" wx:if="{{ready && !error}}">
     <view class="u-marker-title">{{venueId ? '编辑场馆资料' : '录入新场馆'}}</view>
     <view class="u-hint intro" wx:if="{{venueId}}">场馆状态：{{statusText}}。修改照片、联系方式、介绍或入口说明需运营人员重新审核；期间球员仍看到旧资料。</view>
-    <view class="u-hint intro" wx:else>提交后进入待审核状态，同时创建首个场地。</view>
+    <view class="u-hint intro" wx:else>提交后进入待审核状态，系统自动创建 1 号场；其余场地审核通过后在「我的场馆」里添加。</view>
     <view class="u-note reason" wx:if="{{reviewReason}}">最近审核说明：{{reviewReason}}</view>
 
     <view class="u-card pending" wx:if="{{isOperator && hasPendingUpdate}}">
@@ -62,19 +62,16 @@
             aria-role="button" aria-label="上传场馆照片">+ 上传</view>
     </view>
 
-    <view class="label">位置与坐标</view>
+    <view class="label">场馆位置</view>
     <view class="u-btn u-btn-ghost row-btn" bindtap="onChooseLocation" hover-class="u-tap-hover"
           aria-role="button" aria-label="选择场馆位置">{{latitude !== '' ? '重新选择位置' : '微信选点'}}</view>
-    <view class="u-hint">场馆坐标必填：附近的球场排序与重复校验都依赖坐标。</view>
+    <view class="u-hint">{{latitude !== '' ? '已获取场馆位置，附近的球场排序与重复校验都依赖它。' : '请先用微信选点获取场馆位置，附近的球场排序与重复校验都依赖它。'}}</view>
     <input wx:if="{{ready}}" class="u-input" maxlength="120" value="{{locationAddress}}"
            placeholder="场馆详细地址" placeholder-class="u-placeholder" bindinput="onFieldInput"
            data-field="locationAddress" aria-label="场馆地址"/>
     <input wx:if="{{ready}}" class="u-input" maxlength="60" value="{{locationName}}"
            placeholder="位置点名称（选填）" placeholder-class="u-placeholder" bindinput="onFieldInput"
            data-field="locationName" aria-label="位置点名称"/>
-    <view class="u-hint coord u-num" wx:if="{{latitude !== ''}}">纬度 {{latitude}} · 经度 {{longitude}}</view>
-    <view class="u-hint coord" wx:else>尚未获取坐标，请点上方「微信选点」</view>
-
     <view class="label">运营时间（按星期配置时段）</view>
     <view class="rule" wx:for="{{openRules}}" wx:for-index="idx" wx:key="idx">
       <view class="days">
@@ -144,20 +141,6 @@
     <textarea wx:if="{{ready}}" class="textarea" maxlength="200" value="{{parkingNote}}"
               placeholder="填写停车说明" placeholder-class="u-placeholder" bindinput="onFieldInput"
               data-field="parkingNote" aria-label="停车说明"></textarea>
-
-    <view class="u-card first-court" wx:if="{{!venueId}}">
-      <view class="u-marker-title">首个场地</view>
-      <view class="label">场地编号风格</view>
-      <picker mode="selector" range="{{styleLabels}}" value="{{styleIndex}}" bindchange="onStyleChange">
-        <view class="field u-num">{{styleLabels[styleIndex]}} ▾</view>
-      </picker>
-      <view class="u-hint">创建后不可切换。数字风格首个场地为「1号场」，字母风格为「A场」。</view>
-
-      <view class="label">现场实际编号（选填，不超过 30 字）</view>
-      <input wx:if="{{ready}}" class="u-input" maxlength="30" value="{{firstCourtPhysicalLabel}}"
-               placeholder="与系统编号一致可留空" placeholder-class="u-placeholder"
-               bindinput="onFieldInput" data-field="firstCourtPhysicalLabel" aria-label="现场实际编号"/>
-    </view>
 
     <view class="actions">
       <button class="u-btn u-btn-primary submit" disabled="{{submitting}}" bindtap="onSubmit">

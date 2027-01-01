@@ -98,7 +98,7 @@
 
 场地运营者入驻只有一条入口。申请人先用微信登录成为球员，再在个人抽屉提交入驻申请。云函数从微信上下文写入申请人的 openid，以及联系人、联系方式与场馆意向，在 `roles` 集合生成 `status: "pending"` 记录。同一 openid 已有 `pending` 或 `active` 记录时返回 `ALREADY_APPLIED`。运营人员在管理后台审批，通过后把状态改为 `active`，`venueIds` 初始为空，拒绝则改为 `disabled` 并记录 `reviewReason`。`disabled` 的申请人可以重新提交，审批通过时复用原 `roles` 记录，清空 `reviewReason`。运营人员可给在岗场地运营者追加 `venueIds`。
 
-场地运营者通过场馆资料表单录入场馆。创建场馆时同时选择编号风格并填写入口视角说明，云函数在一次调用中插入 `venues` 与第一条 `courts`，首个场地名称按编号自动生成，减少一次往返。
+场地运营者通过场馆资料表单录入场馆。创建场馆时填写入口视角说明，云函数在一次调用中插入 `venues` 与第一条 `courts`，首个场地固定为数字编号「1号场」，减少一次往返。创建表单不再提供编号风格与首个场地实际编号入口，现场标牌统一在「我的场馆」按场地填写。
 
 场馆资料表单适用于 `source: "operator_created"` 的完整录入。对 `source: "user_submitted"` 的场馆，运营人员审核时按同一份字段表补齐或修改，`pendingUpdate` 机制只在场馆已 `active` 后生效。
 
@@ -120,7 +120,7 @@
 | `priceHint` 参考价 | 否 | 不超过 60 字 |
 | `bookingNote` 预约说明 | 否 | 不超过 300 字 |
 | `parkingNote` 停车说明 | 否 | 不超过 200 字 |
-| `courtLabelStyle` 编号风格 | 是 | `number` 数字 1、2、3、4 或 `letter` 字母 A、B、C、D，默认 `number` |
+| `courtLabelStyle` 编号风格 | 是 | `number` 数字 1、2、3、4 或 `letter` 字母 A、B、C、D，默认 `number`；客户端创建表单固定传 `number`，`letter` 仅保留给存量场馆 |
 | `entranceNote` 入口视角说明 | 是 | 不超过 200 字，例如「从南门进入，面向球场从左到右依次为 1、2、3、4 号场」 |
 | `layoutPhotoId` 入口视角示意图 | 否 | 1 张 `cloud://` fileID，可拍入口视角或场地分布图 |
 | `source` 场馆来源 | 是 | `user_submitted` 球员提交，`operator_created` 运营者创建 |
@@ -130,7 +130,7 @@
 | `claimStatus` 认领状态 | 是 | `unclaimed`、`claimed`，仅详情页展示 |
 | `claimedBy` 认领人 | 认领后是 | 场地运营者 openid |
 | `claimedAt` 认领时间 | 认领后是 | Date |
-| `firstCourtPhysicalLabel` 首个场地实际编号 | 否 | 不超过 30 字，留空表示与系统编号一致 |
+| `firstCourtPhysicalLabel` 首个场地实际编号 | 否 | 云函数仍接受，不超过 30 字；客户端创建表单已不再提供入口，现场标牌改在「我的场馆」填写 |
 
 球员提交时只要求 `name`、`photoIds`（1 张）、`location`、`region`、`isPaid`，其余字段在审核或认领后补齐。运营者完整创建时沿用上表的必填规则。
 
@@ -165,7 +165,7 @@
 
 ### 场地编号与入口视角
 
-场地编号默认按场馆的 `courtLabelStyle` 自动生成。数字风格依次为 1、2、3、4，字母风格依次为 A、B、C、D。场馆创建后禁止切换 `courtLabelStyle`。新增场地时，云函数取当前最大 `code` 的后一个值作为建议编号，取当前最大 `entranceOrder` 加 1 作为入口视角位置，运营者可以确认或手动指定未使用的编号。删除场地后编号不自动回收，避免与已发出的预约混淆。
+场地编号按场馆的 `courtLabelStyle` 自动生成，新建场馆固定为数字风格，依次为 1、2、3、4；`letter` 风格（A、B、C、D）仅作为存量场馆的兼容分支保留。场馆创建后禁止切换 `courtLabelStyle`。新增场地时，云函数取当前最大 `code` 的后一个值作为建议编号，取当前最大 `entranceOrder` 加 1 作为入口视角位置，运营者可以确认或手动指定未使用的编号。删除场地后编号不自动回收，避免与已发出的预约混淆。
 
 运营者在「我的场馆」页按入口视角从左到右排列场地，使用上移与下移按钮调整 `entranceOrder`，并为每个场地填写 `physicalLabel`。页面提供「预约展示预览」，实时显示球员在预约页看到的文字。当 `physicalLabel` 与 `code` 不同时，预览与预约页都显示「2号场（现场标牌：3号场）」这类配对文案，并展示场馆的 `entranceNote` 与 `layoutPhotoId`。当两者一致时，只显示系统编号，不增加冗余文字。
 
@@ -187,7 +187,7 @@
 
 球员端场馆列表支持按日期筛选，展示场馆照片、名称、地址、参考价、联系方式与已启用场地数量。点击卡片进入场馆详情。
 
-详情页展示照片轮播、地址与坐标、`wx.openLocation` 导航入口、运营时间、入口视角说明与示意图、注意事项、预约说明、停车说明、联系人、联系电话、联系微信，以及所选日期下各场地的 1 小时时段网格。网格按 `entranceOrder` 升序排列，每个场地标题显示 `code`，当 `physicalLabel` 与 `code` 不同时同时显示现场标牌。点击 `open` 时段进入预约申请确认，可连选同一场地的连续时段。
+详情页顶部信息卡展示照片轮播、参考价、认领状态、导航入口、运营时间、联系人、联系电话与联系微信；「场馆信息」卡把注意事项、场馆介绍、入口视角说明与示意图、预约说明、停车说明收成页签切换，只渲染当前一项，没有内容的分类不生成页签。时段区只展示所选日期下运营者已排班的 1 小时时段，不铺开一整天。网格按 `entranceOrder` 升序排列，每个场地标题显示 `code`，当 `physicalLabel` 与 `code` 不同时同时显示现场标牌。点击 `open` 时段进入预约申请确认，可连选同一场地的连续时段。
 
 对当前球员自己 `applied` 的时段，网格显示「已申请，待确认」的派生视图，该状态只来自 `venue_reservations`，不写入 `venue_slots`。其他球员看到的仍是 `open`。对 `reserved` 时段，其他球员只看到「已约」，不展示组织者姓名和电话。
 
@@ -234,7 +234,7 @@
 | `pages/session/session` 扩展 | 球员 | 球局详情展示关联场馆卡片与导航入口，首次建队前可切换 |
 | `pages/admin/home` | 运营人员 | 公告管理、场馆与新资料审核、场地运营者审批与追加场馆、预约总览、场馆转交、意见反馈入口 |
 | `pages/admin/announcement-edit` | 运营人员 | 新建与编辑公告 |
-| `pages/admin/venue-edit` | 运营人员、场地运营者 | 场馆资料表单、编号风格、入口视角说明、审核查看、待审核变更对比 |
+| `pages/admin/venue-edit` | 运营人员、场地运营者 | 场馆资料表单、入口视角说明、审核查看、待审核变更对比 |
 | `pages/operator/venue-manage` | 场地运营者、运营人员 | 我的场馆、待确认预约卡片与角标、场地增删编辑、入口视角排序、实际编号维护、预约展示预览、按日时段网格、锁场与解锁、预约名单 |
 
 ## 数据模型
@@ -556,7 +556,7 @@ tcb fn deploy api --force --dir miniprogram/cloudfunctions/api \
 
 实现入驻申请与审批、场馆表单、位置与坐标、照片上传、运营时间、首个场地与场地增删编辑、场馆审核与重提、已上线资料变更的 `pendingUpdate` 审核、编号与入口视角、运营者停用与场馆转交。
 
-验收条件如下。场地运营者提交申请并由运营人员审批后，个人抽屉显示「我的场馆」。创建场馆后 `venues` 与首条 `courts` 同时落库，`location.address`、`latitude`、`longitude`、`photoIds`、`openRules`、`notices`、`courtLabelStyle`、`entranceNote` 均有值，首个场地 `code` 为 `1` 或 `A`，`name` 自动为「1号场」或「A场」。新增场地按入口视角顺序自动建议下一个编号，`physicalLabel` 与 `code` 不同时预约展示预览显示配对文案。待审核场馆对球员不可见，审核通过后可见。已上线场馆修改照片后，`pendingUpdate` 有值而球员端仍看到旧照片，运营人员通过后新照片生效且 `pendingUpdate` 被清除，拒绝时旧照片不变。场地运营者无法编辑未绑定到自己 `venueIds` 的场馆。
+验收条件如下。场地运营者提交申请并由运营人员审批后，个人抽屉显示「我的场馆」。创建场馆后 `venues` 与首条 `courts` 同时落库，`location.address`、`latitude`、`longitude`、`photoIds`、`openRules`、`notices`、`courtLabelStyle`、`entranceNote` 均有值，新建场馆的 `courtLabelStyle` 为 `number`，首个场地 `code` 为 `1`、`name` 为「1号场」。新增场地按入口视角顺序自动建议下一个编号，`physicalLabel` 与 `code` 不同时预约展示预览显示配对文案。待审核场馆对球员不可见，审核通过后可见。已上线场馆修改照片后，`pendingUpdate` 有值而球员端仍看到旧照片，运营人员通过后新照片生效且 `pendingUpdate` 被清除，拒绝时旧照片不变。场地运营者无法编辑未绑定到自己 `venueIds` 的场馆。
 
 ### 阶段二·五 球场列表、球员提交与收费认领
 

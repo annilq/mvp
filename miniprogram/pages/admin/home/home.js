@@ -8,7 +8,7 @@ const RESERVATION_STATUS_TEXT = {
 const VENUE_FIELD_LABELS = {
   photoIds: '场馆照片', layoutPhotoId: '入口视角示意图', operatorContact: '运营者联系人',
   contactPhone: '联系电话', contactWechat: '联系微信', description: '场馆介绍',
-  notices: '注意事项', entranceNote: '入口视角说明', location: '位置与坐标'
+  notices: '注意事项', entranceNote: '入口视角说明', location: '场馆位置'
 };
 
 function venueFieldText(value, key) {
@@ -44,6 +44,19 @@ function toCoord(value) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+// 球员提交的新场馆需要运营者补全名称/地址/照片后通过；坐标属于元数据，不进审核表单
+function submittedDraft(v) {
+  const loc = v.location || {};
+  const photoIds = Array.isArray(v.photoIds) ? v.photoIds : [];
+  return {
+    name: v.name || '',
+    address: loc.address || '',
+    isPaid: !!v.isPaid,
+    photoId: photoIds[0] || '',
+    photoUrl: photoIds[0] || ''
+  };
+}
+
 Page({
   data: {
     announcements: [], announcementLoading: true, announcementError: '', announcementTruncated: false,
@@ -54,7 +67,6 @@ Page({
     venueRejectOpen: false, venueRejectId: '', venueRejectName: '', venueRejectReason: '',
     transferVenues: [], activeOperators: [], transferOpen: false, transferVenueId: '',
     transferVenueName: '', transferTargets: [], transferTargetOpenid: '', transferTargetLabel: '',
-    submittedVenues: [],
     reservations: [], reservationLoading: false, reservationError: '', reservationTruncated: false,
     adminTab: 'venue'
   },
@@ -104,21 +116,40 @@ Page({
           oldText: venueFieldText(v[key], key),
           newText: venueFieldText(pendingUpdate[key], key)
         }));
+        const isSubmitted = v.source === 'user_submitted' && v.status === 'pending';
         return Object.assign({}, v, {
           statusText: VENUE_STATUS_TEXT[v.status] || '待审核',
           createdText: formatDate(v.createdAt),
           hasPendingUpdate: diffs.length > 0,
           diffs,
+          isSubmitted,
+          submittedOpenidText: shortOpenid(v.submittedBy),
+          draft: isSubmitted ? submittedDraft(v) : null,
           operatorText: shortOpenid(v.operatorOpenid)
         });
       });
-      const venues = all.filter(v => v.status === 'pending' || v.hasPendingUpdate);
+      // 球员提交的新场馆与已有场馆的资料变更属于同一个待审核集合，球员提交的排前面优先补全
+      const pending = all.filter(v => v.status === 'pending' || v.hasPendingUpdate);
+      const venues = pending.filter(v => v.isSubmitted).concat(pending.filter(v => !v.isSubmitted));
       const transferVenues = all.filter(v => v.status === 'active' || v.status === 'disabled');
       this.setData({ venues, transferVenues, venueTruncated: !!r.truncated, venueLoading: false });
-      return this.buildSubmittedVenues(all);
+      return this.loadSubmittedPhotos();
     }).catch(e => {
       this.setData({ venueLoading: false, venueError: e.message });
     });
+  },
+
+  loadSubmittedPhotos() {
+    const ids = this.data.venues
+      .filter(v => v.isSubmitted && v.draft.photoId)
+      .map(v => v.draft.photoId);
+    if (!ids.length) return Promise.resolve();
+    return api.resolveAvatars(ids).then(map => {
+      const venues = this.data.venues.map(v => v.isSubmitted && v.draft.photoId
+        ? Object.assign({}, v, { draft: Object.assign({}, v.draft, { photoUrl: map[v.draft.photoId] || '' }) })
+        : v);
+      this.setData({ venues });
+    }).catch(() => {});
   },
 
   onCreateVenue() {
@@ -212,6 +243,7 @@ Page({
       const announcements = (r.announcements || []).map(a => ({
         _id: a._id,
         title: a.title,
+        content: a.content || '',
         status: a.status,
         statusText: STATUS_TEXT[a.status] || '草稿',
         pinned: !!a.pinned,
@@ -329,38 +361,10 @@ Page({
       .catch(err => { wx.hideLoading(); wx.showToast({ title: err.message, icon: 'none' }); });
   },
 
-  buildSubmittedVenues(all) {
-    const list = (all || []).filter(v => v.source === 'user_submitted' && v.status === 'pending')
-      .map(v => {
-        const loc = v.location || {};
-        const photoIds = Array.isArray(v.photoIds) ? v.photoIds : [];
-        return Object.assign({}, v, {
-          submittedOpenidText: shortOpenid(v.submittedBy),
-          draft: {
-            name: v.name || '',
-            address: loc.address || '',
-            latitude: loc.latitude === undefined || loc.latitude === null ? '' : loc.latitude,
-            longitude: loc.longitude === undefined || loc.longitude === null ? '' : loc.longitude,
-            isPaid: !!v.isPaid,
-            photoId: photoIds[0] || '',
-            photoUrl: photoIds[0] || ''
-          }
-        });
-      });
-    this.setData({ submittedVenues: list });
-    const ids = list.map(v => v.draft.photoId).filter(Boolean);
-    return api.resolveAvatars(ids).then(map => {
-      const decorated = list.map(v => Object.assign({}, v, {
-        draft: Object.assign({}, v.draft, { photoUrl: map[v.draft.photoId] || v.draft.photoUrl })
-      }));
-      this.setData({ submittedVenues: decorated });
-    }).catch(() => {});
-  },
-
   patchSubmittedDraft(venueId, patch) {
-    const venues = this.data.submittedVenues.map(v => v._id === venueId
+    const venues = this.data.venues.map(v => v._id === venueId
       ? Object.assign({}, v, { draft: Object.assign({}, v.draft, patch) }) : v);
-    this.setData({ submittedVenues: venues });
+    this.setData({ venues });
   },
 
   onSubmittedFieldInput(e) {
@@ -404,18 +408,23 @@ Page({
 
   onApproveSubmitted(e) {
     const venueId = e.currentTarget.dataset.id;
-    const venue = this.data.submittedVenues.find(v => v._id === venueId);
+    const venue = this.data.venues.find(v => v._id === venueId);
     if (!venue) return;
     const draft = venue.draft;
-    const latitude = toCoord(draft.latitude);
-    const longitude = toCoord(draft.longitude);
-    if (!draft.name.trim() || !draft.address.trim() || !draft.photoId
-      || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      wx.showToast({ title: '请补全名称、照片、地址与坐标', icon: 'none' });
+    if (!draft.name.trim() || !draft.address.trim() || !draft.photoId) {
+      wx.showToast({ title: '请补全名称、地址与照片', icon: 'none' });
+      return;
+    }
+    // 坐标是元数据：沿用球员选点时写入的值，不在审核界面编辑
+    const loc = venue.location || {};
+    const latitude = toCoord(loc.latitude);
+    const longitude = toCoord(loc.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      wx.showToast({ title: '该场馆缺少地图选点位置，请用「编辑资料」重新选点', icon: 'none' });
       return;
     }
     const location = { address: draft.address.trim(), latitude, longitude };
-    if (venue.location && venue.location.name) location.name = venue.location.name;
+    if (loc.name) location.name = loc.name;
     const fields = {
       name: draft.name.trim(),
       location,
