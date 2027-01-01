@@ -171,8 +171,13 @@ Page({
       .then(() => {
         wx.hideLoading();
         this.commitUploads();
-        wx.showToast({ title: '已提交，等待审核', icon: 'none' });
-        wx.navigateBack();
+        wx.showModal({
+          title: '已提交审核',
+          content: '场馆提交成功。运营人员会尽快审核，审核通过后才会出现在场馆列表中。',
+          showCancel: false,
+          confirmText: '知道了',
+          success: () => wx.navigateBack()
+        });
       })
       .catch(err => {
         wx.hideLoading();

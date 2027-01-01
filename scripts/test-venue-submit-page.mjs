@@ -29,6 +29,7 @@ function env(options = {}) {
   const uploads = [];
   const deletes = [];
   const toasts = [];
+  const modals = [];
   const navs = [];
   let respond = options.respond || (() => ({ ok: true }));
   let chooseDeny = false;
@@ -65,12 +66,16 @@ function env(options = {}) {
     showLoading() {},
     hideLoading() {},
     showToast(o) { toasts.push(o.title); },
+    showModal(o) {
+      modals.push({ title: o.title, content: o.content, showCancel: o.showCancel });
+      if (o.success) o.success({ confirm: true, cancel: false });
+    },
     navigateBack() { navs.push('back'); },
     navigateTo(o) { navs.push(o.url); }
   };
   global.getApp = () => ({ globalData: { openid: 'o-player' } });
   return {
-    calls, uploads, deletes, toasts, navs,
+    calls, uploads, deletes, toasts, modals, navs,
     setResponder(fn) { respond = fn; },
     setChooseDeny(v) { chooseDeny = v; }
   };
@@ -121,6 +126,9 @@ test('venue-submit uploads one photo, chooses location and submits pending venue
   assert.deepEqual(sent.data.location, { address: '天河路 8 号', name: '天河体育中心', latitude: 23.13, longitude: 113.32 });
   assert.equal('pendingUpdate' in sent.data, false);
   assert.deepEqual(e.deletes, [], 'successful submission keeps the committed photo');
+  assert.equal(e.modals.length, 1, 'success opens a review notice modal');
+  assert.equal(e.modals[0].showCancel, false);
+  assert.match(e.modals[0].content, /审核通过后才会出现在场馆列表中/);
   assert.deepEqual(e.navs, ['back']);
 });
 
