@@ -40,6 +40,7 @@ function friendlyError(raw) {
     [/does not exist|NO_MATCH/i, '该球局或比赛已不存在'],
     [/NETWORK|TIMEOUT|timeout|网络/i, '网络不稳定，请稍后重试'],
     [/NOT_CREATOR/i, '只有球局创建者可以执行此操作'],
+    [/CREATOR_CANNOT_LEAVE/i, '创建者不能退出自己创建的球局'],
     [/BAD_TIME/i, '时间格式不对，请重新选择日期和时间'],
     [/BAD_LOCATION/i, '位置信息不正确，请重新选择或填写'],
     [/BAD_CONTENT/i, '请填写反馈内容'],

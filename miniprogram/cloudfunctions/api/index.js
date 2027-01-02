@@ -4,6 +4,7 @@ const auth = require('./auth');
 const meta = require('./session-meta');
 const announcements = require('./announcements');
 const operatorApp = require('./operator-application');
+const registrations = require('./registrations');
 const venueDomain = require('./venues');
 const courtDomain = require('./courts');
 const slotDomain = require('./slots');
@@ -311,7 +312,7 @@ async function handle(action, data, openid) {
   }
 
   if (action === 'getSession') {
-    const me = await requirePlayer(openid);
+    await requirePlayer(openid);
     const session = await getSession(data.sessionId);
     return await loadSessionPayload(session);
   }
@@ -400,6 +401,10 @@ async function handle(action, data, openid) {
         ...meta.sessionDetailsView(session)
       }
     };
+  }
+
+  if (action === 'listRegistrations') {
+    return registrations.listRegistrationsFor(openid, { players, sessions, db })(data);
   }
 
   if (action === 'listSessions') {
@@ -611,10 +616,35 @@ async function handle(action, data, openid) {
   if (action === 'joinSession') {
     const me = await requirePlayer(openid);
     const session = await getSession(data.sessionId);
-    if (session.assignMode !== 'captain') fail('SELF_MODE_USE_JOIN_TEAM');
     if (session.signed.indexOf(me._id) < 0) {
       await sessions.doc(session._id).update({ data: { signed: db.command.push(me._id) } });
     }
+    return await loadSessionPayload(await getSession(session._id));
+  }
+
+  if (action === 'leaveSession') {
+    const me = await requirePlayer(openid);
+    const session = await getSession(data.sessionId);
+    if (isCreator(session, openid)) fail('CREATOR_CANNOT_LEAVE');
+    const signed = (session.signed || []).filter(id => id !== me._id);
+    const teams = {};
+    let leftTeam = false;
+    teamKeys(session).forEach(t => {
+      const members = session.teams[t] || [];
+      teams[t] = members.filter(id => id !== me._id);
+      if (teams[t].length !== members.length) leftTeam = true;
+    });
+    const captains = {};
+    let wasCaptain = false;
+    Object.keys(session.captains || {}).forEach(t => {
+      const id = session.captains[t];
+      if (id === me._id) wasCaptain = true;
+      else if (id) captains[t] = id;
+    });
+    const patch = { signed };
+    if (leftTeam) patch.teams = teams;
+    if (wasCaptain) patch.captains = captains;
+    await sessions.doc(session._id).update({ data: patch });
     return await loadSessionPayload(await getSession(session._id));
   }
 
@@ -1080,6 +1110,7 @@ async function handle(action, data, openid) {
   fail('UNKNOWN_ACTION');
 }
 
+exports.listRegistrations = registrations.listRegistrations;
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) return { error: 'NO_OPENID' };

@@ -1,5 +1,6 @@
 export const commandStub = extra => Object.assign({
   remove: () => ({ __remove: true }),
+  push: v => ({ __push: v }),
   gte: v => ({ __gte: v }),
   lte: v => ({ __lte: v }),
   exists: v => ({ __exists: v }),

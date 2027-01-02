@@ -75,6 +75,10 @@ Page({
     this.setData({ adminTab: e.currentTarget.dataset.tab });
   },
 
+  onOpenRegistrations() {
+    wx.navigateTo({ url: '/pages/admin/registrations/registrations' });
+  },
+
   onShow() {
     this.load();
     this.loadApplications();

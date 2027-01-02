@@ -13,6 +13,7 @@
     "pages/admin/announcement-edit/announcement-edit",
     "pages/venue-apply/venue-apply",
     "pages/admin/venue-edit/venue-edit",
+    "pages/admin/registrations/registrations",
     "pages/venue-detail/venue-detail",
     "pages/venue-explore/venue-explore",
     "pages/operator/venue-manage/venue-manage",

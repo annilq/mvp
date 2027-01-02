@@ -1,0 +1,74 @@
+<view class="page">
+  <privacy-gate id="privacyGate"/>
+  <court-lines/>
+  <view class="u-card intro">
+    <view class="u-marker-title">注册球员</view>
+    <view class="u-hint">已登录过小程序的球员按首次登录时间倒序排列。</view>
+    <view class="u-hint footnote">「已加入」表示至少报名过一个球局；打开分享的球局会自动加入报名名单，仅登录首页不算加入。这里不显示进了哪个球局，也不统计没有完成登录的访问或具体点击。</view>
+  </view>
+
+  <view class="u-card summary" wx:if="{{loaded}}">
+    <view class="u-hint">注册与报名概览</view>
+    <view class="metrics">
+      <view class="metric">
+        <view class="metric-value u-num">{{registeredCount}}</view>
+        <view class="metric-label">已注册球员</view>
+      </view>
+      <view class="metric">
+        <view class="metric-value u-num">{{joinedCount}}</view>
+        <view class="metric-label">已加入过球局</view>
+      </view>
+      <view class="metric">
+        <view class="metric-value u-num">{{unjoinedCount}}</view>
+        <view class="metric-label">还没加入过球局</view>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{loaded && partial}}" class="u-note note">名单未完整读取，无法确定是否加入过球局。下方暂不显示加入状态，请稍后重试。</view>
+
+  <view wx:if="{{error}}" class="u-err note">
+    <text>{{error}}</text>
+    <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载注册球员">重试</view>
+  </view>
+  <goat-loading wx:if="{{loading && !loaded && !error}}" mode="inline"/>
+
+  <view wx:if="{{loaded}}" class="u-card list">
+    <view class="list-head">
+      <view class="u-marker-title">球员名单</view>
+      <view class="u-hint u-num">{{totalCount}} 人</view>
+    </view>
+    <view class="filters" aria-role="group" aria-label="按加球局情况筛选">
+      <view aria-role="button" aria-selected="{{filter==='all'}}" aria-label="全部球员"
+            class="filter {{filter==='all'?'on':''}}" data-filter="all" bindtap="onFilter" hover-class="u-tap-hover">全部 {{totalCount}}</view>
+      <view aria-role="button" aria-selected="{{filter==='joined'}}" aria-label="已加入过球局的球员"
+            class="filter {{filter==='joined'?'on':''}}" data-filter="joined" bindtap="onFilter" hover-class="u-tap-hover">{{partial?'已加入':'已加入过'}} {{partial?'--':joinedCount}}</view>
+      <view aria-role="button" aria-selected="{{filter==='unjoined'}}" aria-label="还没加入过球局的球员"
+            class="filter {{filter==='unjoined'?'on':''}}" data-filter="unjoined" bindtap="onFilter" hover-class="u-tap-hover">{{partial?'未加入':'还没加入'}} {{partial?'--':unjoinedCount}}</view>
+    </view>
+    <view wx:if="{{partial}}" class="u-hint list-note u-num">球员 {{playersTruncated ? '≥' : ''}}{{registeredCount}} 人 · 球局 {{sessionsTruncated ? '≥' : ''}}{{sessionsScanned}} 个{{sessionsWithoutIds ? ' · 部分球局缺少报名名单' : ''}}</view>
+    <view wx:if="{{!visiblePlayers.length && !listError}}" class="u-empty list-empty">{{playersTruncated ? '已读取的球员中暂无符合条件的人' : '暂无符合条件的球员'}}</view>
+    <view wx:if="{{listError}}" class="u-err list-empty">
+      <text>{{listError}}</text>
+      <view class="retry" bindtap="onRetry" hover-class="u-tap-hover" aria-role="button" aria-label="重试加载注册球员">重试</view>
+    </view>
+    <view wx:for="{{visiblePlayers}}" wx:key="_id" class="player">
+      <view wx:if="{{item.avatarUrl}}" class="avatar u-tap-hover" bindtap="onPreviewAvatar" data-urls="{{avatarUrls}}" data-current="{{item.avatarUrl}}"
+            aria-role="button" aria-label="查看球员头像">
+        <image class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" aria-hidden="true"/>
+      </view>
+      <view wx:else class="avatar avatar-empty" aria-hidden="true">{{item.initial}}</view>
+      <view class="identity">
+        <view class="player-name">{{item.name}}</view>
+        <view class="player-meta u-num">首次登录：{{item.createdText}}</view>
+        <view wx:if="{{!partial && item.joined && item.latestJoinedText}}" class="player-meta u-num">最近报名：{{item.latestJoinedText}}</view>
+      </view>
+      <view wx:if="{{!partial}}" class="status {{item.joined?'joined':''}}">{{item.joined?'已加入过球局':'还没加入球局'}}</view>
+      <view wx:else class="status">状态未知</view>
+    </view>
+    <view wx:if="{{filter==='all' && visiblePlayers.length && truncated}}" class="u-hint list-note">已显示最新的 {{visiblePlayers.length}} 人{{partial ? '' : '，还有更多已读取的球员'}}。</view>
+    <view wx:if="{{canLoadMore}}" class="load-more">
+      <view wx:if="{{loading}}" class="u-hint">加载中…</view>
+      <view wx:elif="{{!listError}}" class="more" bindtap="onLoadMore" hover-class="u-tap-hover" aria-role="button" aria-label="显示更多球员">显示更多</view>
+    </view>
+  </view>
+</view>

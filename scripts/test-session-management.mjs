@@ -30,7 +30,10 @@ function matches(doc, where) {
 function applyUpdate(doc, data) {
   for (const [k, v] of Object.entries(data)) {
     if (v && v.__remove) delete doc[k];
-    else doc[k] = v;
+    else if (v && v.__push !== undefined) {
+      if (!Array.isArray(doc[k])) doc[k] = [];
+      doc[k].push(v.__push);
+    } else doc[k] = v;
   }
 }
 
@@ -133,12 +136,14 @@ globalThis.wx = {
   cloud: {
     callFunction({ name, data }) {
       calls.push({ name, data });
-      return cloudCall(data.action, data.data).then(result => ({ result }));
+      return cloudCall(data.action, data.data, context.OPENID).then(result => ({ result }));
     }
   },
   showLoading() {}, hideLoading() {}, showToast() {}, stopPullDownRefresh() {},
+  showModal(opts) { calls.push({ showModal: opts.title }); if (opts.success) opts.success({ confirm: true }); },
   navigateTo(args) { calls.push({ navigateTo: args }); },
   navigateBack(args) { this.lastBack = { args }; calls.push({ navigateBack: args }); },
+  switchTab(args) { calls.push({ switchTab: args }); },
   openLocation(args) { calls.push({ openLocation: args }); },
   createAnimation() { return { translateY() { return this; }, opacity() { return this; }, step() { return this; }, export() { return {}; } }; }
 };
@@ -458,4 +463,84 @@ test('session page keeps delete disabled for members, teams, and matches', async
   store.matches = [{ _id: 'm-before-start', sessionId: id, ended: false }];
   store.sessions[0].matchIds = ['m-before-start'];
   assert.equal(ownerView().data.canDelete, false);
+});
+
+test('getSession stays read-only; joinSession adds pending signup in both modes and leaveSession removes it', async () => {
+  seed();
+  store.players.push({ _id: 'p2', openid: 'player-b', nickName: '李四' });
+  const captain = await cloudCall('createSession', { assignMode: 'captain' });
+  const cid = captain.session._id;
+  const peek = await cloudCall('getSession', { sessionId: cid }, 'player-b');
+  assert.equal(peek.ok, true, peek.error);
+  assert.deepEqual(store.sessions.find(s => s._id === cid).signed, ['p1'], 'reading a session does not join it');
+
+  const joined = await cloudCall('joinSession', { sessionId: cid }, 'player-b');
+  assert.equal(joined.ok, true, joined.error);
+  assert.deepEqual(store.sessions.find(s => s._id === cid).signed, ['p1', 'p2']);
+  await cloudCall('joinSession', { sessionId: cid }, 'player-b');
+  assert.deepEqual(store.sessions.find(s => s._id === cid).signed, ['p1', 'p2'], 'joining twice does not duplicate');
+
+  const left = await cloudCall('leaveSession', { sessionId: cid }, 'player-b');
+  assert.equal(left.ok, true, left.error);
+  assert.deepEqual(store.sessions.find(s => s._id === cid).signed, ['p1']);
+
+  const self = await cloudCall('createSession', { assignMode: 'self' });
+  const sid = self.session._id;
+  const selfJoin = await cloudCall('joinSession', { sessionId: sid }, 'player-b');
+  assert.equal(selfJoin.ok, true, selfJoin.error);
+  const selfSession = store.sessions.find(s => s._id === sid);
+  assert.deepEqual(selfSession.signed, ['p1', 'p2']);
+
+  // 自选队伍模式下已进队的球员退出球局，同时离开队伍和报名名单。
+  Object.assign(selfSession, { teams: { A: ['p1', 'p2'] } });
+  const teamLeave = await cloudCall('leaveSession', { sessionId: sid }, 'player-b');
+  assert.equal(teamLeave.ok, true, teamLeave.error);
+  assert.deepEqual(selfSession.signed, ['p1']);
+  assert.deepEqual(selfSession.teams.A, ['p1']);
+
+  // 队长退出时清掉队长身份，队伍其他成员保留。
+  Object.assign(selfSession, { signed: ['p1', 'p2'], teams: { A: ['p1', 'p2'], B: ['p3'] }, captains: { A: 'p2', B: 'p3' } });
+  const captainLeave = await cloudCall('leaveSession', { sessionId: sid }, 'player-b');
+  assert.equal(captainLeave.ok, true, captainLeave.error);
+  assert.deepEqual(selfSession.signed, ['p1']);
+  assert.deepEqual(selfSession.teams.A, ['p1']);
+  assert.deepEqual(selfSession.captains, { B: 'p3' });
+
+  const creatorLeave = await cloudCall('leaveSession', { sessionId: sid }, 'player-a');
+  assert.equal(creatorLeave.error, 'CREATOR_CANNOT_LEAVE');
+  assert.deepEqual(selfSession.signed, ['p1']);
+});
+
+test('session page auto-joins on open once, and leaving is not undone by later polling', async () => {
+  seed();
+  store.players.push({ _id: 'p2', openid: 'player-b', nickName: '李四' });
+  const created = await cloudCall('createSession', { assignMode: 'captain' });
+  const id = created.session._id;
+  globalThis.getApp = () => ({ globalData: { openid: '', playerId: '' } });
+  context.OPENID = 'player-b';
+  try {
+    const page = pageInstance(sessionConfig);
+    await page.onLoad({ id });
+    assert.equal(page.data.me, 'p2');
+    assert.deepEqual(store.sessions.find(s => s._id === id).signed, ['p1', 'p2']);
+    assert.equal(page.data.notSignedView.length, 0, 'auto-joined viewer sees no manual join banner');
+    assert.equal(page.data.canLeaveSession, true);
+
+    page.onLeaveSession();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.deepEqual(store.sessions.find(s => s._id === id).signed, ['p1'], 'confirmed leave removes signup');
+    assert.equal(calls.filter(c => c.showModal).length, 1);
+
+    const session = { _id: id, creatorOpenid: 'player-a', assignMode: 'captain', teamSize: 4, teams: {}, captains: {}, signed: ['p1'], matchIds: [] };
+    store.sessions = [session];
+    page.data.gone = false;
+    page.data.error = '';
+    await page.refresh();
+    assert.deepEqual(store.sessions.find(s => s._id === id).signed, ['p1'], 'polling after leaving does not re-join');
+    assert.equal(page.data.notSignedView.length, 1, 'left player can join again manually');
+    assert.equal(page.data.canLeaveSession, false);
+  } finally {
+    context.OPENID = 'player-a';
+    globalThis.getApp = () => ({ globalData: { openid: 'player-a', playerId: 'p1' } });
+  }
 });

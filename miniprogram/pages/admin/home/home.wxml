@@ -4,6 +4,8 @@
   <view class="u-card intro">
     <view class="u-marker-title">管理后台</view>
     <view class="u-hint">公告管理、场馆审核、场地运营者审批与预约总览均可在此操作。</view>
+    <view class="new-btn entry" bindtap="onOpenRegistrations" hover-class="u-tap-hover"
+          aria-role="button" aria-label="查看注册球员">查看注册球员</view>
   </view>
 
   <view class="admin-tabs" aria-role="group" aria-label="管理后台分区">

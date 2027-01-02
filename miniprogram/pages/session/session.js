@@ -30,6 +30,7 @@ Page({
     sessionId: '', session: null, matchesView: [], teamsView: [], pendingView: [],
     notSignedView: [], playerMap: {}, me: '', isCreator: false, myCaptainTeam: '',
     nextCaptainTeam: '', allCaptainsSet: false, currentPicker: '', canDelete: false, deleting: false, deleteOpen: false, canGenerate: false, error: '',
+    canLeaveSession: false, leaving: false,
     formatModal: false, format: 'round_robin', advanceCount: 2, advanceOptions: [1, 2, 3, 4], generating: false,
     standingsView: [], championText: '', canKnockout: false, knockoutButtonText: '', loading: true,
     snakeView: [], assignSheetOpen: false, assignTarget: null, teamChoices: [],
@@ -44,9 +45,23 @@ Page({
   onLoad(options) {
     this.setData({ sessionId: options.id });
     this._shownOnce = false;
-    this.ensureMe().then(() => this.refresh()).catch(e => {
-      this.setData({ loading: false, error: e.message || '获取身份失败，请重试' });
-    });
+    this._autoJoinTried = false;
+    return this.ensureMe()
+      .then(() => this.refresh())
+      .then(() => this.autoJoinShared())
+      .catch(e => {
+        this.setData({ loading: false, error: e.message || '获取身份失败，请重试' });
+      });
+  },
+
+  // 打开分享的球局时自动加入报名名单；只在进入页面时尝试一次，退出球局后轮询不会再次加入。
+  autoJoinShared() {
+    if (this._autoJoinTried || !this.data.me || this.data.gone || this.data.error) return Promise.resolve();
+    if (!this.data.notSignedView.length) return Promise.resolve();
+    this._autoJoinTried = true;
+    return api.call('joinSession', { sessionId: this.data.sessionId })
+      .then(() => this.refresh())
+      .catch(() => {});
   },
 
   onShow() {
@@ -275,6 +290,8 @@ Page({
         myCaptainTeam, nextCaptainTeam, allCaptainsSet,
         currentPicker: picker || '', suggestedTeamCount: r.suggestedTeamCount || 0, teamSize: size,
         canDelete: isCreator && !hasMatches && !(s.matchIds || []).length && !keys.some(t => (s.teams[t] || []).length),
+        canLeaveSession: !isCreator && s.signed.indexOf(me) >= 0,
+        leaving: this.data.leaving,
         deleting: this.data.deleting, deleteOpen: this.data.deleteOpen,
         generating: this.data.generating,
         canGenerate: isCreator && keys.length >= 2 && !hasMatches,
@@ -349,6 +366,40 @@ Page({
       return;
     }
     this.run('joinSession');
+  },
+  onLeaveSession() {
+    if (!this.data.canLeaveSession || this.data.leaving) return;
+    wx.showModal({
+      title: '退出球局',
+      content: '退出后会从本次球局的报名名单和队伍中移除，确定退出吗？',
+      confirmText: '退出',
+      cancelText: '再想想',
+      success: res => { if (res.confirm) this.leaveCurrentSession(); }
+    });
+  },
+  leaveCurrentSession() {
+    if (!this.data.canLeaveSession || this.data.leaving) return Promise.resolve();
+    realtime.stop(this);
+    this.setData({ leaving: true });
+    wx.showLoading({ title: '退出中', mask: true });
+    return api.call('leaveSession', { sessionId: this.data.sessionId }).then(() => {
+      wx.hideLoading();
+      this._autoJoinTried = true;
+      this.setData({ leaving: false, canLeaveSession: false });
+      wx.showToast({ title: '已退出球局', icon: 'success' });
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+      if (pages.length > 1) wx.navigateBack();
+      else wx.switchTab({ url: '/pages/index/index' });
+    }).catch(e => {
+      wx.hideLoading();
+      this.setData({ leaving: false });
+      wx.showToast({ title: e.message || '退出失败，请稍后重试', icon: 'none' });
+      return this.refresh().then(() => {
+        if (!this.data.gone && typeof this._realtimeStop === 'function' && this._shownOnce) {
+          realtime.start(this, () => this.refresh(), { immediate: false });
+        }
+      });
+    });
   },
   onJoinTeam(e) { this.run('joinTeam', { team: e.currentTarget.dataset.team }); },
   onAppoint(e) { this.run('appointCaptain', { playerId: e.currentTarget.dataset.id }); },

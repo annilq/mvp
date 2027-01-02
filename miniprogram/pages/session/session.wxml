@@ -31,7 +31,11 @@
     <view class="u-note" wx:if="{{session.assignMode==='self'}}">报名后自己选择队伍，每人在本球局只选一次队。</view>
     <view class="when-where u-num" wx:if="{{metaLine}}">{{metaLine}}</view>
     <view class="meta u-hint u-num">每队 <b>{{teamSize}}</b> 人 · 已报名 {{session.signed.length}} 人 · 待选 {{pendingView.length}} 人<text wx:if="{{suggestedTeamCount>0}}"> · 建议再建 {{suggestedTeamCount}} 队</text></view>
-    <button class="u-btn u-btn-ink share" open-type="share">分享到微信群邀请队员</button>
+    <view class="share-row">
+      <button class="u-btn u-btn-ink share" open-type="share">分享到微信群邀请队员</button>
+      <button class="u-btn u-btn-ghost leave" wx:if="{{canLeaveSession}}" bindtap="onLeaveSession"
+              disabled="{{leaving}}" aria-role="button" aria-label="退出球局">退出球局</button>
+    </view>
   </view>
 
   <view class="u-card venue-card" wx:if="{{venueCard}}">

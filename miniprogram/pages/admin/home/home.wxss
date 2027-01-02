@@ -1,7 +1,8 @@
 .intro { padding: var(--s3); }
 .intro .u-hint { margin-top: var(--s2); }
+.entry { margin-top: var(--s3); }
 .admin-tabs { display: flex; gap: var(--s1); margin-top: var(--s2); }
-.admin-tab { flex: 1; min-height: var(--tap); display: flex; align-items: center; justify-content: center;
+.admin-tab { flex: 1; min-height: var(--tap); padding: 0 4rpx; display: flex; align-items: center; justify-content: center;
              border-radius: var(--radius-ctl); background: var(--paper-soft); color: var(--ink-2);
              font-size: var(--fs-sm); font-weight: 700; }
 .admin-tab.on { background: var(--selected); color: var(--selected-ink); font-weight: 800; }
